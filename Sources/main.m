@@ -18,13 +18,15 @@ typedef struct {
 _Static_assert(sizeof(Uniforms) == 96, "Uniforms must match the shader");
 
 enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
-       kGrains = 600000, kSilk = 1 << 20, kInkW = 512, kInkH = 288, kJacobi = 16,
-       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_LAST = 15 };
+       kGrains = 600000, kSilk = 1 << 20, kFire = 480000, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288, kJacobi = 16,
+       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_SKIN = 17, SC_FIRE = 22, SC_LAST = 23 };
 static const double kMaxPixels = 2560.0 * 1440.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
                                             @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
                                             @"INK STORM", @"120-CELL", @"NORDLYS", @"BEAT TUNNEL",
-                                            @"BIOLUME", @"STRANGE WEATHER", @"SOLAR FORGE", @"LAST RASTER"};
+                                            @"BIOLUME", @"STRANGE WEATHER", @"SOLAR FORGE", @"FIVEFOLD SEA",
+                                            @"POLES AND ZEROS", @"TURING SKIN", @"LASER HALL", @"INFINITE CLOCK",
+                                            @"OTHER SIDE", @"SOAP OPERA", @"MIDNIGHT", @"LAST RASTER"};
 
 static int sceneAt(double t) {
     int i = 0;
@@ -53,13 +55,13 @@ static void die(NSString *s) {
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _post;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _post;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
-    id<MTLComputePipelineState> _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLComputePipelineState> _react, _ink[5];  // velocity, divergence, jacobi, project, dye
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
-    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2];
-    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _simFrame, _lastScene;
+    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2];
+    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _simFrame, _lastScene;
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device resources:(NSString *)path {
@@ -78,6 +80,7 @@ static void die(NSString *s) {
         _vel[i] = [self textureW:kInkW h:kInkH usage:rw];
         _prs[i] = [self textureW:kInkW h:kInkH usage:rw];
         _dye[i] = [self textureW:kTrailW h:kTrailH usage:rw];
+        _skin[i] = [self textureW:kSkinW h:kSkinH usage:rw];
     }
     _div = [self textureW:kInkW h:kInkH usage:rw];
     id<MTLCommandBuffer> cb = [_queue commandBuffer];
@@ -150,12 +153,15 @@ static void die(NSString *s) {
     NSString *err = nil;
     NSString *const fs[HX_SCENES] = {@"fs_horizon", @"fs_ferro", @"fs_loombg", @"fs_myco", @"fs_prism", @"fs_city", @"fs_reef",
                                       @"fs_sandbg", @"fs_ink", @"fs_cell", @"fs_nordlys", @"fs_tunnel",
-                                      @"fs_biolume", @"fs_loombg", @"fs_solar", @"fs_last"};
+                                      @"fs_biolume", @"fs_loombg", @"fs_solar", @"fs_sea",
+                                      @"fs_poles", @"fs_turing", @"fs_laser", @"fs_clock", @"fs_wormhole", @"fs_soap", @"fs_night", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:NO error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> sa = [self pipe:lib vs:@"vs_sand" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> st = [self pipe:lib vs:@"vs_storm" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    id<MTLRenderPipelineState> fw = [self pipe:lib vs:@"vs_midnight" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    id<MTLComputePipelineState> re = [self kernel:lib name:@"turing_step" error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
     for (int i = 0; i < 5; i++) ik[i] = [self kernel:lib name:ks[i] error:&err];
@@ -183,7 +189,7 @@ static void die(NSString *s) {
 
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
-    _points = pt; _sand = sa; _storm = st; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
+    _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
     _text[0] = tx[0]; _text[1] = tx[1];
     return nil;
 }
@@ -232,6 +238,24 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
         .beat = y->beat, .kick = y->kick, .snare = y->snare, .hat = y->hat, .bass = y->bass, .arp = y->arp, .lead = y->lead, .note = y->note,
         .chord = y->chord, .chordBeats = y->chordBeats, .bar = y->bar, .bpm = y->bpm,
         .phase = y->phase, .scene = y->scene, .trans = y->trans, .textLen = (float)_text[(int)y->scene == SC_LAST].length};
+}
+
+// Reaction-diffusion: kReact iterations per 120 Hz step.
+- (void)react:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u steps:(int)steps {
+    if (steps < 1) return;
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    for (int i = 0; i < steps; i++) {
+        for (int k = 0; k < kReact; k++) {
+            u.frame = (float)(_simFrame * kReact + k);
+            [e setBytes:&u length:sizeof u atIndex:0];
+            [e setTexture:_skin[_skinIndex] atIndex:0];
+            [e setTexture:_skin[1 - _skinIndex] atIndex:1];
+            dispatchGrid(e, _react, kSkinW, kSkinH);
+            _skinIndex = 1 - _skinIndex;
+        }
+        _simFrame++;
+    }
+    [e endEncoding];
 }
 
 // Fluid steps run at 120 Hz of demo time, each with the drum envelope of its own instant.
@@ -285,6 +309,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     // simulations grow fast at first, then settle to real time
     int n = _simFrame == 0 ? MAX(steps, 40) : _simFrame < 400 ? steps * 2 : steps;
     if (scene == SC_MYCO) [self simulate:cb uniforms:u steps:n];
+    if (scene == SC_SKIN) [self react:cb uniforms:u steps:n];
     if (scene == SC_INK) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps];
     _lastScene = scene;
 
@@ -297,13 +322,15 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [r setFragmentBytes:&u length:sizeof u atIndex:0];
     [r setFragmentBuffer:_text[scene == SC_LAST] offset:0 atIndex:1];
     [r setFragmentBytes:hist length:sizeof hist atIndex:2];
-    [r setFragmentTexture:scene == SC_INK ? _dye[_dyeIndex] : _trail[_trailIndex] atIndex:0];
+    [r setFragmentTexture:scene == SC_INK ? _dye[_dyeIndex] : scene == SC_SKIN ? _skin[_skinIndex] : _trail[_trailIndex] atIndex:0];
     [r setFragmentTexture:_vel[_velIndex] atIndex:1];
     [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    if (scene == SC_LOOM || scene == SC_SAND || scene == SC_STORM) {
-        [r setRenderPipelineState:scene == SC_LOOM ? _points : scene == SC_SAND ? _sand : _storm];
+    id<MTLRenderPipelineState> pts = scene == SC_LOOM ? _points : scene == SC_SAND ? _sand : scene == SC_STORM ? _storm : scene == SC_FIRE ? _fire : nil;
+    if (pts) {
+        [r setRenderPipelineState:pts];
         [r setVertexBytes:&u length:sizeof u atIndex:0];
-        [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:scene == SC_LOOM ? kSparks : scene == SC_SAND ? kGrains : kSilk];
+        [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0
+              vertexCount:scene == SC_LOOM ? kSparks : scene == SC_SAND ? kGrains : scene == SC_STORM ? kSilk : kFire];
     }
     [r endEncoding];
 
@@ -383,7 +410,7 @@ static void selftest(Renderer *r, NSString *dir) {
     printf("shaders OK on %s\n", r.device.name.UTF8String);
     for (int i = 0; i < HX_SCENES; i++) @autoreleasepool {
         double t = hx_scene_start(i) + 12.3, lit = 0;
-        BOOL sim = i == SC_MYCO || i == SC_INK;
+        BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN;
         for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? 30 : 0, nil, &lit);  // warm up / grow
         double s = renderShot(r, t, 1920, 1080, sim ? 2 : 0, [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"scene%02d.png", i + 1]], &lit);
         printf("scene %2d  %6.2f ms GPU at 1080p  %3.0f%% lit  %s%s\n", i + 1, s * 1000.0, lit, kNames[i].UTF8String, lit < 2 ? "  <-- SUSPICIOUSLY DARK" : "");
@@ -528,7 +555,9 @@ static void selftest(Renderer *r, NSString *dir) {
     if (c == 'z') go = 12;
     if (c == 'x') go = 13;
     if (c == 'c') go = 14;
-    if (c == 'v') go = 15;
+    static const unsigned short row[9] = {18, 19, 20, 21, 23, 22, 26, 28, 25};  // key codes of 1-9
+    if (e.modifierFlags & NSEventModifierFlagShift)
+        for (int i = 0; i < 9; i++) if (e.keyCode == row[i]) go = 15 + i;
     if (go >= 0) [self seek:hx_scene_start(go)];
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
@@ -571,7 +600,7 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--list-devices"]) { ao_list(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-16] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-24] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"

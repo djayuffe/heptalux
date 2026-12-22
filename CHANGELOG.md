@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.0
+- Eight new scenes with their own tunes: Fivefold Sea, Poles and Zeros, Turing Skin, Laser Hall, Infinite Clock, Other Side, Soap Opera, Midnight
+- Last Raster moves to 24 and stays the finale
+- Z X C jump to scenes 13-15, Shift+1-9 to scenes 16-24
+
 ## 3.0.0
 - Four new scenes with their own tunes: Biolume, Strange Weather, Solar Forge, Last Raster
 - Nordlys and 120-Cell reworked for speed: bounded terrain march and shared aurora warp; an exact eight-round H4 fold

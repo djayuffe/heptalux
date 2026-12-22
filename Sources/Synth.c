@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, sixteen tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, twenty-four tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -144,7 +144,66 @@ static const Tune T[HX_SCENES] = {
  A_NONE,24,0,0,
  L_SUPER,32,{12,H,H,H,13,H,12,H, 17,H,H,H,13,H,H,H, 10,H,H,H,13,H,10,H, 12,H,H,H,H,H,H,H}, .13f,
  .16f,.05f,.75f,.5f,.8f,.55f, {0,2,2,4,4,0,0,4}},
-/* 16 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 16 FIVEFOLD SEA: 100 in 5/4, D, gongs and slow gold */
+{100,5,10,5,1, {{0,SUS},{3,MA7},{-2,SUS},{5,MI7}},
+ {S2(0,12),S1(16),S4(4,10,14,18),0,S4(6,9,13,19)}, {.85f,.3f,.45f,0,.5f}, 44,6.5f,
+ B_SUB,{0,H,H,R, 0,H,R,R, 7,H,H,R, 12,H,R,0, H,R,7,H}, 300,0,.6f,.44f,
+ A_BELL,24,EIGHTHS|S2(5,13),.15f,
+ L_BELL,40,{12,H,H,H,14,H,19,H,H,H, 15,H,H,H,H,H,10,H,14,H, 17,H,H,H,14,H,10,H,H,H, 12,H,H,H,H,H,17,H,19,H}, .14f,
+ .20f,.05f,.625f,.55f,1.0f,.7f, {0,4,1,0,2,0,0,2}},
+/* 17 POLES AND ZEROS: 126, C sharp minor, dry electro */
+{126,4,16,4,2, {{0,MIN},{-4,MAJ},{5,MIN},{-2,MAJ}},
+ {S4(0,6,10,11),S2(4,12),ALL16,S1(14),S4(2,7,9,15)}, {1,.9f,.4f,.6f,.45f}, 48,9.0f,
+ B_FM,{0,R,12,0, R,0,R,10, 0,R,0,12, R,7,R,3}, 700,2600,.45f,.46f,
+ A_CHIP,24,S4(0,3,6,8)|S2(11,14),.10f,
+ L_PULSE,32,{12,R,R,15,R,R,19,R, 17,H,15,H,12,R,10,R, 12,R,R,15,R,R,20,R, 19,H,17,H,14,H,H,H}, .13f,
+ .10f,.07f,.75f,.55f,.9f,.3f, {0,2,1,2,4,0,2,6}},
+/* 18 TURING SKIN: 112, G minor, organic breakbeat */
+{112,4,14,-2,1, {{0,MI7},{5,MI7},{3,MA7},{-2,MAJ}},
+ {S4(0,7,10,3),S4(4,12,9,15),EIGHTHS,S2(6,14),S4(1,5,11,13)}, {.95f,.7f,.5f,.4f,.3f}, 46,8.0f,
+ B_ACID,{0,H,R,0, R,3,R,H, 5,H,R,0, R,10,12,R}, 150,1100,.16f,.44f,
+ A_PLUCK,24,S4(0,3,8,11)|S2(6,14),.13f,
+ L_SOFT,32,{12,H,H,15,H,H,17,H, 19,H,H,H,17,H,15,H, 14,H,H,15,H,H,10,H, 12,H,H,H,H,H,H,H}, .15f,
+ .15f,.05f,.75f,.5f,1.0f,.5f, {0,2,1,2,2,0,1,4}},
+/* 19 LASER HALL: 140, E minor, hands in the air */
+{140,4,18,-5,2, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),S1(15)}, {1,.95f,.3f,1,.4f}, 52,9.5f,
+ B_REESE,{R,R,0,0, R,R,0,0, R,R,0,0, R,R,0,12}, 300,1600,.35f,.46f,
+ A_PLUCK,36,ALL16,.12f,
+ L_SUPER,64,{12,R,12,R,12,R,15,H, 14,H,H,H,10,H,H,H, 12,R,12,R,12,R,19,H, 17,H,H,H,15,H,14,H,
+             15,R,15,R,15,R,19,H, 22,H,H,H,19,H,H,H, 14,R,14,R,14,R,17,H, 22,H,19,H,17,H,14,H}, .16f,
+ .12f,.09f,.75f,.5f,1.0f,.45f, {0,2,1,2,4,0,2,4}},
+/* 20 INFINITE CLOCK: 120, A minor, ticking music box */
+{120,4,15,0,1, {{0,MIN},{5,MIN},{-5,MAJ},{0,MIN}},
+ {S2(0,8),S1(12),S4(0,4,8,12)|S4(2,6,10,14),0,S4(0,4,8,12)}, {.85f,.4f,.7f,0,.55f}, 46,8.0f,
+ B_PULSE,{0,R,R,R, 7,R,R,R, 12,R,R,R, 7,R,3,R}, 240,700,.4f,.36f,
+ A_BELL,36,EIGHTHS,.15f,
+ L_BELL,32,{12,H,14,H,15,H,19,H, 20,H,19,H,17,H,H,H, 19,H,17,H,14,H,11,H, 12,H,H,H,R,R,7,11}, .15f,
+ .13f,.05f,.5f,.45f,.8f,.5f, {2,6,0,0,0,1,0,2}},
+/* 21 OTHER SIDE: 72, F minor, the long fall */
+{72,4,10,-4,2, {{0,MIN},{-4,MA7},{3,MAJ},{5,MI7}},
+ {S2(0,3),0,0,0,S1(12)}, {.7f,0,0,0,.2f}, 36,3.2f,
+ B_REESE,{0,H,H,H, H,H,H,H, H,H,H,H, H,H,H,H}, 120,260,.4f,.36f,
+ A_PLUCK,24,S4(0,3,6,11),.09f,
+ L_SOFT,64,{12,H,H,H,H,H,15,H, 19,H,H,H,H,H,H,H, 20,H,H,H,19,H,15,H, 12,H,H,H,H,H,H,H,
+            15,H,H,H,H,H,17,H, 22,H,H,H,19,H,H,H, 17,H,H,H,H,H,12,H, 15,H,H,H,H,H,H,H}, .19f,
+ .32f,.045f,.75f,.65f,1.4f,1.0f, {1,0,0,0,2,0,3,2}},
+/* 22 SOAP OPERA: 108 in 3/4, B flat, weightless waltz */
+{108,3,18,1,1, {{0,MA7},{-3,MI7},{5,MA7},{-5,SUS}},
+ {S1(0),S2(4,8),S4(2,6,10,11),0,0}, {.5f,.16f,.4f,0,0}, 44,6.0f,
+ B_SUB,{0,H,H,H, H,R,R,R, 7,H,R,R}, 300,0,.6f,.36f,
+ A_BELL,36,S4(2,4,8,10),.12f,
+ L_SOFT,48,{11,H,H,H,7,H, 12,H,H,H,16,H, 14,H,H,H,12,H, 9,H,H,H,H,H,
+            11,H,H,H,14,H, 19,H,H,H,16,H, 17,H,H,H,12,H, 14,H,H,H,9,H}, .16f,
+ .20f,.05f,1.0f,.5f,1.1f,.75f, {1,2,1,0,0,0,0,2}},
+/* 23 MIDNIGHT: 128, D major, ten seconds to the new year, for half a minute */
+{128,4,16,5,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),0}, {1,.85f,.35f,.8f,0}, 50,8.5f,
+ B_PULSE,{0,R,0,0, R,0,0,R, 0,R,0,0, 12,R,7,R}, 260,1800,.38f,.44f,
+ A_PLUCK,24,ALL16,.10f,
+ L_SUPER,32,{16,H,H,14,H,H,12,H, 11,H,H,14,H,H,19,H, 16,H,H,14,H,H,12,H, 9,H,12,H,17,H,16,14}, .16f,
+ .16f,.08f,.75f,.5f,1.0f,.55f, {0,2,1,2,0,0,1,2}},
+/* 24 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -154,7 +213,8 @@ static const Tune T[HX_SCENES] = {
  .10f,.08f,.75f,.45f,.8f,.3f, {0,2,1,2,8,0,0,4}},
 };
 /* loudness trims, measured */
-static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f, 0.84f};
+static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;

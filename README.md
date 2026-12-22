@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Sixteen beat-synced Metal effects, each with its own synthesised tune. 8:23, loops. No assets, no dependencies.
+Twenty-four beat-synced Metal effects, each with its own synthesised tune. 12:27, loops. No assets, no dependencies.
 
-![Scenes 1-16](docs/preview.jpg)
+![Scenes 1-24](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -27,10 +27,18 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 13 | Biolume | Jelly cut from morphing minimal surfaces, lit from its core by the kick | 98, E flat, underwater deep house |
 | 14 | Strange Weather | 1 M points of silk folded six times through Pickover's map | 138 in 3/4, G# minor, restless waltz |
 | 15 | Solar Forge | Boiling star, plasma loops, every kick a shock front in the corona | 90, F# phrygian, heavy |
-| 16 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 16 | Fivefold Sea | Quasicrystal ocean, five, seven or nine wave directions | 100 in 5/4, D, gongs |
+| 17 | Poles and Zeros | Phase portrait of a dancing rational function | 126, C# minor, electro |
+| 18 | Turing Skin | Gray-Scott reaction-diffusion embossed on a torus, the chord picks the species | 112, G minor, organic breakbeat |
+| 19 | Laser Hall | 42 beams in fog and a mirror ball, fully analytic | 140, E minor, trance |
+| 20 | Infinite Clock | Droste-spiral clockwork that ticks on the beat | 120, A minor, music box |
+| 21 | Other Side | Flight through an Ellis wormhole into another universe | 72, F minor, ambient |
+| 22 | Soap Opera | Bubbles with computed thin-film interference | 108 in 3/4, B flat, waltz |
+| 23 | Midnight | Fireworks fired by the score, 480 000 sparks over black water | 128, D major, anthem |
+| 24 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C V pick 13-16. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24. Left/right step, L loop scene, Space pause,
 F full screen, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Options
@@ -46,6 +54,6 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1 and 16.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1 and 24.
 
 Render resolution scales between 40 and 100 % to hold the frame rate.
