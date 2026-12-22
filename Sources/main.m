@@ -38,8 +38,8 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
 typedef struct { double scale; int spp; } Quality;
-static const Quality kLadder[] = {{.4, 1}, {.5, 1}, {.6, 1}, {.7, 1}, {.85, 1}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 6}, {1, 8}};
-enum { kLevels = sizeof kLadder / sizeof kLadder[0], kFullRes = 5 };
+static const Quality kLadder[] = {{.4, 1}, {.5, 1}, {.6, 1}, {.7, 1}, {.78, 1}, {.85, 1}, {.92, 1}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 6}, {1, 8}};
+enum { kLevels = sizeof kLadder / sizeof kLadder[0], kStart = 5 };
 static double ladderCost(int i) { return kLadder[i].scale * kLadder[i].scale * kLadder[i].spp; }
 
 static int sceneAt(double t) {
@@ -57,7 +57,8 @@ static void die(NSString *s) {
 
 @interface Renderer : NSObject
 @property(nonatomic, readonly) id<MTLDevice> device;
-@property(nonatomic) double scale, shutter, headroom;  // shutter in seconds; headroom > 1 = EDR
+@property(nonatomic, copy) NSString *info;                 // shown instead of the title when set
+@property(nonatomic) double scale, shutter, headroom, rate;  // shutter in seconds; headroom > 1 = EDR
 @property(nonatomic) int samples;
 @property(nonatomic) double *laps;  // when set: run compute, scene and post one at a time and store each GPU time
 @property(nonatomic, readonly) int width, height;
@@ -73,7 +74,9 @@ static void die(NSString *s) {
     NSString *_path;
     id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _knot, _loops, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
-    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _cone[4], _trace, _quantum[4], _window[4], _nematic[2], _orbStep[2][2], _orbShow, _sunTrace, _erode, _landShow, _sky[2], _smoke[4], _bio[2], _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _cone[4], _meter[2], _trace, _quantum[4], _window[4], _nematic[2], _orbStep[2][2], _orbShow, _sunTrace, _erode, _landShow, _sky[2], _smoke[4], _bio[2], _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLBuffer> _bins, _meterBuf;
+    unsigned _tick;
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3], _paneBuf, _wallBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
     id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2], _psiTex, _paneTex, _wallTex[2], _order[2];
@@ -94,6 +97,11 @@ static void die(NSString *s) {
     _grainBuf = [device newBufferWithLength:kGrains * 16 options:MTLResourceStorageModePrivate];
     _photonBuf = [device newBufferWithLength:kPhotonMap * kPhotonMap * 12 options:MTLResourceStorageModePrivate];
     _beamBuf = [device newBufferWithLength:kBeams * 48 options:MTLResourceStorageModePrivate];
+    _bins = [_device newBufferWithLength:64 * 4 options:MTLResourceStorageModeShared];
+    _meterBuf = [_device newBufferWithLength:16 options:MTLResourceStorageModeShared];
+    if (!_bins || !_meterBuf) die(@"out of GPU memory");
+    memset(_bins.contents, 0, 64 * 4);
+    memset(_meterBuf.contents, 0, 16);
     _lineBuf = [device newBufferWithLength:kLines * kLineLen * 16 options:MTLResourceStorageModePrivate];
     for (int i = 0; i < 3; i++) _psi[i] = [device newBufferWithLength:kQW * kQH * 4 options:MTLResourceStorageModePrivate];
     _paneBuf = [device newBufferWithLength:kPaneW * kPaneH * 4 options:MTLResourceStorageModePrivate];
@@ -234,10 +242,10 @@ static void die(NSString *s) {
                               @"window_solve", @"window_show", @"window_photons", @"window_resolve", @"nematic_force", @"nematic_order"};
     id<MTLComputePipelineState> xk[14];
     for (int i = 0; i < 14; i++) xk[i] = [self kernel:lib name:xs[i] error:&err];
-    NSString *const ns[17] = {@"ferro_a", @"ferro_b", @"sun_a", @"sun_b", @"ferro_show", @"sun_trace", @"land_erode", @"land_show",
-                              @"sky_drift", @"sky_rain", @"smoke_move", @"smoke_div", @"smoke_press", @"smoke_project", @"bio_medium", @"bio_light", @"hall_cone"};
-    id<MTLComputePipelineState> nk[17];
-    for (int i = 0; i < 17; i++) nk[i] = [self kernel:lib name:ns[i] error:&err];
+    NSString *const ns[19] = {@"ferro_a", @"ferro_b", @"sun_a", @"sun_b", @"ferro_show", @"sun_trace", @"land_erode", @"land_show",
+                              @"sky_drift", @"sky_rain", @"smoke_move", @"smoke_div", @"smoke_press", @"smoke_project", @"bio_medium", @"bio_light", @"hall_cone", @"meter_count", @"meter_read"};
+    id<MTLComputePipelineState> nk[19];
+    for (int i = 0; i < 19; i++) nk[i] = [self kernel:lib name:ns[i] error:&err];
     id<MTLRenderPipelineState> lp = [self pipe:lib vs:@"vs_sun" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
@@ -268,7 +276,7 @@ static void die(NSString *s) {
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
     for (int i = 0; i < 4; i++) { _orbStep[i / 2][i % 2] = nk[i]; _smoke[i] = nk[10 + i]; }
     for (int i = 0; i < 2; i++) { _sky[i] = nk[8 + i]; _bio[i] = nk[14 + i]; }
-    _orbShow = nk[4]; _sunTrace = nk[5]; _erode = nk[6]; _landShow = nk[7]; _loops = lp; _cone[3] = nk[16];
+    _orbShow = nk[4]; _sunTrace = nk[5]; _erode = nk[6]; _landShow = nk[7]; _loops = lp; _cone[3] = nk[16]; _meter[0] = nk[17]; _meter[1] = nk[18];
     _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re;
     _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _ribbon = rb; _knot = kn; _trace = xk[3];
     for (int i = 0; i < 3; i++) _cone[i] = xk[i];
@@ -713,14 +721,17 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         default: break;
     }
     double began = t - y.sceneTime;
+    // at 100 Hz and up neighbouring frames sample different points of each pixel: the eye averages the pair
+    BOOL pair = _rate >= 100;
+    int skip = pair && (_tick++ & 1) ? _samples : 0;
     for (int i = 0; i < _samples; i++) {
         // R2 sequence: well spread in the pixel and, stratified, across the open shutter
-        double a = fmod(0.5 + (i + 1) * 0.7548776662, 1.0), b = fmod(0.5 + (i + 1) * 0.5698402910, 1.0);
+        double a = fmod(0.5 + (i + skip + 1) * 0.7548776662, 1.0), b = fmod(0.5 + (i + skip + 1) * 0.5698402910, 1.0);
         HXSync ys;
         Uniforms v = [self uniformsAt:_samples > 1 ? fmax(began, t - _shutter * (i + 0.5) / _samples) : t sync:&ys];
         if ((int)ys.scene != scene) v = u;
         v.mouseX = mx; v.mouseY = my;
-        if (_samples > 1) { v.jitterX = (float)((a - 0.5) / _width); v.jitterY = (float)((b - 0.5) / _height); }
+        if (_samples > 1 || pair) { v.jitterX = (float)((a - 0.5) / _width); v.jitterY = (float)((b - 0.5) / _height); }
         [r setVertexBytes:&v length:sizeof v atIndex:0];
         [r setFragmentBytes:&v length:sizeof v atIndex:0];
         [r setRenderPipelineState:_scene[scene]];
@@ -750,18 +761,30 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         [c setTexture:_bd[i] atIndex:2];
         dispatchGrid(c, _up, _bu[i].width, _bu[i].height);
     }
+    BOOL edr = pass.colorAttachments[0].texture.pixelFormat == MTLPixelFormatRGBA16Float;
+    if (edr && _headroom > 1.0) {
+        Uniforms m = u;
+        m.frame = _rate > 0 ? (float)(1.0 - exp(-2.5 / _rate)) : 1.0f;  // settles in under a second, so beats still flash
+        [c setBytes:&m length:sizeof m atIndex:0];
+        [c setBuffer:_bins offset:0 atIndex:1];
+        [c setBuffer:_meterBuf offset:0 atIndex:2];
+        [c setTexture:_bd[1] atIndex:0];
+        dispatchGrid(c, _meter[0], _bd[1].width, _bd[1].height);
+        dispatchGrid(c, _meter[1], 1, 1);
+    }
     [c endEncoding];
 
     u.resX = (float)outW; u.resY = (float)outH;  // post runs at output resolution
     char title[32] = {0};
     snprintf(title, sizeof title, "%d %s", scene + 1, kNames[scene].UTF8String);
+    if (_info) { snprintf(title, sizeof title, "%s", _info.UTF8String); u.sceneTime = 3; }  // the card stands still between typing and wiping
     id<MTLRenderCommandEncoder> p = [cb renderCommandEncoderWithDescriptor:pass];
-    BOOL edr = pass.colorAttachments[0].texture.pixelFormat == MTLPixelFormatRGBA16Float;
     u.edr = edr ? (float)fmax(1.0, _headroom) : 0.0f;
     [p setRenderPipelineState:edr ? _postEDR : _post];
     [p setVertexBytes:&u length:sizeof u atIndex:0];
     [p setFragmentBytes:&u length:sizeof u atIndex:0];
     [p setFragmentBytes:title length:sizeof title atIndex:1];
+    [p setFragmentBuffer:_meterBuf offset:0 atIndex:2];
     [p setFragmentTexture:_hdr atIndex:0];
     [p setFragmentTexture:_bu[0] atIndex:1];
     [p drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
@@ -848,9 +871,11 @@ static void selftest(Renderer *r, NSString *dir) {
     dispatch_semaphore_t _inFlight;
     double _clock, _last, _simDebt, _gpu, _scaleTime, _statTime, _pollTime, _fps, _floor, _offset;
     double _late, _room;  // seconds from here to the glass, measured; eased display headroom
-    int _maxFps;          // > 0: switch each scene between 60 and this
-    int _level[HX_SCENES], _showing;
-    BOOL _hdr;
+    int _fixedFps;        // from --fps; 0 = whatever the display can do, up to 120
+    int _level[HX_SCENES], _cap, _showing;
+    id _link;             // CADisplayLink on macOS 14 and later
+    double _beat;         // when the display will take the next frame; 0 = no link
+    BOOL _hdr, _stats;
     float _mx, _my, _gx, _gy;
     int _frames;
     BOOL _halt, _muted, _loop;
@@ -858,7 +883,7 @@ static void selftest(Renderer *r, NSString *dir) {
 
 - (instancetype)initWithFrame:(NSRect)f renderer:(Renderer *)r scene:(int)scene fps:(int)fps mute:(BOOL)mute loop:(BOOL)loop {
     if (!(self = [super initWithFrame:f device:r.device])) return nil;
-    _r = r; _fps = fps > 0 ? fps : 60; _maxFps = fps > 0 ? 0 : 60; _late = 0.025; _room = 1; _muted = mute; _loop = loop;
+    _r = r; _fps = fps > 0 ? fps : 60; _fixedFps = fps; _cap = kLevels - 1; _showing = -1; _late = 0.025; _room = 1; _muted = mute; _loop = loop;
     _inFlight = dispatch_semaphore_create(3);
     _last = _statTime = CACurrentMediaTime();
     self.colorPixelFormat = MTLPixelFormatRGBA16Float;
@@ -867,7 +892,7 @@ static void selftest(Renderer *r, NSString *dir) {
     CGColorSpaceRelease(cs);
     ((CAMetalLayer *)self.layer).wantsExtendedDynamicRangeContent = YES;
     _hdr = YES;
-    for (int i = 0; i < HX_SCENES; i++) _level[i] = kFullRes;
+    for (int i = 0; i < HX_SCENES; i++) _level[i] = kStart;
     self.framebufferOnly = YES;
     self.preferredFramesPerSecond = (NSInteger)_fps;
     _offset = [[NSUserDefaults standardUserDefaults] doubleForKey:@"avOffset"];
@@ -879,6 +904,41 @@ static void selftest(Renderer *r, NSString *dir) {
 
 - (BOOL)acceptsFirstResponder { return YES; }
 
+// Frames are paced by the display itself. MTKView's own timer (macOS 12 and 13) only approximates that.
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+    if (@available(macOS 14.0, *)) {
+        if (!self.window || _link) return;
+        CADisplayLink *l = [self displayLinkWithTarget:self selector:@selector(onRefresh:)];
+        if (!l) return;
+        self.enableSetNeedsDisplay = NO;
+        self.paused = YES;
+        _link = l;
+        [self paceAt:_fps];
+        [l addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    }
+#endif
+}
+
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+- (void)onRefresh:(CADisplayLink *)l API_AVAILABLE(macos(14.0)) {
+    _beat = l.targetTimestamp;
+    [self draw];
+}
+#endif
+
+- (void)paceAt:(double)fps {
+    _fps = fps;
+    self.preferredFramesPerSecond = (NSInteger)fps;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+    if (@available(macOS 14.0, *)) {
+        // min = max: a ProMotion panel must not drift to a lower rate
+        if (_link) ((CADisplayLink *)_link).preferredFrameRateRange = CAFrameRateRangeMake((float)fps, (float)fps, (float)fps);
+    }
+#endif
+}
+
 - (void)seek:(double)t {
     double L = hx_length();
     _clock = t - floor(t / L) * L + 1e-6;
@@ -887,7 +947,7 @@ static void selftest(Renderer *r, NSString *dir) {
 }
 
 - (void)advance {
-    double now = CACurrentMediaTime(), dt = fmin(now - _last, 0.1);
+    double real = CACurrentMediaTime(), now = _beat > 0 ? _beat : real, dt = fmax(0, fmin(now - _last, 0.1));  // refresh times are even, timers are not
     _last = now;
     float k = (float)fmin(dt * 5.0, 1.0);
     _mx += (_gx - _mx) * k;
@@ -898,9 +958,9 @@ static void selftest(Renderer *r, NSString *dir) {
     if (now - _pollTime > 1.0) { _pollTime = now; ao_poll(); }
     double heard = ao_clock(), L = hx_length();
     if (heard >= 0) {  // follow what the speakers play: slide when close, jump when far off
-        double err = heard + _offset - _clock;
+        double err = heard + (now - real) + _offset - _clock;
         err -= L * round(err / L);
-        _clock += fabs(err) < 0.25 ? err * 0.06 : err;
+        _clock += fabs(err) < 0.25 ? err * fmin(dt * 3.0, 0.2) : err;
     }
     if (_loop && _clock >= hx_scene_start(before + 1)) [self seek:hx_scene_start(before)];
     else if (_clock >= L) { _clock -= L; _floor = 0; }
@@ -918,34 +978,30 @@ static void selftest(Renderer *r, NSString *dir) {
 
 - (void)adaptQuality {
     int sc = sceneAt([self shownTime]), *lv = &_level[sc];
-    if (sc != _showing) { _showing = sc; _gpu = 0; _scaleTime = _last; }
-    if (_maxFps > 0) _maxFps = MAX(60, (int)self.window.screen.maximumFramesPerSecond);
-    if (_maxFps >= 100 && _gpu > 0 && _last - _scaleTime > 0.5) {
-        // full resolution with two samples at the fast rate, or stay at 60 and spend the time on more samples
-        double need = _gpu * ladderCost(kFullRes + 1) / ladderCost(*lv) * _maxFps;
-        double want = _fps > 61 ? (need > 0.95 ? 60 : _maxFps) : (need < 0.70 ? _maxFps : 60);
-        if (want != _fps) {
-            _fps = want;
-            self.preferredFramesPerSecond = (NSInteger)want;
-            *lv = MIN(*lv, kFullRes + 1);
-            _scaleTime = _last; _gpu = 0;
-        }
-    }
+    if (sc != _showing) { _showing = sc; _gpu = 0; _scaleTime = _last; _cap = kLevels - 1; }
+    // the refresh rate is never traded away: resolution and samples follow the budget
+    double want = _fixedFps;
+    if (!want) want = NSProcessInfo.processInfo.lowPowerModeEnabled ? 60 : fmin(120, fmax(60, (double)self.window.screen.maximumFramesPerSecond));
+    if (want != _fps) { [self paceAt:want]; _gpu = 0; _scaleTime = _last; _cap = kLevels - 1; }
     double budget = 1.0 / _fps;
-    if (_gpu > 0 && _last - _scaleTime > 0.5) {
+    if (_gpu > 0 && _last - _scaleTime > 0.4) {
         int was = *lv;
-        if (_gpu > budget * 0.85 && *lv > 0) (*lv)--;
-        else if (*lv < kLevels - 1 && _gpu * ladderCost(*lv + 1) / ladderCost(*lv) < budget * 0.72) (*lv)++;
+        double per = _gpu / ladderCost(was);
+        if (_gpu > budget * 0.86) {
+            while (*lv > 0 && per * ladderCost(*lv) > budget * 0.78) (*lv)--;
+            _cap = *lv;  // that was too much for this scene: no second try, so the picture does not pump
+        } else if (*lv < _cap && per * ladderCost(*lv + 1) < budget * 0.76) (*lv)++;
         if (*lv != was) { _scaleTime = _last; _gpu = 0; }
     }
     CAMetalLayer *layer = (CAMetalLayer *)self.layer;
     if (!layer.wantsExtendedDynamicRangeContent) layer.wantsExtendedDynamicRangeContent = YES;
     _r.scale = kLadder[*lv].scale;
     _r.samples = kLadder[*lv].spp;
+    _r.rate = _fps;
     _r.shutter = 0.5 / _fps;  // 180 degrees
     double room = self.window.screen.maximumExtendedDynamicRangeColorComponentValue;
     if (room < 1) room = 1;
-    _room += (fmin(room, 8.0) - _room) * 0.08;  // macOS moves the headroom in jumps; the picture should not
+    _room += (fmin(room, 8.0) - _room) * 5.0 / _fps;  // macOS moves the headroom in jumps; the picture should not
     _r.headroom = _hdr ? _room : 1.0;
 }
 
@@ -973,7 +1029,8 @@ static void selftest(Renderer *r, NSString *dir) {
         double g = b.GPUEndTime - b.GPUStartTime;
         dispatch_async(dispatch_get_main_queue(), ^{
             DemoView *s = weak;
-            if (s && s->_showing == shown && s->_level[shown] == level) s->_gpu = s->_gpu == 0 ? g : s->_gpu * 0.9 + g * 0.1;
+            // the first frames of a scene also warm up its simulation, and three may still be in flight
+            if (s && s->_showing == shown && s->_level[shown] == level && s->_last - s->_scaleTime > 0.15) s->_gpu = s->_gpu == 0 ? g : s->_gpu * 0.9 + g * 0.1;
         });
     }];
     double drawn = _last;
@@ -993,6 +1050,7 @@ static void selftest(Renderer *r, NSString *dir) {
         int i = _showing;
         self.window.title = [NSString stringWithFormat:@"HEPTALUX  %d %@  %.0f fps  %.1f ms GPU  %dx%d  %d spp%@%@", i + 1, kNames[i],
                              _frames / (_last - _statTime), _gpu * 1000.0, _r.width, _r.height, _r.samples, _r.headroom > 1.01 ? [NSString stringWithFormat:@"  HDR %.1fx", _r.headroom] : @"", _loop ? @"  LOOP" : @""];
+        _r.info = _stats ? [NSString stringWithFormat:@"%.0f FPS %dP %dX %.1fMS HDR%.1f", _frames / (_last - _statTime), _r.height, _r.samples, _gpu * 1000.0, _r.headroom] : nil;
         _frames = 0;
         _statTime = _last;
     }
@@ -1037,6 +1095,7 @@ static void selftest(Renderer *r, NSString *dir) {
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
     else if (c == 'h') _hdr = !_hdr;
+    else if (c == 'i') { _stats = !_stats; if (!_stats) _r.info = nil; }
     else if (c == 'l') _loop = !_loop;
     else if (c == 'm') { _muted = !_muted; hx_set_gain(_muted ? 0.0f : 0.85f); }
     else if (c == ',' || c == '.') {  // picture earlier / later against the sound, 10 ms a press
@@ -1059,9 +1118,19 @@ static void selftest(Renderer *r, NSString *dir) {
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { (void)app; return YES; }
 @end
 
+static void displays(void) {
+    [NSApplication sharedApplication];
+    for (NSScreen *s in NSScreen.screens) {
+        double hdr = s.maximumPotentialExtendedDynamicRangeColorComponentValue;
+        printf("%s: %ld Hz, HDR up to %.1f x SDR white, P3 %s%s\n", s.localizedName.UTF8String, (long)s.maximumFramesPerSecond, hdr,
+               [s canRepresentDisplayGamut:NSDisplayGamutP3] ? "yes" : "no", hdr < 1.05 ? "  <-- no HDR on this display (or it is switched off)" : "");
+    }
+    if (NSProcessInfo.processInfo.lowPowerModeEnabled) printf("Low Power Mode is on: macOS limits the display to 60 Hz\n");
+}
+
 int main(int argc, const char **argv) {
     @autoreleasepool {
-        int scene = 0, fps = 0;  // 0 = 60, or the full refresh rate where a scene is quick enough
+        int scene = 0, fps = 0;  // 0 = the refresh rate of the display, up to 120
         BOOL windowed = NO, mute = NO, loop = NO;
         NSString *res = [NSBundle mainBundle].resourcePath, *test = nil, *device = nil;
         for (int i = 1; i < argc; i++) {
@@ -1074,12 +1143,14 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--resources"] && v) { res = v; i++; }
             else if ([a isEqualToString:@"--device"] && v) { device = v; i++; }
             else if ([a isEqualToString:@"--list-devices"]) { ao_list(); return 0; }
+            else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
                 printf("heptalux [--scene 1-28] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
+                       "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"
                        "         [--selftest OUTDIR]  render each scene to PNG with GPU timings, then exit\n");
                 return [a isEqualToString:@"--help"] ? 0 : 1;
             }

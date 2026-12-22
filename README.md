@@ -43,7 +43,7 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 
 ## Keys
 1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G pick 25-28. Left/right step, L loop scene, Space pause,
-F full screen, H HDR on/off, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
+F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
 Nothing is pre-rendered: no textures, meshes, samples or video.
@@ -68,7 +68,8 @@ roll-up with Chapman emission layers over a landscape cut by stream-power erosio
 Every frame is rendered 1 to 8 times at different sub-pixel offsets and instants inside a 180 degree shutter, which gives antialiasing
 and motion blur together. The count follows the GPU time of each scene; resolution only drops below 100 % when one sample is too much.
 On an XDR or HDR display highlights use the whole headroom, up to 8 x SDR white, and colours the whole Display P3 gamut (`H` compares with SDR).
-Without `--fps`, a scene runs at the full refresh rate of a ProMotion display where the GPU allows it, otherwise at 60.
+Every scene runs at the refresh rate of the display, up to 120 Hz; resolution and samples follow the GPU. `--fps N` fixes another rate.
+Low Power Mode limits macOS to 60 Hz. `--display` prints refresh rate and HDR headroom of each display.
 
 Rays in Glass Reef, 120-Cell and Fivefold Sea start from a 640 x 360 cone-marching pre-pass; the gem in Prism Engine is cut analytically.
 
@@ -76,7 +77,7 @@ Scenes 24-27 rest on published science (Kedia et al. 2013 for the light knots, V
 Beris-Edwards nematodynamics). As far as a web search in December 2026 could tell, none of them had been used this way in a demo.
 
 ## Options
-`--scene N --loop --window --mute --fps N --device NAME --list-devices --resources DIR --selftest DIR`
+`--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR`
 
 ## Sound output
 Follows the system default output, including changes while running. Multi-Output Devices play on every member; on aggregate

@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.2.1
+- 120 Hz on every scene: frames are paced by the display itself (CADisplayLink, macOS 14+) and the rate is never lowered; resolution and samples adapt instead. 6.2.0 left most scenes at 60
+- At 100 Hz and up, neighbouring frames sample different points of each pixel, so the eye sees twice the anti-aliasing
+- HDR: a GPU light meter follows each scene's highlights and sets the curve so that they use the headroom the display has at that moment
+- `I` shows frame rate, resolution, samples, GPU time and HDR headroom, also in full screen; `--display` prints what each display can do
+- Quality control ignores the warm-up of a scene's simulation and no longer pumps between two levels
+
 ## 6.2.0
 - HDR: the tone curve now runs up to the brightest white the display offers (up to 8 x SDR white) instead of stretching a finished SDR picture, and colours are read as Display P3
 - 120 Hz: on a ProMotion display each scene runs at the full refresh rate if it can do so at full resolution with two samples per pixel, else at 60 with more samples; --fps N fixes the rate
