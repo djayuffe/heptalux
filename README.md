@@ -1,6 +1,8 @@
 # HEPTALUX
 
-Seven beat-synced Metal effects with a synthesised soundtrack. 3:35, loops. No assets, no dependencies.
+Twelve beat-synced Metal effects, each with its own synthesised tune. 6:18, loops. No assets, no dependencies.
+
+![Scenes 1-12](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -8,21 +10,32 @@ Seven beat-synced Metal effects with a synthesised soundtrack. 3:35, loops. No a
 
 Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so full Xcode is not required.
 
-| # | Scene | What it is |
-|---|---|---|
-| 1 | Raster Horizon | Copper bars as an accretion disc and a ring scroller, bent by integrated Schwarzschild light paths |
-| 2 | Ferro Heart | Raymarched ferrofluid, spikes on a spherical Fibonacci lattice, thin-film colour, liquid mirror floor |
-| 3 | Hopf Loom | 1.5 M sparks on Hopf fibres, rotated in 4D, stereographic projection, bokeh |
-| 4 | Mycelium | 1 M slime-mould agents in three rival species (compute), lit as embossed metal |
-| 5 | Prism Engine | Morphing gem traced at 11 wavelengths with up to 5 internal bounces |
-| 6 | Curved City | {7,3} hyperbolic tiling, Moebius flight, picture plane bent between disc and band model |
-| 7 | Glass Reef | Endless Apollonian fractal lit by pulses running through its folds |
+| # | Scene | Picture | Tune |
+|---|---|---|---|
+| 1 | Raster Horizon | Copper bars as an accretion disc, ring scroller, integrated Schwarzschild light paths | 110, C minor, half-time space synth |
+| 2 | Ferro Heart | Raymarched ferrofluid, thin-film colour, kick rings in the mirror pool | 128, E phrygian, industrial |
+| 3 | Hopf Loom | 1.5 M sparks on Hopf fibres, rotated in 4D | 92, D lydian, floating bells |
+| 4 | Mycelium | 1 M slime-mould agents in three rival species | 120, G minor, acid |
+| 5 | Prism Engine | Gem traced at 11 wavelengths | 132, F# minor, trance |
+| 6 | Curved City | {7,3} hyperbolic tiling | 140 in 7/4, A minor, chip |
+| 7 | Glass Reef | Apollonian fractal lit by beats leaving the camera | 84, B flat minor, dub |
+| 8 | Singing Sand | 600 000 grains on a Chladni plate, the chord picks the figure | 104, D dorian, marimba |
+| 9 | Ink Storm | Incompressible fluid stirred by the drums | 174, F minor, liquid drum and bass |
+| 10 | 120-Cell | The 4D dodecahedron, by H4 mirror folding | 120 in 5/4, B minor, clockwork |
+| 11 | Nordlys | Aurora over a winter fjord | 76, E minor, pads and a whistle |
+| 12 | Beat Tunnel | The last three seconds of the score as walls | 140, A minor, everything |
 
-Post: 6-level HDR bloom, chromatic aberration, ACES fit, grain, CRT-collapse cuts.
-Sound: `Sources/Synth.c`, 125 BPM: PWM lead, 50 Hz chord arpeggio, filtered bass, drums, ping-pong echo.
+## Keys
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12. Left/right step, L loop scene, Space pause,
+F full screen, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
-**Keys** 1-7 scene, left/right step, L loop scene, Space pause, F full screen, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
+## Options
+`--scene N --loop --window --mute --fps N --resources DIR --selftest DIR`
 
-**Options** `--scene N --loop --window --mute --fps N --resources DIR --selftest DIR`
+## Layout
+- `Sources/Synth.c`: the engine and all tunes. A tune is one row in the table `T`; `hx_sync` derives the visual sync from the same row, so changing the music changes the picture.
+- `Sources/main.m`: window, frame graph, audio, input.
+- `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
+- `Resources/scroller.txt`: text for scene 1.
 
-Scroller text: `Resources/scroller.txt` (A-Z, 0-9, punctuation). Resolution scales between 40 and 100 % to hold the frame rate.
+Render resolution scales between 40 and 100 % to hold the frame rate.

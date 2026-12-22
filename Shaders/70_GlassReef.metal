@@ -14,7 +14,7 @@ static float reefMap(float3 p, float s, thread float4& trap) {
 }
 static float3 reefPath(float z) { return float3(0.42 * sin(z * 0.37), 0.32 * cos(z * 0.29) , z); }
 
-fragment float4 fs_reef(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
+fragment float4 fs_reef(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
     float z = u.time * 0.34 + 2.0;
     float3 ro = reefPath(z), ta = reefPath(z + 1.2) + float3(u.mouse.x, u.mouse.y, 0.0);
@@ -30,7 +30,8 @@ fragment float4 fs_reef(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         d = reefMap(p, s, tr);
         // a torch bubble keeps the camera clear of the walls
         d = max(d, 0.09 - length(p - ro));
-        float wave = pow(0.5 + 0.5 * cos(p.z * 3.0 - u.beat * PI * 0.5 + tr.w * 3.0), 6.0);
+        float4 ev = ago(hist, t * 0.42 + tr.w * 0.10);          // light leaves the camera on every beat
+        float wave = 0.10 + ev.x + 0.7 * ev.y + 0.6 * ev.z;
         float3 gc = neon(0.55 + p.z * 0.09 + tr.x * 0.5);
         glow += gc * gc * wave * 0.0011 / (d + 0.0035) * exp(-t * 0.45);
         if (d < 0.0006 * (1.0 + t * 2.0) || t > 9.0) break;

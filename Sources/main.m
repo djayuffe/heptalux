@@ -6,20 +6,30 @@
 #import <QuartzCore/QuartzCore.h>
 #include "Synth.h"
 
-// Mirrors `struct U` in 00_Common.metal: 16 packed floats.
+// Mirrors `struct U` in 00_Common.metal: 24 packed floats.
 typedef struct {
     float resX, resY, time, sceneTime;
-    float beat, kick, snare, lead;
+    float beat, kick, snare, hat;
+    float bass, arp, lead, note;
+    float chord, chordBeats, bar, bpm;
     float phase, scene, frame, trans;
     float mouseX, mouseY, textLen, pad;
 } Uniforms;
-_Static_assert(sizeof(Uniforms) == 64, "Uniforms must match the shader");
+_Static_assert(sizeof(Uniforms) == 96, "Uniforms must match the shader");
 
-enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6 };
+enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
+       kGrains = 600000, kInkW = 512, kInkH = 288, kJacobi = 16,
+       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8 };
 static const double kMaxPixels = 2560.0 * 1440.0;
-static const double kSceneSeconds = HX_BEATS_PER_SCENE * 60.0 / HX_BPM;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
-                                            @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF"};
+                                            @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
+                                            @"INK STORM", @"120-CELL", @"NORDLYS", @"BEAT TUNNEL"};
+
+static int sceneAt(double t) {
+    int i = 0;
+    while (i < HX_SCENES - 1 && t >= hx_scene_start(i + 1)) i++;
+    return i;
+}
 
 static void die(NSString *s) {
     fprintf(stderr, "%s\n", s.UTF8String);
@@ -42,11 +52,13 @@ static void die(NSString *s) {
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _post;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _post;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
+    id<MTLComputePipelineState> _ink[5];  // velocity, divergence, jacobi, project, dye
     id<MTLBuffer> _text, _agentBuf, _depositBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
-    int _trailIndex, _simFrame, _lastScene;
+    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2];
+    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _simFrame, _lastScene;
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device resources:(NSString *)path {
@@ -60,6 +72,13 @@ static void die(NSString *s) {
     _depositBuf = [device newBufferWithLength:kTrailW * kTrailH * 12 options:MTLResourceStorageModePrivate];
     if (!_queue || !_agentBuf || !_depositBuf) die(@"cannot allocate Metal resources");
     for (int i = 0; i < 2; i++) _trail[i] = [self textureW:kTrailW h:kTrailH usage:MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite];
+    MTLTextureUsage rw = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
+    for (int i = 0; i < 2; i++) {
+        _vel[i] = [self textureW:kInkW h:kInkH usage:rw];
+        _prs[i] = [self textureW:kInkW h:kInkH usage:rw];
+        _dye[i] = [self textureW:kTrailW h:kTrailH usage:rw];
+    }
+    _div = [self textureW:kInkW h:kInkH usage:rw];
     id<MTLCommandBuffer> cb = [_queue commandBuffer];
     id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
     [b fillBuffer:_depositBuf range:NSMakeRange(0, kTrailW * kTrailH * 12) value:0];
@@ -128,10 +147,15 @@ static void die(NSString *s) {
     if (!lib) return e.localizedDescription;
 
     NSString *err = nil;
-    NSString *const fs[HX_SCENES] = {@"fs_horizon", @"fs_ferro", @"fs_loombg", @"fs_myco", @"fs_prism", @"fs_city", @"fs_reef"};
+    NSString *const fs[HX_SCENES] = {@"fs_horizon", @"fs_ferro", @"fs_loombg", @"fs_myco", @"fs_prism", @"fs_city", @"fs_reef",
+                                      @"fs_sandbg", @"fs_ink", @"fs_cell", @"fs_nordlys", @"fs_tunnel"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:NO error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    id<MTLRenderPipelineState> sa = [self pipe:lib vs:@"vs_sand" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
+    id<MTLComputePipelineState> ik[5];
+    for (int i = 0; i < 5; i++) ik[i] = [self kernel:lib name:ks[i] error:&err];
     id<MTLRenderPipelineState> po = [self pipe:lib vs:@"vs_full" fs:@"fs_post" format:MTLPixelFormatBGRA8Unorm add:NO error:&err];
     id<MTLComputePipelineState> ag = [self kernel:lib name:@"myco_agents" error:&err], df = [self kernel:lib name:@"myco_diffuse" error:&err];
     id<MTLComputePipelineState> dn = [self kernel:lib name:@"bloom_down" error:&err], up = [self kernel:lib name:@"bloom_up" error:&err];
@@ -150,7 +174,8 @@ static void die(NSString *s) {
     if (text.length == 0) [text appendBytes:" " length:1];
 
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
-    _points = pt; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
+    for (int i = 0; i < 5; i++) _ink[i] = ik[i];
+    _points = pt; _sand = sa; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
     _text = [_device newBufferWithBytes:text.bytes length:text.length options:MTLResourceStorageModeShared];
     return nil;
 }
@@ -193,20 +218,66 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [e endEncoding];
 }
 
+- (Uniforms)uniformsAt:(double)t sync:(HXSync *)y {
+    hx_sync(t, y);
+    return (Uniforms){.resX = (float)_width, .resY = (float)_height, .time = (float)t, .sceneTime = y->sceneTime,
+        .beat = y->beat, .kick = y->kick, .snare = y->snare, .hat = y->hat, .bass = y->bass, .arp = y->arp, .lead = y->lead, .note = y->note,
+        .chord = y->chord, .chordBeats = y->chordBeats, .bar = y->bar, .bpm = y->bpm,
+        .phase = y->phase, .scene = y->scene, .trans = y->trans, .textLen = (float)_text.length};
+}
+
+// Fluid steps run at 120 Hz of demo time, each with the drum envelope of its own instant.
+- (void)stir:(id<MTLCommandBuffer>)cb time:(double)t mouseX:(float)mx mouseY:(float)my steps:(int)steps {
+    if (steps < 1) return;
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    for (int i = 0; i < steps; i++) {
+        HXSync y;
+        Uniforms u = [self uniformsAt:t - (steps - 1 - i) / 120.0 sync:&y];
+        u.mouseX = mx; u.mouseY = my;
+        u.frame = (float)_simFrame++;
+        [e setBytes:&u length:sizeof u atIndex:0];
+        [e setTexture:_vel[_velIndex] atIndex:0];
+        [e setTexture:_vel[1 - _velIndex] atIndex:1];
+        dispatchGrid(e, _ink[0], kInkW, kInkH);
+        _velIndex = 1 - _velIndex;
+        [e setTexture:_vel[_velIndex] atIndex:0];
+        [e setTexture:_div atIndex:1];
+        dispatchGrid(e, _ink[1], kInkW, kInkH);
+        [e setTexture:_div atIndex:2];
+        for (int k = 0; k < kJacobi; k++) {
+            [e setTexture:_prs[_prsIndex] atIndex:0];
+            [e setTexture:_prs[1 - _prsIndex] atIndex:1];
+            dispatchGrid(e, _ink[2], kInkW, kInkH);
+            _prsIndex = 1 - _prsIndex;
+        }
+        [e setTexture:_vel[_velIndex] atIndex:0];
+        [e setTexture:_vel[1 - _velIndex] atIndex:1];
+        [e setTexture:_prs[_prsIndex] atIndex:2];
+        dispatchGrid(e, _ink[3], kInkW, kInkH);
+        _velIndex = 1 - _velIndex;
+        [e setTexture:_dye[_dyeIndex] atIndex:0];
+        [e setTexture:_dye[1 - _dyeIndex] atIndex:1];
+        [e setTexture:_vel[_velIndex] atIndex:2];
+        dispatchGrid(e, _ink[4], kTrailW, kTrailH);
+        _dyeIndex = 1 - _dyeIndex;
+    }
+    [e endEncoding];
+}
+
 - (void)encode:(id<MTLCommandBuffer>)cb pass:(MTLRenderPassDescriptor *)pass outW:(int)outW outH:(int)outH
           time:(double)t mouseX:(float)mx mouseY:(float)my simSteps:(int)steps {
     [self resizeW:outW h:outH];
     HXSync y;
-    hx_sync(t, &y);
+    Uniforms u = [self uniformsAt:t sync:&y];
+    u.mouseX = mx; u.mouseY = my;
+    float hist[HX_HIST * 4];
+    hx_history(t, hist);
     int scene = (int)y.scene;
-    Uniforms u = {.resX = (float)_width, .resY = (float)_height, .time = (float)t, .sceneTime = y.sceneTime,
-                  .beat = y.beat, .kick = y.kick, .snare = y.snare, .lead = y.lead, .phase = y.phase, .scene = y.scene,
-                  .trans = y.trans, .mouseX = mx, .mouseY = my, .textLen = (float)_text.length};
-    if (scene == 3) {
-        if (_lastScene != 3) _simFrame = 0;
-        // grow fast at first, then settle to real time
-        [self simulate:cb uniforms:u steps:_simFrame == 0 ? MAX(steps, 40) : _simFrame < 400 ? steps * 2 : steps];
-    }
+    if (scene != _lastScene) _simFrame = 0;
+    // simulations grow fast at first, then settle to real time
+    int n = _simFrame == 0 ? MAX(steps, 40) : _simFrame < 400 ? steps * 2 : steps;
+    if (scene == SC_MYCO) [self simulate:cb uniforms:u steps:n];
+    if (scene == SC_INK) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps];
     _lastScene = scene;
 
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -217,12 +288,14 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [r setRenderPipelineState:_scene[scene]];
     [r setFragmentBytes:&u length:sizeof u atIndex:0];
     [r setFragmentBuffer:_text offset:0 atIndex:1];
-    [r setFragmentTexture:_trail[_trailIndex] atIndex:0];
+    [r setFragmentBytes:hist length:sizeof hist atIndex:2];
+    [r setFragmentTexture:scene == SC_INK ? _dye[_dyeIndex] : _trail[_trailIndex] atIndex:0];
+    [r setFragmentTexture:_vel[_velIndex] atIndex:1];
     [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    if (scene == 2) {
-        [r setRenderPipelineState:_points];
+    if (scene == SC_LOOM || scene == SC_SAND) {
+        [r setRenderPipelineState:scene == SC_LOOM ? _points : _sand];
         [r setVertexBytes:&u length:sizeof u atIndex:0];
-        [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:kSparks];
+        [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:scene == SC_LOOM ? kSparks : kGrains];
     }
     [r endEncoding];
 
@@ -301,10 +374,11 @@ static void selftest(Renderer *r, NSString *dir) {
     if (![[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:&e]) die(e.localizedDescription);
     printf("shaders OK on %s\n", r.device.name.UTF8String);
     for (int i = 0; i < HX_SCENES; i++) @autoreleasepool {
-        double t = i * kSceneSeconds + 9.3, lit = 0;
-        for (int k = 0; k < (i == 3 ? 8 : 1); k++) renderShot(r, t, 1920, 1080, i == 3 ? 40 : 0, nil, &lit);  // warm up / grow
-        double s = renderShot(r, t, 1920, 1080, i == 3 ? 2 : 0, [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"scene%d.png", i + 1]], &lit);
-        printf("scene %d  %6.2f ms GPU at 1080p  %3.0f%% lit  %s%s\n", i + 1, s * 1000.0, lit, kNames[i].UTF8String, lit < 2 ? "  <-- SUSPICIOUSLY DARK" : "");
+        double t = hx_scene_start(i) + 12.3, lit = 0;
+        BOOL sim = i == SC_MYCO || i == SC_INK;
+        for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? 30 : 0, nil, &lit);  // warm up / grow
+        double s = renderShot(r, t, 1920, 1080, sim ? 2 : 0, [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"scene%02d.png", i + 1]], &lit);
+        printf("scene %2d  %6.2f ms GPU at 1080p  %3.0f%% lit  %s%s\n", i + 1, s * 1000.0, lit, kNames[i].UTF8String, lit < 2 ? "  <-- SUSPICIOUSLY DARK" : "");
     }
 }
 
@@ -333,7 +407,7 @@ static void selftest(Renderer *r, NSString *dir) {
     self.preferredFramesPerSecond = fps;
     [self startAudio];
     hx_set_gain(mute ? 0.0f : 0.85f);
-    [self seek:scene * kSceneSeconds];
+    [self seek:hx_scene_start(scene)];
     self.delegate = self;
     return self;
 }
@@ -371,7 +445,7 @@ static void selftest(Renderer *r, NSString *dir) {
     _mx += (_gx - _mx) * k;
     _my += (_gy - _my) * k;
     if (_halt) return;
-    int before = (int)(_clock / kSceneSeconds);
+    int before = sceneAt(_clock);
     _clock += dt;
     if (_engine.isRunning) {
         // follow the sound card smoothly, jump only when far off
@@ -384,7 +458,7 @@ static void selftest(Renderer *r, NSString *dir) {
         [_engine startAndReturnError:nil];
     }
     if (_clock < 0) _clock = 0;
-    if (_loop && (int)(_clock / kSceneSeconds) > before) [self seek:before * kSceneSeconds];
+    if (_loop && (_clock >= hx_scene_start(before + 1))) [self seek:hx_scene_start(before)];
     else if (_clock >= hx_length()) _clock -= hx_length();
     _simDebt = fmin(_simDebt + dt * 120.0, 6.0);
 }
@@ -430,7 +504,7 @@ static void selftest(Renderer *r, NSString *dir) {
 
     _frames++;
     if (_last - _statTime > 0.5) {
-        int i = MIN((int)(_clock / kSceneSeconds), HX_SCENES - 1);
+        int i = sceneAt(_clock);
         self.window.title = [NSString stringWithFormat:@"HEPTALUX  %d %@  %.0f fps  %.1f ms GPU  %dx%d%@", i + 1, kNames[i],
                              _frames / (_last - _statTime), _gpu * 1000.0, _r.width, _r.height, _loop ? @"  LOOP" : @""];
         _frames = 0;
@@ -455,14 +529,15 @@ static void selftest(Renderer *r, NSString *dir) {
 }
 
 - (void)keyDown:(NSEvent *)e {
-    int cur = (int)(_clock / kSceneSeconds);
+    int cur = sceneAt(_clock);
     if (e.keyCode == 53) { [NSApp terminate:nil]; return; }
-    if (e.keyCode == 124) { [self seek:(cur + 1) * kSceneSeconds]; return; }
-    if (e.keyCode == 123) { [self seek:(cur - 1) * kSceneSeconds]; return; }
+    if (e.keyCode == 124) { [self seek:hx_scene_start((cur + 1) % HX_SCENES)]; return; }
+    if (e.keyCode == 123) { [self seek:hx_scene_start((cur + HX_SCENES - 1) % HX_SCENES)]; return; }
     NSString *s = e.charactersIgnoringModifiers.lowercaseString;
     if (s.length == 0) return;
     unichar c = [s characterAtIndex:0];
-    if (c >= '1' && c < '1' + HX_SCENES) [self seek:(c - '1') * kSceneSeconds];
+    int go = c >= '1' && c <= '9' ? c - '1' : c == '0' ? 9 : c == '-' || c == '+' ? 10 : c == '=' || c == '\\' ? 11 : -1;  // the number row, US or Norwegian
+    if (go >= 0) [self seek:hx_scene_start(go)];
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
     else if (c == 'l') _loop = !_loop;
@@ -497,7 +572,7 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--resources"] && v) { res = v; i++; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-7] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-12] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
                        "         [--selftest OUTDIR]  render each scene to PNG with GPU timings, then exit\n");
                 return [a isEqualToString:@"--help"] ? 0 : 1;

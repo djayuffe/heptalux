@@ -29,7 +29,7 @@ static Spark loomSpark(uint id, constant U& u) {
     float3 h = neon(fam * 0.105 + 0.55 + 0.10 * sin(along + t * 0.4));
     Spark o;
     o.pos = p;
-    o.col = h * h * (0.32 + 3.4 * pulse * (0.7 + 0.8 * u.lead)) + float3(0.9, 0.8, 1.0) * pulse * 0.5;
+    o.col = h * h * (0.32 + 3.4 * pulse * (0.55 + 0.9 * u.lead + 0.6 * u.arp)) + float3(0.9, 0.8, 1.0) * pulse * 0.5;
     return o;
 }
 

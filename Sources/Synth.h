@@ -4,17 +4,23 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define HX_SCENES 7
-#define HX_BPM 125.0
-#define HX_BEATS_PER_SCENE 64
+#define HX_SCENES 12
+#define HX_HIST 128          /* sync history length */
+#define HX_HIST_RATE 40.0    /* entries per second  */
 
+/* Everything the picture needs to know about the music at one instant.
+   Computed from the score, not from the audio, so it is exact and seekable. */
 typedef struct {
-    float beat, kick, snare, lead;   /* envelopes, 0..1 */
+    float beat, kick, snare, hat;        /* beat counts from the scene start; envelopes 0..1 */
+    float bass, arp, lead, note;         /* note: lead pitch, 0..1 over two octaves */
+    float chord, chordBeats, bar, bpm;   /* chord index in the progression, beats since it changed */
     float phase, scene, sceneTime, trans;
 } HXSync;
 
 double hx_length(void);                                  /* seconds */
-void   hx_sync(double t, HXSync *out);                   /* visual sync at time t */
+double hx_scene_start(int scene);                        /* scene HX_SCENES gives the total length */
+void   hx_sync(double t, HXSync *out);
+void   hx_history(double t, float *out);                 /* HX_HIST x (kick, snare, lead, hat), newest first */
 void   hx_start(double sampleRate);
 void   hx_seek(double t);                                /* any thread */
 void   hx_set_paused(int paused);

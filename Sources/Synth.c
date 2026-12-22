@@ -1,89 +1,239 @@
-/* HEPTALUX synth - three SID-minded voices plus drums, pad and echo.
-   Lock-free: the UI thread talks to the audio thread through atomics only. */
+/* HEPTALUX synth: one engine, twelve tunes. Each scene is a row of data with its
+   own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <string.h>
 
 #define TAU 6.283185307179586
-#define ECHO 65536
+#define ECHO 131072
+#define H (-99)   /* hold */
+#define R (-98)   /* rest */
+
+enum { MAJ, MIN, SUS, MA7, MI7 };
+static const int kChord[5][4] = {{0,4,7,12}, {0,3,7,12}, {0,2,7,12}, {0,4,7,11}, {0,3,7,10}};
+enum { B_PULSE, B_FM, B_ACID, B_SUB, B_REESE };
+enum { A_NONE, A_CHIP, A_PLUCK, A_BELL, A_STAB };
+enum { L_NONE, L_PULSE, L_BELL, L_SOFT, L_SUPER };
+enum { KICK, SNARE, HAT, OPEN, PERC, NDRUM };
+
+/* step masks: bit n = sixteenth n of the bar */
+#define S1(a) (1u<<(a))
+#define S2(a,b) (S1(a)|S1(b))
+#define S4(a,b,c,d) (S2(a,b)|S2(c,d))
+#define EIGHTHS 0x55555555u
+#define ALL16 0xFFFFFFFFu
+
+typedef struct {
+    double bpm; int beats, bars, key, chordBars;
+    int prog[4][2];
+    uint32_t drum[NDRUM]; float drumLv[NDRUM]; float kickHz, kickDecay;
+    int bass; int bassPat[32]; float cut, cutEnv, res, bassLv;
+    int arp; int arpOct; uint32_t arpMask; float arpLv;
+    int lead; int leadLen; int leadPat[64]; float leadLv;
+    float pad, padCut, echoBeats, echoFb, wet, verb;
+    int enter[8];   /* first bar for: kick snare hat open perc bass arp lead */
+} Tune;
+
+static const Tune T[HX_SCENES] = {
+/* 1 RASTER HORIZON: 110, C minor, half-time space synth */
+{110,4,16,3,1, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,MAJ}},
+ {S2(0,10),S1(8),EIGHTHS,S1(14),0}, {.95f,.9f,.6f,.5f,0}, 44,7.0f,
+ B_PULSE,{0,R,0,0, R,0,12,R, 0,R,0,R, 7,0,12,10}, 160,1500,.34f,.46f,
+ A_CHIP,24,ALL16,.075f,
+ L_PULSE,32,{7,H,H,H,12,H,14,H, 15,H,H,14,H,H,12,H, 10,H,H,H,15,H,19,H, 17,H,H,H,14,H,10,H}, .15f,
+ .17f,.05f,.75f,.55f,1.0f,.35f, {0,2,2,4,0,0,2,4}},
+/* 2 FERRO HEART: 128, E phrygian, industrial body music */
+{128,4,16,-5,1, {{0,MIN},{0,MIN},{1,MAJ},{0,MIN}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),S4(3,6,11,15)}, {1,.8f,.35f,.7f,.8f}, 48,9.0f,
+ B_FM,{0,R,0,0, 12,0,R,0, 0,R,0,12, 0,0,10,12}, 900,2400,.5f,.42f,
+ A_NONE,24,0,0,
+ L_SUPER,32,{12,R,12,R,13,H,12,R, R,R,12,R,10,R,8,R, 13,R,13,R,17,H,13,R, 12,H,H,H,10,H,8,H}, .12f,
+ .07f,.10f,.75f,.35f,.6f,.22f, {0,2,1,2,4,0,0,6}},
+/* 3 HOPF LOOM: 92, D lydian, floating bells */
+{92,4,12,5,1, {{0,MA7},{2,MAJ},{-3,MI7},{-5,SUS}},
+ {S1(0),0,S2(6,14),0,0}, {.55f,0,.4f,0,0}, 42,5.0f,
+ B_SUB,{0,H,H,H, H,H,H,H, H,H,H,H, 7,H,H,H}, 300,0,.6f,.40f,
+ A_BELL,36,EIGHTHS,.13f,
+ L_BELL,32,{16,H,14,H,11,H,7,H, 18,H,H,16,14,H,H,H, 14,H,16,H,11,H,H,H, 9,H,14,H,16,H,H,H}, .16f,
+ .24f,.045f,.75f,.62f,1.2f,.75f, {4,0,2,0,0,0,0,4}},
+/* 4 MYCELIUM: 120, G minor, squelching acid */
+{120,4,16,-2,2, {{0,MIN},{0,MIN},{3,MAJ},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),S2(7,13)}, {1,.7f,.35f,.8f,.5f}, 47,8.0f,
+ B_ACID,{0,0,12,0, 3,R,0,10, 0,12,R,0, 7,0,3,-2}, 170,2600,.10f,.42f,
+ A_STAB,24,S2(3,10),.09f,
+ L_NONE,1,{R},0,
+ .08f,.06f,.75f,.5f,.8f,.25f, {0,4,2,2,6,0,4,0}},
+/* 5 PRISM ENGINE: 132, F sharp minor, crystalline trance */
+{132,4,16,-3,1, {{-4,MAJ},{3,MAJ},{-2,MAJ},{0,MIN}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),0}, {1,.7f,.3f,.8f,0}, 50,9.0f,
+ B_PULSE,{R,R,0,0, R,R,0,0, R,R,0,0, R,R,0,12}, 260,1700,.40f,.48f,
+ A_PLUCK,36,ALL16,.12f,
+ L_SUPER,32,{12,H,15,H,H,12,H,15, 19,H,H,H,15,H,19,H, 17,H,14,H,H,17,H,14, 15,H,12,H,H,H,14,H}, .15f,
+ .13f,.09f,.75f,.55f,.9f,.45f, {2,4,2,4,0,2,0,8}},
+/* 6 CURVED CITY: 140 in 7/4 for the {7,3} tiling, A minor chip rush (4+4+3+3) */
+{140,7,12,0,1, {{0,MIN},{5,MIN},{-4,MAJ},{-2,MAJ}},
+ {S4(0,8,16,22),S4(4,12,20,26),EIGHTHS,S4(6,14,19,25),0}, {1,.75f,.5f,.5f,0}, 50,10.0f,
+ B_PULSE,{0,R,0,12, 0,R,0,0, 0,R,0,12, 0,R,7,0, 0,R,0,12, 0,R, 0,0,12, 0,R,7}, 240,2200,.36f,.46f,
+ A_CHIP,24,EIGHTHS,.10f,
+ L_PULSE,56,{12,H,15,H,19,H,15,H,12,H,14,15,H,14, 17,H,20,H,17,H,12,H,17,H,H,15,H,14,
+             12,H,15,H,20,H,19,H,15,H,H,12,H,14, 14,H,17,H,19,H,17,H,14,H,H,10,H,11}, .16f,
+ .10f,.07f,.5f,.4f,.8f,.25f, {0,1,1,2,0,0,0,4}},
+/* 7 GLASS REEF: 84, B flat minor, deep dub */
+{84,4,12,1,2, {{0,MI7},{5,MI7},{-4,MA7},{0,MI7}},
+ {S2(0,8),S1(8),S4(2,6,10,14),S1(14),S2(5,11)}, {.95f,.6f,.5f,.4f,.35f}, 40,5.5f,
+ B_SUB,{0,H,R,0, H,R,3,H, 5,H,R,3, H,0,R,R}, 260,0,.6f,.58f,
+ A_STAB,24,S2(2,10),.17f,
+ L_SOFT,32,{12,H,10,H,7,H,H,H, R,R,R,R,3,5,7,H, 10,H,H,7,5,H,H,H, R,R,R,R,R,R,R,R}, .17f,
+ .09f,.045f,.75f,.72f,1.5f,.55f, {1,2,1,4,3,0,0,4}},
+/* 8 SINGING SAND: 104, D dorian, marimba; every chord is a new plate figure */
+{104,4,12,5,1, {{0,MIN},{5,MAJ},{3,MAJ},{-2,MAJ}},
+ {S4(0,6,8,14),S1(4)|S1(12),ALL16,0,S4(3,7,10,15)}, {.8f,.35f,.5f,0,.45f}, 46,8.0f,
+ B_SUB,{0,H,R,0, R,R,7,H, 0,H,R,R, 12,H,7,H}, 320,0,.6f,.48f,
+ A_BELL,24,S4(0,3,6,10)|S2(12,14),.20f,
+ L_BELL,32,{12,H,H,15,H,14,12,H, 17,H,H,H,12,H,H,H, 15,H,H,19,H,17,15,H, 14,H,H,H,10,H,H,H}, .13f,
+ .10f,.05f,.75f,.5f,.8f,.5f, {0,4,2,0,2,0,0,4}},
+/* 9 INK STORM: 174, F minor, liquid drum and bass */
+{174,4,24,-4,2, {{0,MIN},{-4,MAJ},{3,MAJ},{-5,MIN}},
+ {S2(0,10),S2(4,12),EIGHTHS,S1(14),S4(7,9,15,3)}, {1,1,.6f,.5f,.3f}, 52,11.0f,
+ B_REESE,{0,H,H,H, H,H,0,H, H,H,0,H, H,H,12,H}, 220,700,.45f,.42f,
+ A_PLUCK,36,S4(0,3,6,11),.08f,
+ L_SOFT,64,{12,H,H,H,H,H,H,H, 15,H,H,H,14,H,H,H, 12,H,H,H,H,H,8,H, 15,H,H,H,H,H,H,H,
+            19,H,H,H,H,H,17,H, 15,H,H,H,H,H,H,H, 14,H,H,H,10,H,H,H, 7,H,H,H,H,H,H,H}, .15f,
+ .18f,.055f,.75f,.5f,.9f,.5f, {4,4,2,4,8,2,0,8}},
+/* 10 120-CELL: 120 in 5/4 for five-fold symmetry, B minor clockwork */
+{120,5,12,2,1, {{0,MIN},{3,MAJ},{-2,MAJ},{5,MIN}},
+ {S2(0,12),S2(8,16),EIGHTHS,S1(18),S4(3,6,11,15)}, {.95f,.7f,.4f,.4f,.35f}, 47,8.0f,
+ B_FM,{0,R,R,0, R,R,0,R, 12,R,R,R, 0,R,R,0, 7,R,12,R}, 600,900,.5f,.36f,
+ A_BELL,36,EIGHTHS,.15f,
+ L_SUPER,40,{12,H,H,14,H,H,15,H,19,H, 15,H,H,H,H,H,10,H,14,H, 14,H,H,17,H,H,14,H,10,H, 17,H,H,H,H,H,12,H,14,H}, .12f,
+ .16f,.06f,.625f,.5f,.9f,.55f, {0,2,1,4,4,0,0,4}},
+/* 11 NORDLYS: 76, E minor, frozen pads and a lone whistle */
+{76,4,8,7,1, {{0,MIN},{-4,MA7},{3,MAJ},{-2,SUS}},
+ {S1(0),0,0,0,0}, {.45f,0,0,0,0}, 38,3.5f,
+ B_SUB,{0,H,H,H, H,H,H,H, H,H,H,H, H,H,H,H}, 200,0,.6f,.34f,
+ A_BELL,24,S4(4,7,10,14),.10f,
+ L_SOFT,32,{R,R,7,H,10,H,12,H, 15,H,H,H,12,H,H,H, 14,H,H,10,7,H,H,H, 10,H,H,H,5,H,H,H}, .20f,
+ .30f,.04f,.75f,.6f,1.3f,.95f, {2,0,0,0,0,0,1,2}},
+/* 12 BEAT TUNNEL: 140, A minor, everything at once */
+{140,4,20,0,1, {{-4,MAJ},{-2,MAJ},{0,MIN},{3,MAJ}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),S2(7,15)}, {1,.85f,.35f,.9f,.4f}, 50,9.0f,
+ B_PULSE,{R,0,0,0, R,0,0,12, R,0,0,0, R,0,12,0}, 260,2600,.30f,.46f,
+ A_CHIP,24,ALL16,.075f,
+ L_SUPER,32,{15,H,H,12,H,H,15,H, 17,H,H,14,H,H,17,19, 19,H,H,H,15,H,12,H, 15,H,H,19,H,H,22,H}, .17f,
+ .12f,.09f,.75f,.5f,.9f,.35f, {0,2,1,2,8,0,2,4}},
+};
+/* loudness trims, measured */
+static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
 static _Atomic int g_paused = 0;
 static _Atomic float g_gain = 0.85f;
 
-static struct {
-    double bass, sub, arp, lead, pad[4];
-    float lp, bp, plp[2], hp, leadHz, gain, eL[ECHO], eR[ECHO];
-    uint32_t w, rng;
-} S;
-
-/* roots per bar (semitones from A1) and chord quality; 8 bars */
-static const int kRoot[8]  = {0, 0, -4, -4, 3, 3, -2, -5};
-static const int kMinor[8] = {1, 1, 0, 0, 0, 0, 0, 0};
-static const int kBass[16] = {0, 0, 12, 0, 0, 12, 0, 10, 0, 0, 12, 0, 7, 12, 0, 12};
-/* 8-bar lead, 8ths, semitones above A3, -99 = hold, -98 = rest */
-static const int kLead[64] = {
-    12,-99,-99,15,-99,14,12,-99,  7,-99,-99,-99,-98,7,10,12,
-    15,-99,-99,17,-99,15,12,-99,  8,-99,-99,-99,-98,8,12,15,
-    19,-99,-99,17,-99,15,17,-99,  15,-99,10,-99,-98,10,15,17,
-    14,-99,-99,17,-99,14,10,-99,  11,-99,14,-99,16,-99,19,-99 };
-
-/* what plays in each scene:      1  2  3  4  5  6  7 */
-static const int  kDrum[HX_SCENES] = {1, 2, 0, 2, 1, 2, 2};
-static const int  kLd[HX_SCENES]   = {0, 1, 0, 0, 1, 1, 1};
-static const int  kAr[HX_SCENES]   = {1, 0, 1, 1, 0, 1, 1};
-
-double hx_length(void) { return HX_SCENES * HX_BEATS_PER_SCENE * 60.0 / HX_BPM; }
-
-static int scene_at(double beat) { int s = (int)(beat / HX_BEATS_PER_SCENE); return s < 0 ? 0 : s % HX_SCENES; }
-
-static int kick_on(int sc, double in) {
-    if (in >= 62.0) return 0;                            /* break before each cut */
-    return kDrum[sc] ? 1 : in >= 32.0;
+static double tune_seconds(const Tune *s) { return s->bars * s->beats * 60.0 / s->bpm; }
+double hx_scene_start(int k) {
+    double t = 0;
+    for (int i = 0; i < k && i < HX_SCENES; i++) t += tune_seconds(&T[i]);
+    return t;
 }
-static int snare_on(int sc, double in) { return (kDrum[sc] == 2 || in >= 32.0) && in < 62.0; }
+double hx_length(void) { return hx_scene_start(HX_SCENES); }
 
-/* time (beats) since the current lead note began; *note = -98 for a rest */
-static double lead_note(double beat, int *note) {
-    int i = (int)floor(beat * 2.0), k = i & 63, back = 0;
-    while (kLead[(k - back) & 63] == -99) back++;
-    *note = kLead[(k - back) & 63];
-    return beat - (i - back) * 0.5;
+static int locate(double t, double *in) {
+    int k = 0;
+    while (k < HX_SCENES - 1 && t >= tune_seconds(&T[k])) t -= tune_seconds(&T[k++]);
+    *in = t;
+    return k;
+}
+/* the last two beats drop out before the cut */
+static int in_break(const Tune *s, double beat) { return beat >= s->bars * s->beats - 2.0; }
+
+/* beats since `mask` last fired, or 1e9 */
+static double since(const Tune *s, uint32_t mask, int part, double beat) {
+    if (!mask) return 1e9;
+    int spb = s->beats * 4, n = (int)floor(beat * 4.0), first = s->enter[part] * spb;
+    for (int i = n; i >= first && i > n - 33 && i >= 0; i--)
+        if ((mask >> (i % spb)) & 1u && !in_break(s, i * 0.25)) return beat - i * 0.25;
+    return 1e9;
+}
+static double bass_note(const Tune *s, double beat, int *note) {
+    int spb = s->beats * 4, i = (int)floor(beat * 4.0), first = s->enter[5] * spb;
+    *note = R;
+    if (i < first || in_break(s, beat)) return 1e9;
+    while (i > first && s->bassPat[i % spb] == H) i--;
+    *note = s->bassPat[i % spb];
+    return *note <= H ? 1e9 : beat - i * 0.25;
+}
+static double lead_note(const Tune *s, double beat, int *note) {
+    int i = (int)floor(beat * 2.0), first = s->enter[7] * s->beats * 2;
+    *note = R;
+    if (s->lead == L_NONE || i < first || beat >= s->bars * s->beats - 0.5) return 1e9;
+    while (i > first && s->leadPat[i % s->leadLen] == H) i--;
+    *note = s->leadPat[i % s->leadLen];
+    return *note <= H ? 1e9 : beat - i * 0.5;
 }
 
 void hx_sync(double t, HXSync *o) {
-    double L = hx_length();
+    double L = hx_length(), in;
     t = fmod(t, L); if (t < 0) t += L;
-    double spb = 60.0 / HX_BPM, beat = t / spb;
-    int sc = scene_at(beat);
-    double in = beat - sc * (double)HX_BEATS_PER_SCENE, f = beat - floor(beat);
-    o->beat = (float)beat;
-    o->kick = kick_on(sc, in) ? (float)exp(-f * 5.0) : 0.0f;
-    double s = fmod(beat + 1.0, 2.0);
-    o->snare = snare_on(sc, in) && in >= 1.0 ? (float)exp(-s * 6.0) : 0.0f;
-    int n; double a = lead_note(beat, &n);
-    o->lead = (kLd[sc] && in >= 16.0 && n != -98) ? (float)exp(-a * 1.6) : (float)(0.35 * exp(-fmod(beat, 1.0) * 2.0));
-    o->phase = (float)(in / HX_BEATS_PER_SCENE);
-    o->scene = (float)sc;
-    o->sceneTime = (float)(in * spb);
-    double st = in * spb, left = (HX_BEATS_PER_SCENE - in) * spb, k = 0.0;
-    if (left < 0.30) k = 1.0 - left / 0.30;
-    if (st < 0.30)   k = 1.0 - st / 0.30;
-    o->trans = (float)(k * k * (3.0 - 2.0 * k));
+    int k = locate(t, &in);
+    const Tune *s = &T[k];
+    double spb = 60.0 / s->bpm, b = in / spb, total = tune_seconds(s);
+    memset(o, 0, sizeof *o);
+    o->beat = (float)b;
+    o->bpm = (float)s->bpm;
+    o->kick = (float)exp(-since(s, s->drum[KICK], KICK, b) * spb * 9.0) * fminf(s->drumLv[KICK] * 1.1f, 1.0f);
+    o->snare = (float)exp(-since(s, s->drum[SNARE], SNARE, b) * spb * 11.0);
+    o->hat = (float)fmax(exp(-since(s, s->drum[HAT], HAT, b) * spb * 28.0) * 0.5, exp(-since(s, s->drum[OPEN], OPEN, b) * spb * 12.0));
+    o->arp = (float)exp(-since(s, s->arpMask, 6, b) * spb * 9.0);
+    int n;
+    o->bass = (float)exp(-bass_note(s, b, &n) * spb * 5.0);
+    double a = lead_note(s, b, &n);
+    o->lead = (float)exp(-a * spb * 3.0);
+    int ln = n > H ? n : 12;
+    o->note = (float)fmin(fmax(ln / 24.0, 0.0), 1.0);
+    int bar = (int)(b / s->beats);
+    o->bar = (float)bar;
+    o->chord = (float)((bar / s->chordBars) & 3);
+    o->chordBeats = (float)(b - (bar / s->chordBars) * s->chordBars * s->beats);
+    o->phase = (float)(in / total);
+    o->scene = (float)k;
+    o->sceneTime = (float)in;
+    double left = total - in, c = 0;
+    if (left < 0.28) c = 1.0 - left / 0.28;
+    if (in < 0.28) c = 1.0 - in / 0.28;
+    o->trans = (float)(c * c * (3.0 - 2.0 * c));
 }
 
-void hx_start(double sr) { SR = sr; memset(&S, 0, sizeof S); S.rng = 0x1234567u; S.leadHz = 440.0f; }
+void hx_history(double t, float *out) {
+    double in; int k = locate(fmod(t, hx_length()), &in); (void)k;
+    for (int i = 0; i < HX_HIST; i++) {
+        HXSync y; double ago = i / HX_HIST_RATE;
+        memset(&y, 0, sizeof y);
+        if (ago < in) hx_sync(t - ago, &y);
+        out[i * 4] = y.kick; out[i * 4 + 1] = y.snare; out[i * 4 + 2] = y.lead; out[i * 4 + 3] = y.hat;
+    }
+}
+
+/* ---------------------------------------------------------------- audio */
+
+static const int kComb[4] = {1557, 1617, 1491, 1422}, kAll[2] = {556, 441};
+static struct {
+    double bass, bass2, sub, mod, arp, arpM, lead[5], leadM, pad[4], stab[4];
+    float lp, bp, plp[4], hp, vlp, leadHz, bassHz, gain, trim, slp;
+    float eL[ECHO], eR[ECHO], cb[2][4][2048], cs[2][4], ap[2][2][1024];
+    uint32_t w, rng;
+} S;
+
+void hx_start(double sr) { SR = sr; memset(&S, 0, sizeof S); S.rng = 0x1234567u; S.leadHz = 440; S.bassHz = 55; S.trim = 1; }
 void hx_seek(double t) { atomic_store(&g_seek, (int64_t)(t * SR)); atomic_store(&g_pos, (int64_t)(t * SR)); }
 void hx_set_paused(int p) { atomic_store(&g_paused, p); }
 void hx_set_gain(float g) { atomic_store(&g_gain, g); }
 double hx_position(void) { return (double)atomic_load(&g_pos) / SR; }
 
 static inline float noise(void) { S.rng ^= S.rng << 13; S.rng ^= S.rng >> 17; S.rng ^= S.rng << 5; return (float)(int32_t)S.rng * 4.6566e-10f; }
-static inline double hz(double semi) { return 55.0 * pow(2.0, semi / 12.0); }
+static inline double hz(double semi) { return 55.0 * exp2(semi / 12.0); }
 static inline double adv(double *p, double f) { *p += f / SR; if (*p >= 1.0) *p -= floor(*p); return *p; }
-/* band-limited edges */
 static inline double blep(double t, double dt) {
     if (t < dt) { t /= dt; return t + t - t * t - 1.0; }
     if (t > 1.0 - dt) { t = (t - 1.0) / dt; return t * t + t + t + 1.0; }
@@ -92,103 +242,177 @@ static inline double blep(double t, double dt) {
 static inline double saw(double p, double f) { return 2.0 * p - 1.0 - blep(p, f / SR); }
 static inline double pulse(double p, double w, double f) {
     double q = p - w; if (q < 0) q += 1.0;
-    return (p < w ? 1.0 : -1.0) + blep(p, f / SR) - blep(q, f / SR);
+    return (p < w ? 1.0 : -1.0) + blep(p, f / SR) - blep(q, f / SR) - (2.0 * w - 1.0);
+}
+static inline double gate(double sec, double atk) { return 1.0 - exp(-sec / atk); }
+
+static float room(int ch, float x) {
+    float y = 0;
+    for (int i = 0; i < 4; i++) {
+        int len = kComb[i] + ch * 23; uint32_t p = S.w % (uint32_t)len;
+        float d = S.cb[ch][i][p];
+        S.cs[ch][i] += 0.72f * (d - S.cs[ch][i]);
+        S.cb[ch][i][p] = x + S.cs[ch][i] * 0.86f;
+        y += d;
+    }
+    for (int i = 0; i < 2; i++) {
+        int len = kAll[i] + ch * 23; uint32_t p = S.w % (uint32_t)len;
+        float d = S.ap[ch][i][p], v = y + d * 0.5f;
+        S.ap[ch][i][p] = v; y = d - v * 0.5f;
+    }
+    return y * 0.25f;
 }
 
-void hx_render(int frames, float *L, float *R) {
+void hx_render(int frames, float *Lo, float *Ro) {
     int64_t sk = atomic_exchange(&g_seek, (int64_t)-1), pos = atomic_load(&g_pos);
-    if (sk >= 0) { pos = sk; memset(S.eL, 0, sizeof S.eL); memset(S.eR, 0, sizeof S.eR); }
+    if (sk >= 0) {
+        pos = sk;
+        memset(S.eL, 0, sizeof S.eL); memset(S.eR, 0, sizeof S.eR); memset(S.cb, 0, sizeof S.cb); memset(S.ap, 0, sizeof S.ap);
+    }
     if (atomic_load(&g_paused)) {
-        memset(L, 0, sizeof(float) * (size_t)frames); memset(R, 0, sizeof(float) * (size_t)frames);
+        memset(Lo, 0, sizeof(float) * (size_t)frames); memset(Ro, 0, sizeof(float) * (size_t)frames);
         return;
     }
     int64_t total = (int64_t)(hx_length() * SR);
     float target = atomic_load(&g_gain);
-    const double spb = 60.0 / HX_BPM;
-    uint32_t echo = (uint32_t)(spb * 0.75 * SR); if (echo > ECHO - 1) echo = ECHO - 1;
+    double nyq = SR * 0.12;
 
     for (int n = 0; n < frames; n++) {
         if (pos >= total) pos -= total;
-        double t = (double)pos / SR, beat = t / spb;
-        int sc = scene_at(beat);
-        double in = beat - sc * (double)HX_BEATS_PER_SCENE;
-        int bar = (int)(beat / 4.0) & 7;
-        double root = kRoot[bar], f1 = beat - floor(beat);
-        float drums = 0, music = 0, wet = 0, padL = 0, padR = 0;
+        double in; int k = locate((double)pos / SR, &in);
+        const Tune *s = &T[k];
+        double spb = 60.0 / s->bpm, b = in / spb, t = in;
+        int bar = (int)(b / s->beats), spbar = s->beats * 4;
+        const int *ch = s->prog[(bar / s->chordBars) & 3], *iv = kChord[ch[1]];
+        double root = s->key + ch[0], q;
+        float drums = 0, music = 0, wet = 0, verb = 0, padL = 0, padR = 0;
         double duck = 1.0;
 
-        if (kick_on(sc, in)) {
-            double s = f1 * spb;
-            double ph = 46.0 * s + 150.0 * (1.0 - exp(-s * 32.0)) / 32.0;
-            drums += (float)(sin(TAU * ph) * exp(-s * 8.5) * 0.95) + noise() * (float)exp(-s * 420.0) * 0.25f;
-            duck = 1.0 - 0.62 * exp(-s * 9.0);
+        if ((q = since(s, s->drum[KICK], KICK, b) * spb) < 1.0) {
+            double ph = s->kickHz * q + 160.0 * (1.0 - exp(-q * 34.0)) / 34.0;
+            drums += (float)(sin(TAU * ph) * exp(-q * s->kickDecay)) * s->drumLv[KICK] * 0.95f + noise() * (float)exp(-q * 450.0) * 0.22f;
+            duck = 1.0 - 0.62 * s->drumLv[KICK] * exp(-q * 9.0);
         }
-        if (snare_on(sc, in)) {
-            double s = fmod(beat + 1.0, 2.0) * spb;
-            if (in >= 1.0) drums += noise() * (float)exp(-s * 17.0) * 0.36f + (float)(sin(TAU * (185.0 * s + 2.0 * (1.0 - exp(-s * 40.0)))) * exp(-s * 24.0) * 0.34);
+        if ((q = since(s, s->drum[SNARE], SNARE, b) * spb) < 0.6) {
+            float v = (noise() * (float)exp(-q * 18.0) * 0.36f + (float)(sin(TAU * (185.0 * q + 2.0 * (1.0 - exp(-q * 40.0)))) * exp(-q * 24.0)) * 0.32f) * s->drumLv[SNARE];
+            drums += v; verb += v * 0.35f;
         }
-        if (in >= 16.0) {
-            double q = fmod(beat * 4.0, 1.0) * spb * 0.25;
-            int s16 = (int)(beat * 4.0) & 3;
-            float nz = noise(), h = nz - S.hp; S.hp = nz;
-            drums += h * (float)exp(-q * (s16 == 2 ? 28.0 : 75.0)) * (s16 == 2 ? 0.13f : 0.055f);
+        float nz = noise(), hpn = nz - S.hp; S.hp = nz;
+        if ((q = since(s, s->drum[HAT], HAT, b) * spb) < 0.2) {
+            int st = (int)floor(b * 4.0) & 3;
+            drums += hpn * (float)exp(-q * 80.0) * 0.13f * s->drumLv[HAT] * (st == 0 ? 1.0f : st == 2 ? 0.8f : 0.5f);
         }
-        /* bass: pulse+saw through a resonant state-variable filter */
+        if ((q = since(s, s->drum[OPEN], OPEN, b) * spb) < 0.4) drums += hpn * (float)exp(-q * 16.0) * 0.10f * s->drumLv[OPEN];
+        if ((q = since(s, s->drum[PERC], PERC, b) * spb) < 0.5) {   /* struck metal / wood */
+            double f = k == 1 ? 411.0 : k == 7 ? 830.0 : 620.0;
+            float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
+            drums += v; verb += v * 0.6f;
+        }
+        /* riser and snare roll into the cut */
+        double left = s->bars * s->beats - b;
+        if (left < 2.0) {
+            double r = 1.0 - left / 2.0, rq = fmod(b * 4.0, 1.0) * spb * 0.25;
+            float v = hpn * (float)(r * r) * 0.10f + noise() * (float)(exp(-rq * 30.0) * r) * 0.16f;
+            drums += v * (s->drum[SNARE] ? 1.0f : 0.25f); verb += v * 0.4f;
+        }
+
+        /* bass */
         {
-            int s16 = (int)(beat * 4.0) & 15;
-            double q = fmod(beat * 4.0, 1.0), f = hz(root + kBass[s16]);
-            double v = 0.55 * saw(adv(&S.bass, f), f) + 0.45 * pulse(S.bass, 0.5 + 0.35 * sin(t * 1.3), f);
-            double open = 0.5 - 0.5 * cos(TAU * in / HX_BEATS_PER_SCENE);
-            double cut = 180.0 + (500.0 + 2600.0 * open) * exp(-q * 3.2);
-            float fc = (float)(2.0 * sin(3.14159265 * fmin(cut, SR * 0.15) / SR));
-            float amp = (float)(exp(-q * 1.4) * (1.0 - exp(-q * 60.0)) * (in < 62.0 ? 1.0 : 0.0));
-            S.lp += fc * S.bp; float hp = (float)v * amp - S.lp - 0.32f * S.bp; S.bp += fc * hp;
-            float sub = (float)sin(TAU * adv(&S.sub, hz(root))) * 0.30f;
-            music += S.lp * 0.42f + sub * (in < 62.0 ? 1.0f : 0.3f);
+            int bn; double age = bass_note(s, b, &bn), sec = age * spb;
+            float env = 0;
+            if (bn > H) {
+                double f = hz(root + bn);
+                S.bassHz += (float)((f - S.bassHz) * (s->bass == B_ACID ? 0.0012 : s->bass == B_SUB ? 0.004 : 0.05));
+                env = (float)(gate(sec, 0.003));
+                if (s->bass != B_SUB && s->bass != B_REESE) env *= (float)exp(-sec * (s->bass == B_FM ? 9.0 : 6.0));
+                if (s->bass == B_SUB) env *= (float)exp(-sec * 0.8);
+            }
+            S.vlp += (env - S.vlp) * 0.006f;      /* click-free amplitude */
+            double f = S.bassHz, v = 0;
+            float amp = S.vlp;
+            int st = (int)floor(b * 4.0) % spbar;
+            double sweep = 0.5 - 0.5 * cos(TAU * b / (s->bars * s->beats)), accent = 1.0;
+            switch (s->bass) {
+                case B_FM: v = sin(TAU * adv(&S.bass, f) + (1.2 + 3.0 * exp(-sec * 14.0)) * sin(TAU * adv(&S.mod, f * 1.5))); break;
+                case B_SUB: v = sin(TAU * adv(&S.bass, f)); v += 0.25 * sin(2 * TAU * S.bass) + 0.1 * v * v * v; break;
+                case B_REESE: v = 0.55 * (saw(adv(&S.bass, f * 1.006), f) + saw(adv(&S.bass2, f * 0.994), f)); break;
+                case B_ACID: v = saw(adv(&S.bass, f), f); accent = (0x9254u >> st) & 1 ? 1.7 : 0.8; break;
+                default: v = 0.55 * saw(adv(&S.bass, f), f) + 0.45 * pulse(S.bass, 0.5 + 0.33 * sin(t * 1.3), f);
+            }
+            double cut = s->cut + s->cutEnv * (0.25 + 0.75 * sweep) * accent * exp(-fmin(sec, 9.0) * (s->bass == B_ACID ? 9.0 : 7.0));
+            if (s->bass == B_REESE) cut = s->cut + s->cutEnv * (0.5 + 0.5 * sin(TAU * b / 8.0));
+            if (s->bass == B_SUB) cut = 900.0;
+            float fc = (float)(2.0 * sin(3.14159265 * fmin(cut, nyq) / SR));
+            S.lp += fc * S.bp; float hp = (float)v - S.lp - s->res * 2.0f * S.bp; S.bp += fc * hp;
+            float o = tanhf(S.lp * 1.2f) * amp * s->bassLv;
+            if (s->bass != B_SUB) o += (float)sin(TAU * adv(&S.sub, hz(root))) * 0.20f * amp;
+            music += o;
         }
-        /* arpeggio: one chord note per PAL frame, the way one voice fakes a chord */
-        if (kAr[sc] || in >= 48.0) {
-            int step = (int)(t * 50.0) % 4, third = kMinor[bar] ? 3 : 4;
-            int iv[4] = {0, third, 7, 12};
-            double f = hz(root + 24 + iv[step]), q = fmod(beat * 2.0, 1.0);
-            double v = pulse(adv(&S.arp, f), 0.5 + 0.42 * sin(t * 0.9), f) * exp(-q * 3.0) * (1.0 - exp(-q * 80.0));
-            music += (float)v * 0.085f; wet += (float)v * 0.09f;
+        /* arpeggio / stabs */
+        if (s->arp && (q = since(s, s->arpMask, 6, b) * spb) < 2.5) {
+            int idx = (int)floor((b * 4.0) - q / spb * 4.0 + 0.01);
+            double v = 0;
+            if (s->arp == A_CHIP) {                       /* one chord note per PAL frame */
+                double f = hz(root + s->arpOct + iv[(int)(t * 50.0) & 3]);
+                v = pulse(adv(&S.arp, f), 0.5 + 0.40 * sin(t * 0.9), f) * exp(-q * 7.0) * gate(q, 0.002);
+            } else if (s->arp == A_STAB) {
+                for (int i = 0; i < 4; i++) { double f = hz(root + s->arpOct + iv[i]); v += saw(adv(&S.stab[i], f), f); }
+                S.slp += (float)(0.03 + 0.18 * exp(-q * 14.0)) * ((float)v - S.slp);
+                v = S.slp * exp(-q * 9.0) * gate(q, 0.003);
+            } else {
+                static const int order[8] = {0, 2, 1, 3, 2, 1, 3, 2};
+                double f = hz(root + s->arpOct + iv[order[idx & 7]] + ((idx >> 3) & 1 ? 12 : 0));
+                if (s->arp == A_BELL) v = sin(TAU * f * q + 2.4 * exp(-q * 9.0) * sin(TAU * f * 3.5 * q)) * exp(-q * 3.8) * gate(q, 0.001);
+                else v = saw(adv(&S.arp, f), f) * exp(-q * 14.0) * gate(q, 0.001) * 1.2;
+            }
+            float o = (float)v * s->arpLv;
+            music += o; wet += o * s->wet; verb += o * 0.7f;
         }
-        /* lead: pulse with slide and delayed vibrato */
-        if (kLd[sc] && in >= 16.0 && in < 63.0) {
-            int nt; double a = lead_note(beat, &nt);
-            if (nt != -98) {
-                double tgt = hz(24.0 + nt) * (1.0 + 0.007 * sin(t * 34.0) * fmin(a * 1.2, 1.0));
-                S.leadHz += (float)((tgt - S.leadHz) * 0.0022);
-                double v = pulse(adv(&S.lead, S.leadHz), 0.30 + 0.18 * sin(t * 2.1), S.leadHz);
-                v *= exp(-a * 0.75) * (1.0 - exp(-a * 90.0));
-                music += (float)v * 0.15f; wet += (float)v * 0.13f;
+        /* lead */
+        {
+            int nt; double a = lead_note(s, b, &nt), sec = a * spb;
+            if (nt > H) {
+                double tgt = hz(24.0 + s->key + nt), vib = 1.0 + 0.0065 * sin(t * 33.0) * fmin(sec * 2.0, 1.0);
+                S.leadHz += (float)((tgt - S.leadHz) * (s->lead == L_SOFT ? 0.0012 : 0.004));
+                double f = S.leadHz * vib, v = 0;
+                switch (s->lead) {
+                    case L_PULSE: v = pulse(adv(&S.lead[0], f), 0.30 + 0.18 * sin(t * 2.1), f) * exp(-sec * 1.4); break;
+                    case L_BELL: v = sin(TAU * tgt * sec + 2.0 * exp(-sec * 5.0) * sin(TAU * tgt * 2.0 * sec)) * exp(-sec * 2.0) * 1.2; break;
+                    case L_SOFT: v = (sin(TAU * adv(&S.lead[0], f)) + 0.18 * sin(2 * TAU * S.lead[0]) + 0.02 * noise()) * exp(-sec * 0.5) * gate(sec, 0.05); break;
+                    default:
+                        for (int i = 0; i < 5; i++) { double g = f * (1.0 + 0.0045 * (i - 2)); v += saw(adv(&S.lead[i], g), g); }
+                        v *= 0.42 * exp(-sec * 1.6);
+                }
+                float o = (float)(v * gate(sec, 0.003)) * s->leadLv;
+                music += o; wet += o * s->wet; verb += o * 0.8f;
             }
         }
-        /* pad */
+        /* pad, two poles per side */
         {
-            int third = kMinor[bar] ? 3 : 4; int iv[4] = {0, third, 7, 14};
-            double b4 = fmod(beat, 4.0), env = fmin(b4 * 2.0, 1.0) * fmin((4.0 - b4) * 4.0, 1.0);
+            double len = s->beats * s->chordBars, bb = fmod(b, len), env = fmin(bb * 1.5, 1.0) * fmin((len - bb) * 4.0, 1.0);
             for (int i = 0; i < 4; i++) {
-                double f = hz(root + 12 + iv[i]) * (1.0 + 0.0022 * (i - 1.5));
+                double f = hz(root + 12 + iv[i]) * (1.0 + 0.0024 * (i - 1.5));
                 float v = (float)(saw(adv(&S.pad[i], f), f) * env);
                 if (i & 1) padL += v; else padR += v;
             }
-            float c = (float)(0.03 + 0.05 * (0.5 + 0.5 * sin(t * 0.37)));
+            float c = s->padCut * (float)(1.2 + 0.6 * sin(t * 0.5));
             S.plp[0] += c * (padL - S.plp[0]); S.plp[1] += c * (padR - S.plp[1]);
-            float g = kDrum[sc] ? 0.13f : 0.20f;
-            padL = S.plp[0] * g; padR = S.plp[1] * g;
+            S.plp[2] += c * 2 * (S.plp[0] - S.plp[2]); S.plp[3] += c * 2 * (S.plp[1] - S.plp[3]);
+            padL = S.plp[2] * s->pad * 1.4f; padR = S.plp[3] * s->pad * 1.4f;
         }
-        /* ping-pong echo, 3/16 */
-        uint32_t w = S.w++ & (ECHO - 1), r = (w - echo) & (ECHO - 1);
+        uint32_t w = S.w & (ECHO - 1), ed = (uint32_t)(spb * s->echoBeats * SR);
+        if (ed > ECHO - 1) ed = ECHO - 1;
+        uint32_t r = (w - ed) & (ECHO - 1);
         float dl = S.eL[r], dr = S.eR[r];
-        S.eL[w] = wet + dr * 0.55f; S.eR[w] = dl * 0.55f;
+        S.eL[w] = wet + dr * s->echoFb; S.eR[w] = dl * s->echoFb;
+        float vl = room(0, verb + padL * 0.5f + dl * 0.3f) * s->verb, vr = room(1, verb + padR * 0.5f + dr * 0.3f) * s->verb;
+        S.w++;
         float d = (float)duck;
-        float l = drums + (music + padL + dl * 0.8f) * d, rr = drums + (music + padR + dr * 0.8f) * d;
+        S.trim += (kTrim[k] - S.trim) * 0.001f;
+        float l = drums + (music + padL + dl * 0.8f + vl) * d, rr = drums + (music + padR + dr * 0.8f + vr) * d;
         S.gain += (target - S.gain) * 0.0005f;
-        L[n] = tanhf(l * 1.15f) * S.gain; R[n] = tanhf(rr * 1.15f) * S.gain;
+        Lo[n] = tanhf(l * S.trim) * S.gain; Ro[n] = tanhf(rr * S.trim) * S.gain;
         pos++;
     }
-    /* a seek that landed while we rendered wins */
-    if (atomic_load(&g_seek) < 0) atomic_store(&g_pos, pos);
+    if (atomic_load(&g_seek) < 0) atomic_store(&g_pos, pos);   /* a seek made meanwhile wins */
 }

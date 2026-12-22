@@ -21,7 +21,7 @@ kernel void myco_agents(constant U& u [[buffer(0)]], device Agent* ag [[buffer(1
         a.pos = sz * 0.5 + r * float2(cos(th), sin(th));
         a.ang = th + PI * 0.65;
     }
-    float swing = 0.5 + 0.5 * sin(u.time * 0.23 + a.kind * 2.0);
+    float swing = 0.5 + 0.5 * sin(u.time * 0.23 + a.kind * 2.0 + u.chord * 1.3);
     float sa = mix(0.35, 0.80, swing), sd = mix(5.0, 11.0, swing), ta = 0.55;
     float3 w = mycoTaste(a.kind);
     float2 f0 = float2(cos(a.ang), sin(a.ang));
@@ -94,7 +94,7 @@ fragment float4 fs_myco(VOut in [[stage_in]], constant U& u [[buffer(0)]], textu
     float dif = max(dot(n, l1), 0.0);
     float3 c = base * h * (0.10 + 0.75 * dif * dif);
     c += h * (s1 * mix(base, float3(1.0), 0.5) * 2.2 + s2 * base * 0.9);
-    c += base * base * pow(h, 5.0) * (0.5 + 2.2 * u.kick);              // hot cores
+    c += base * base * pow(h, 5.0) * (0.4 + 1.8 * u.kick + 1.4 * u.bass);              // hot cores
     c += float3(0.010, 0.006, 0.025) * (1.0 - h);
     return float4(c, 1.0);
 }

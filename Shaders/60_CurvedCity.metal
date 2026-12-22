@@ -50,7 +50,7 @@ static float cityHeight(Tile t, constant U& u) {
     tower += smoothstep(0.17, 0.12, t.cen) * 0.5;
     return tower;
 }
-fragment float4 fs_city(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
+fragment float4 fs_city(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 p = centred(in.uv, u.res);
     float3 col = float3(0.0);
     // 2x2 rotated-grid AA: the tiling has detail at every scale
@@ -72,9 +72,10 @@ fragment float4 fs_city(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         float par = gmod(t.n, 2.0);
         float3 body = mix(float3(0.025, 0.02, 0.05), a * a * a * 0.62, 0.06 + 0.94 * par);
         float3 c = body * (0.04 + 0.80 * dif * dif) + spc * mix(float3(1.0), a, 0.4) * 1.1;
-        float wave = pow(0.5 + 0.5 * cos(t.n * 0.9 - u.beat * PI * 0.5), 6.0);
+        float4 ev = ago(hist, t.n * 0.075 + t.edge * 0.03);     // beats cross the city tile by tile
+        float wave = min(ev.x + 0.8 * ev.y, 1.2);
         c += neon(hue + 0.3) * 0.0022 / (t.edge * t.edge + 0.0012) * (0.10 + 0.80 * wave);
-        c += neon(hue + 0.55) * exp(-t.cen * t.cen * 110.0) * (0.4 + 2.2 * u.kick * par);
+        c += neon(hue + 0.55) * exp(-t.cen * t.cen * 110.0) * (0.4 + 2.0 * ago(hist, t.n * 0.075).z + 1.2 * u.arp * par);
         c += a * smoothstep(0.022, 0.0, t.spoke) * smoothstep(0.05, 0.15, t.edge) * 0.22;
         c *= mix(1.0, smoothstep(0.0, 0.05, t.rim), 0.75);
         c += float3(0.7, 0.8, 1.3) * exp(-t.rim * 90.0) * 0.35;

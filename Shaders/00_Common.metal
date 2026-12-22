@@ -6,11 +6,19 @@ using namespace metal;
 struct U {
     float2 res;                         // render target size, pixels
     float time, st;                     // demo time, time inside scene (s)
-    float beat, kick, snare, lead;      // beat counter + envelopes from the synth
-    float phase, scene, frame, trans;   // 0..1 in scene, index, frame no., CRT collapse
+    float beat, kick, snare, hat;       // beats since the scene began + envelopes from the score
+    float bass, arp, lead, note;        // note: lead pitch 0..1
+    float chord, chordBeats, bar, bpm;  // chord index 0..3, beats since it changed
+    float phase, scene, frame, trans;   // 0..1 in scene, index, sim frame, CRT collapse
     float2 mouse;                       // -1..1
     float textLen, pad;
 };
+// The last 3.2 s of (kick, snare, lead, hat). Lets a beat travel: delay it by distance.
+static float4 ago(constant float4* hist, float seconds) {
+    float x = clamp(seconds * 40.0, 0.0, 126.0);
+    int i = int(x);
+    return mix(hist[i], hist[i + 1], x - float(i));
+}
 
 struct VOut { float4 pos [[position]]; float2 uv; };
 

@@ -48,7 +48,7 @@ static float ferroMap(float3 p, constant U& u) {
         float hgt = 0.07 + (0.58 + 0.36 * u.kick) * min(field, 1.25);
         float cone = max(1.0 - a / 0.135, 0.0);
         cone = cone * cone * (1.6 - 0.6 * cone);
-        float swell = 0.10 * field + 0.04 * sin(3.0 * n.y + u.time * 2.0);
+        float swell = 0.10 * field + 0.05 * u.bass + 0.04 * sin(3.0 * n.y + u.time * 2.0);
         d = (r - 1.0 - swell - hgt * cone) * 0.42;
     }
     // droplets torn off the surface, blended back in
@@ -76,7 +76,7 @@ static float3 ferroEnv(float3 d, constant U& u) {
         float3 ax = normalize(float3(sin(u.time * 0.31 + f * 2.1), 0.45 * cos(u.time * 0.27 + f), cos(u.time * 0.23 + f * 2.1)));
         float g = abs(dot(d, ax) - 0.12 * f);
         float3 h = neon(0.92 + f * 0.30 + u.time * 0.02);
-        c += h * (0.0035 / (g * g + 0.0012)) * (0.45 + 0.5 * u.kick);
+        c += h * (0.0035 / (g * g + 0.0012)) * (0.40 + 0.35 * u.kick + 0.9 * u.snare * (i == 1 ? 1.0 : 0.2));
     }
     float az = atan2(d.x, d.z);
     float seg = smoothstep(0.46, 0.40, abs(fract(az * 14.0 / TAU + u.time * 0.05) - 0.5));
@@ -111,7 +111,7 @@ static float ferroMarch(float3 ro, float3 rd, int steps, constant U& u) {
     return -1.0;
 }
 
-fragment float4 fs_ferro(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
+fragment float4 fs_ferro(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
     float a = u.time * 0.22 + u.mouse.x * 2.0;
     float3 ro = float3(sin(a) * 4.9, 0.75 + 0.5 * sin(u.time * 0.3) + u.mouse.y * 1.5, cos(a) * 4.9);
@@ -124,7 +124,8 @@ fragment float4 fs_ferro(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         float tf = (-2.05 - ro.y) / rd.y;
         float3 p = ro + rd * tf;
         float d = length(p.xz);
-        float w = sin(d * 7.0 - u.time * 7.0) * 0.05 * exp(-d * 0.18) * (0.4 + u.kick);
+        float w = sin(d * 7.0 - u.time * 7.0) * 0.012 * exp(-d * 0.18);
+        w += (ago(hist, d * 0.16).x - ago(hist, d * 0.16 + 0.05).x) * 0.22 / (1.0 + 0.3 * d);   // one ring per kick
         float3 n = normalize(float3(-p.x / max(d, 0.1) * w, 1.0, -p.z / max(d, 0.1) * w));
         float3 r = reflect(rd, n);
         float fr = 0.25 + 0.75 * pow(1.0 - max(r.y, 0.0), 4.0);

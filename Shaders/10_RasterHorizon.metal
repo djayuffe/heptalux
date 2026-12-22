@@ -1,6 +1,6 @@
 // 1. RASTER HORIZON - copper bars as an accretion disc, and a ring scroller,
 // both seen through integrated Schwarzschild light paths (horizon r = 1).
-static float3 horizonDisc(float3 hit, float3 rd, constant U& u, thread float& alpha) {
+static float3 horizonDisc(float3 hit, float3 rd, constant U& u, constant float4* hist, thread float& alpha) {
     float r = length(hit.xz);
     float q = (r - 2.5) / 4.0;
     alpha = 0.0;
@@ -34,7 +34,8 @@ static float3 horizonDisc(float3 hit, float3 rd, constant U& u, thread float& al
     float beta = 0.62 / sqrt(r - 1.0);
     float dop = sqrt(1.0 - beta * beta) / (1.0 + beta * dot(vel, rd));
     alpha *= edge;
-    return c * edge * dop * dop * dop * (1.0 + 0.8 * u.kick);
+    float4 ev = ago(hist, (r - 2.5) * 0.16);                    // beats roll outwards over the disc
+    return c * edge * dop * dop * dop * (0.80 + 1.5 * ev.x + 0.6 * ev.y);
 }
 
 static float3 horizonText(float3 hit, constant U& u, constant uchar* text, thread float& alpha) {
@@ -58,7 +59,7 @@ static float3 horizonText(float3 hit, constant U& u, constant uchar* text, threa
     // blue - light blue - cyan - white and back, the classic charset raster
     const int ramp[14] = {6, 6, 14, 14, 3, 13, 1, 1, 13, 3, 14, 14, 6, 6};
     float3 c = C64[ramp[int(gmod(floor(line * 14.0 + u.time * 9.0 + ang * 4.0), 14.0))]];
-    return (c * 1.25 + 0.06) * dotm;
+    return (c * 1.25 + 0.06) * dotm * (0.75 + 0.9 * u.snare);
 }
 
 static float3 horizonSky(float3 d) {
@@ -74,7 +75,7 @@ static float3 horizonSky(float3 d) {
     return c;
 }
 
-fragment float4 fs_horizon(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant uchar* text [[buffer(1)]]) {
+fragment float4 fs_horizon(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant uchar* text [[buffer(1)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
     float a = u.time * 0.13 + u.mouse.x * 1.5;
     float el = 0.20 + 0.16 * sin(u.time * 0.21) + u.mouse.y * 0.6;
@@ -107,7 +108,7 @@ fragment float4 fs_horizon(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
         }
         if (p.y * q.y < 0.0) {
             float3 hit = mix(p, q, p.y / (p.y - q.y));
-            float al; float3 c = horizonDisc(hit, normalize(v), u, al);
+            float al; float3 c = horizonDisc(hit, normalize(v), u, hist, al);
             col += tr * c; tr *= 1.0 - al;
         }
         p = q;

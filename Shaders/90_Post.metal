@@ -39,6 +39,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float cy = (uv.y - 0.5) / open;
     float mask = smoothstep(0.5, 0.497, abs(cy));
     uv.y = cy + 0.5;
+    uv = 0.5 + (uv - 0.5) * (1.0 - 0.014 * u.kick);                     // picture punches with the kick
     float2 c = uv - 0.5;
     float r2 = dot(c, c);
     float ca = (0.004 + 0.012 * u.snare + 0.03 * u.trans) * r2 * 2.0;

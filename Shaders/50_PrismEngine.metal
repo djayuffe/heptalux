@@ -29,10 +29,10 @@ static float prismEnv(float3 d, constant U& u) {
     for (int i = 0; i < 5; i++) {
         float f = float(i);
         float m = abs(y - 0.62 * sin(u.time * 0.6 + f * 0.55)) / 0.032;
-        c += smoothstep(1.0, 0.2, m) * (1.0 + 1.5 * u.kick) * (0.55 + 0.45 * cos(x * 2.0 + f + u.time * 0.4));
+        c += smoothstep(1.0, 0.2, m) * (0.8 + 1.2 * u.kick + 0.5 * u.arp) * (0.55 + 0.45 * cos(x * 2.0 + f + u.time * 0.4));
     }
     float v = abs(fract(x * 9.0 / TAU + u.time * 0.03) - 0.5);
-    c += smoothstep(0.035, 0.012, v) * 1.1 * smoothstep(1.2, 0.3, abs(y));
+    c += smoothstep(0.035, 0.012, v) * (0.8 + 1.4 * u.snare) * smoothstep(1.2, 0.3, abs(y));
     c += 5.0 * smoothstep(0.985, 0.995, dot(d, normalize(float3(0.5, 0.65, -0.6))));
     return c;
 }
