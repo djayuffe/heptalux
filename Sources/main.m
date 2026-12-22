@@ -21,7 +21,7 @@ _Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
        kGrains = 600000, kSilk = 1 << 20, kFire = 480000, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288, kJacobi = 16,
        SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21,
-       kFlakes = 9000, kPhotons = 1 << 18, kPhotonMap = 512, kBeams = 42, SC_FIRE = 22, SC_LAST = 23 };
+       kFlakes = 9000, kPhotons = 1 << 18, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 23 };
 static const double kMaxPixels = 2560.0 * 1440.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
                                             @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
@@ -67,10 +67,10 @@ static void die(NSString *s) {
     NSString *_path;
     id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
-    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _react, _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _ink[5];  // velocity, divergence, jacobi, project, dye
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
-    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2];
+    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2];
     int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _causticIndex, _simFrame, _lastScene;
 }
 
@@ -95,6 +95,7 @@ static void die(NSString *s) {
         _prs[i] = [self textureW:kInkW h:kInkH usage:rw];
         _dye[i] = [self textureW:kTrailW h:kTrailH usage:rw];
         _skin[i] = [self textureW:kSkinW h:kSkinH usage:rw];
+        _hazeTex[i] = [self textureW:kHazeW h:kHazeH usage:rw];
         _caustic[i] = [self textureW:kPhotonMap h:kPhotonMap usage:rw];
     }
     _div = [self textureW:kInkW h:kInkH usage:rw];
@@ -182,6 +183,7 @@ static void die(NSString *s) {
     id<MTLRenderPipelineState> pe = [self pipe:lib vs:@"vs_full" fs:@"fs_post" format:MTLPixelFormatRGBA16Float add:NO error:&err];
     id<MTLComputePipelineState> ss = [self kernel:lib name:@"sand_step" error:&err], ph = [self kernel:lib name:@"prism_photons" error:&err];
     id<MTLComputePipelineState> rs = [self kernel:lib name:@"prism_resolve" error:&err], bm = [self kernel:lib name:@"laser_setup" error:&err];
+    id<MTLComputePipelineState> hz = [self kernel:lib name:@"laser_fog" error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
     for (int i = 0; i < 5; i++) ik[i] = [self kernel:lib name:ks[i] error:&err];
@@ -210,7 +212,7 @@ static void die(NSString *s) {
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
     _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re;
-    _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
+    _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
     _text[0] = tx[0]; _text[1] = tx[1];
     return nil;
 }
@@ -288,11 +290,15 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [e endEncoding];
 }
 
-- (void)beams:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
+- (void)beams:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u history:(const float *)hist {
     id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
     [e setBytes:&u length:sizeof u atIndex:0];
     [e setBuffer:_beamBuf offset:0 atIndex:1];
     dispatchGrid(e, _beam, kBeams, 1);
+    [e setBytes:hist length:HX_HIST * 4 * sizeof(float) atIndex:2];
+    [e setTexture:_hazeTex[0] atIndex:0];
+    [e setTexture:_hazeTex[1] atIndex:1];
+    dispatchGrid(e, _haze, kHazeW, kHazeH);
     [e endEncoding];
 }
 
@@ -368,7 +374,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     if (scene == SC_SKIN) [self react:cb uniforms:u steps:n];
     if (scene == SC_SAND) [self shake:cb uniforms:u steps:_simFrame == 0 ? n : steps];
     if (scene == SC_PRISM && (steps > 0 || _simFrame == 0)) [self photons:cb uniforms:u passes:_simFrame == 0 ? 12 : 1];
-    if (scene == SC_LASER) [self beams:cb uniforms:u];
+    if (scene == SC_LASER) [self beams:cb uniforms:u history:hist];
     if (scene == SC_INK || scene == SC_SOAP) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps];
     _lastScene = scene;
 
@@ -386,8 +392,9 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     if (scene == SC_INK || scene == SC_SOAP) tex = _dye[_dyeIndex];
     if (scene == SC_SKIN) tex = _skin[_skinIndex];
     if (scene == SC_PRISM) tex = _caustic[_causticIndex];
+    if (scene == SC_LASER) tex = _hazeTex[0];
     [r setFragmentTexture:tex atIndex:0];
-    [r setFragmentTexture:_vel[_velIndex] atIndex:1];
+    [r setFragmentTexture:scene == SC_LASER ? _hazeTex[1] : _vel[_velIndex] atIndex:1];
     id<MTLRenderPipelineState> pts = nil;
     NSUInteger count = 0;
     switch (scene) {

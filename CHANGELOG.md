@@ -1,11 +1,14 @@
 # Changelog
 
+## 5.0.1
+- Laser Hall: fixed a slowdown introduced in 5.0.0 (25 to 44 ms on M1 Pro); haze and reflections move to a 640 x 360 compute pass, beam cores stay at full resolution
+
 ## 5.0.0
 Audit: shortcuts replaced by the real thing.
 - All scenes: 1-8 full samples per pixel, jittered in space and time (antialiasing + motion blur), adaptive per scene; HDR output on XDR displays (H toggles)
 - Prism Engine: spectral GPU photon mapping; the gem now casts a shadow, caustics and spectra on a floor
 - Singing Sand: persistent simulation of 600 000 grains that are thrown by the plate, instead of solving for the lines
-- Laser Hall: beams set up in a compute pass, stopped by the ball and the room; wall spots are true mirror-tile reflections, not random dots; much cheaper
+- Laser Hall: beams set up in a compute pass, stopped by the ball and the room; wall spots are true mirror-tile reflections, not random dots
 - Infinite Clock: a planetary gear train that actually meshes
 - Soap Opera: film stirred by the fluid simulation; bubbles depth-sorted
 - Nordlys: snow is 9 000 flakes in 3D with depth of field, not a 2D overlay
