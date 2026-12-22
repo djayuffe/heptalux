@@ -1,0 +1,4 @@
+build/
+selftest/
+build.log
+.DS_Store

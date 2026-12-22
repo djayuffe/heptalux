@@ -1,0 +1,40 @@
+#!/bin/bash
+# Builds build/Heptalux.app. Needs only the Command Line Tools (xcode-select --install).
+#   ./build.sh          build
+#   ./build.sh run      build and run (extra arguments go to the demo)
+#   ./build.sh test     build, render every scene to selftest/*.png, print GPU timings
+#   ./build.sh dev      run windowed on the live Shaders folder; press R to reload
+set -euo pipefail
+cd "$(dirname "$0")"
+APP=build/Heptalux.app
+BIN=$APP/Contents/MacOS/heptalux
+RES=$APP/Contents/Resources
+mkdir -p "$APP/Contents/MacOS" "$RES/Shaders" build/live
+clang -O3 -std=gnu11 -Wall -mmacosx-version-min=12.0 -fobjc-arc -x objective-c Sources/main.m -x c Sources/Synth.c \
+    -framework AppKit -framework Metal -framework MetalKit -framework AVFoundation -framework QuartzCore -o "$BIN"
+cp Shaders/*.metal "$RES/Shaders/"
+cp Resources/scroller.txt "$RES/"
+cat > "$APP/Contents/Info.plist" <<'P'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Heptalux</string>
+<key>CFBundleExecutable</key><string>heptalux</string>
+<key>CFBundleIdentifier</key><string>no.djayuffe.heptalux</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+P
+echo "built $APP"
+MODE=${1:-}
+if [ $# -gt 0 ]; then shift; fi
+case "$MODE" in
+    run)  exec "$BIN" "$@" ;;
+    test) exec "$BIN" --selftest selftest "$@" ;;
+    dev)  ln -sfn ../../Shaders build/live/Shaders
+          ln -sf ../../Resources/scroller.txt build/live/scroller.txt
+          exec "$BIN" --window --resources build/live "$@" ;;
+esac
