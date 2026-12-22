@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Twenty-four beat-synced Metal effects, each with its own synthesised tune. 12:27, loops. No assets, no dependencies.
+Twenty-eight beat-synced Metal effects, each with its own synthesised tune. 14:44, loops. No assets, no dependencies.
 
-![Scenes 1-24](docs/preview.jpg)
+![Scenes 1-28](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -35,10 +35,14 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 21 | Other Side | Flight through an Ellis wormhole into another universe | 72, F minor, ambient |
 | 22 | Soap Opera | Bubbles with computed thin-film interference | 108 in 3/4, B flat, waltz |
 | 23 | Midnight | Fireworks fired by the score, 480 000 sparks over black water | 128, D major, anthem |
-| 24 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 24 | Knotted Light | Exact knotted solutions of Maxwell's equations; the field lines themselves, traced on the GPU | 116 in 6/4, E flat minor, interlocking voices |
+| 25 | Quantum Scroller | The scroll text is a potential wall in a live Schroedinger equation; drums fire electron packets at it | 118, D minor, glitch |
+| 26 | Magic Window | Words written only by light refracted through a clear pane that is re-ground every bar | 92, A flat, one word a bar |
+| 27 | Living Liquid | Active nematic turbulence with half-turn defects that are born, race and annihilate | 136, F# minor, broken techno |
+| 28 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G pick 25-28. Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
@@ -46,10 +50,11 @@ Nothing is pre-rendered: no textures, meshes, samples or video.
 
 | Technique | Scenes |
 |---|---|
-| Persistent compute simulation | Mycelium (agents), Singing Sand (grains), Ink Storm (fluid with pressure solve), Turing Skin (Gray-Scott) |
+| Persistent compute simulation | Mycelium (agents), Singing Sand (grains), Ink Storm (fluid with pressure solve), Turing Skin (Gray-Scott), Quantum Scroller (2D Schroedinger, 1 440 steps/s), Living Liquid (Q-tensor + incompressible flow), Magic Window (Poisson solver) |
 | Fluid simulation as input | Soap Opera (film thickness) |
-| GPU photon mapping | Prism Engine (262 144 spectral photons per frame: shadow, caustics and spectra on the floor) |
+| GPU photon mapping | Prism Engine (1 million spectral photons per frame), Magic Window (2 million, Snell's law on the solved surface) |
 | Integrated light paths | Raster Horizon (Schwarzschild, Doppler and gravitational shift), Other Side (Ellis wormhole) |
+| Integrated field lines | Knotted Light (Bateman-Kedia null fields; the formula was checked against Maxwell's equations numerically) |
 | Exact geometry | Hopf Loom, Curved City {7,3}, 120-Cell (H4), Poles and Zeros, Infinite Clock (48/36/120 planetary train, every tooth in a gap) |
 | Computed optics | Prism Engine (dispersion, Fresnel), Soap Opera (thin film), Laser Hall (tile-by-tile reflection off the ball, beams stop at what they hit) |
 | Closed-form particles, no stored state | Hopf Loom, Strange Weather, Midnight (drag and gravity solved exactly), snow in Nordlys |
@@ -61,6 +66,11 @@ aurora curtains, laser fog density, jelly translucency (four-tap thickness estim
 Every frame is rendered 1 to 8 times at different sub-pixel offsets and instants inside a 180 degree shutter, which gives antialiasing
 and motion blur together. The count follows the GPU time of each scene; resolution only drops below 100 % when one sample is too much.
 On an XDR or HDR display highlights go above SDR white.
+
+Rays in Glass Reef, 120-Cell and Fivefold Sea start from a 640 x 360 cone-marching pre-pass; the gem in Prism Engine is cut analytically.
+
+Scenes 24-27 rest on published science (Kedia et al. 2013 for the light knots, Visscher's leapfrog, caustic design by Poisson equation,
+Beris-Edwards nematodynamics). As far as a web search in December 2026 could tell, none of them had been used this way in a demo.
 
 ## Options
 `--scene N --loop --window --mute --fps N --device NAME --list-devices --resources DIR --selftest DIR`
@@ -75,5 +85,5 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1 and 24.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 28.
 

@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, twenty-four tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, twenty-eight tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -203,7 +203,36 @@ static const Tune T[HX_SCENES] = {
  A_PLUCK,24,ALL16,.10f,
  L_SUPER,32,{16,H,H,14,H,H,12,H, 11,H,H,14,H,H,19,H, 16,H,H,14,H,H,12,H, 9,H,12,H,17,H,16,14}, .16f,
  .16f,.08f,.75f,.5f,1.0f,.55f, {0,2,1,2,0,0,1,2}},
-/* 24 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 24 KNOTTED LIGHT: 116 in 6/4, E flat minor, two voices that never let go of each other */
+{116,6,10,6,2, {{0,MIN},{-4,MA7},{3,MAJ},{5,MI7}},
+ {S4(0,6,12,18),S2(9,21),EIGHTHS,0,S4(3,8,15,20)}, {.85f,.4f,.35f,0,.35f}, 45,7.5f,
+ B_REESE,{0,H,H,7, H,H,0,H, H,12,H,H, 0,H,H,7, H,H,3,H, H,5,H,H}, 200,650,.45f,.36f,
+ A_PLUCK,24,0x492492u,.13f,
+ L_BELL,48,{12,H,H,15,H,H,19,H,H,15,H,H, 20,H,H,19,H,H,15,H,H,12,H,H, 15,H,H,19,H,H,22,H,H,19,H,H, 17,H,H,20,H,H,24,H,H,19,H,H}, .14f,
+ .18f,.055f,.75f,.55f,1.0f,.65f, {0,3,1,0,2,0,0,2}},
+/* 25 QUANTUM SCROLLER: 118, D minor, granular glitch and uncertain claps */
+{118,4,16,5,2, {{0,MI7},{-2,MAJ},{3,MA7},{-5,MIN}},
+ {S4(0,3,8,11),S2(4,13),ALL16,S2(6,14),S4(2,5,9,15)}, {1,.8f,.35f,.45f,.4f}, 48,9.0f,
+ B_ACID,{0,H,R,0, R,R,12,R, 0,H,R,7, R,3,R,0}, 200,1700,.18f,.42f,
+ A_CHIP,36,S4(0,3,5,8)|S4(10,11,13,14),.09f,
+ L_SOFT,64,{12,H,H,H,17,H,H,H, 15,H,H,H,H,H,14,H, 12,H,H,H,10,H,H,H, 14,H,H,H,H,H,H,H,
+            15,H,H,H,19,H,H,H, 22,H,H,H,H,H,19,H, 14,H,H,H,17,H,H,H, 11,H,H,H,H,H,H,H}, .16f,
+ .14f,.05f,.75f,.6f,1.1f,.5f, {0,2,1,2,2,1,0,4}},
+/* 26 MAGIC WINDOW: 92, A flat, one word a bar */
+{92,4,16,-1,1, {{0,MA7},{5,MA7},{-3,MI7},{-5,SUS}},
+ {S1(0),S1(8),S4(2,6,10,14),0,S1(12)}, {.8f,.25f,.3f,0,.25f}, 42,5.0f,
+ B_SUB,{0,H,H,H, H,H,R,0, H,H,7,H, H,H,R,R}, 260,0,.6f,.42f,
+ A_BELL,24,S4(0,2,4,6),.17f,
+ L_SOFT,32,{16,H,H,H,H,H,14,H, 12,H,H,H,16,H,H,H, 19,H,H,H,16,H,12,H, 14,H,H,H,H,H,H,H}, .17f,
+ .24f,.045f,.75f,.55f,1.1f,.8f, {0,4,2,0,4,0,0,2}},
+/* 27 LIVING LIQUID: 136, F sharp minor, restless broken techno */
+{136,4,18,-3,2, {{0,MIN},{0,MIN},{-4,MAJ},{1,MAJ}},
+ {S4(0,6,10,13),S2(4,12),ALL16,S2(2,10),S4(3,7,11,14)}, {1,.8f,.35f,.6f,.45f}, 49,9.0f,
+ B_FM,{0,0,R,12, R,0,0,R, 0,R,1,0, R,0,12,R}, 500,2600,.42f,.46f,
+ A_STAB,24,S2(5,11),.11f,
+ L_PULSE,32,{12,R,R,13,R,R,12,R, 8,H,H,R,R,R,10,R, 12,R,R,17,R,R,13,R, 12,H,H,H,R,R,R,R}, .11f,
+ .09f,.06f,.75f,.55f,.9f,.35f, {0,2,1,2,4,0,2,6}},
+/* 28 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -214,7 +243,7 @@ static const Tune T[HX_SCENES] = {
 };
 /* loudness trims, measured */
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
-    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.84f};
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;

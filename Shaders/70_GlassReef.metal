@@ -14,29 +14,41 @@ static float reefMap(float3 p, float s, thread float4& trap) {
 }
 static float3 reefPath(float z) { return float3(0.42 * sin(z * 0.37), 0.32 * cos(z * 0.29) , z); }
 
-fragment float4 fs_reef(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
-    float2 uv = centred(in.uv, u.res);
+static float reefCam(float2 uv, constant U& u, thread float3& ro, thread float3& rd) {
     float z = u.time * 0.34 + 2.0;
-    float3 ro = reefPath(z), ta = reefPath(z + 1.2) + float3(u.mouse.x, u.mouse.y, 0.0);
-    float3 rd = camRay(uv, ro, ta, 0.5 * sin(u.time * 0.13), 1.15);
-    float s = 1.30 + 0.10 * sin(u.time * 0.19);
-    float t = 0.01 + 0.01 * hash21(in.uv * u.res);
-    float4 tr = float4(0.0);
-    float3 glow = float3(0.0);
-    float d = 0.0;
-    int i = 0;
-    for (i = 0; i < 130; i++) {
+    ro = reefPath(z);
+    rd = camRay(centred(uv, u.res), ro, reefPath(z + 1.2) + float3(u.mouse.x, u.mouse.y, 0.0), 0.5 * sin(u.time * 0.13), 1.15);
+    return 1.30 + 0.10 * sin(u.time * 0.19);
+}
+// Marches until within `stop` * t (+ eps) of a surface; glow from every step.
+static float reefMarch(float3 ro, float3 rd, float s, float t, float eps, float stop, int steps, constant U& u, constant float4* hist,
+                       thread float4& tr, thread float3& glow) {
+    for (int i = 0; i < steps; i++) {
         float3 p = ro + rd * t;
-        d = reefMap(p, s, tr);
-        // a torch bubble keeps the camera clear of the walls
-        d = max(d, 0.09 - length(p - ro));
-        float4 ev = ago(hist, t * 0.42 + tr.w * 0.10);          // light leaves the camera on every beat
+        float d = max(reefMap(p, s, tr), 0.09 - length(p - ro));         // a torch bubble keeps the camera clear of the walls
+        float4 ev = ago(hist, t * 0.42 + tr.w * 0.10);                   // light leaves the camera on every beat
         float wave = 0.10 + ev.x + 0.7 * ev.y + 0.6 * ev.z;
         float3 gc = neon(0.55 + p.z * 0.09 + tr.x * 0.5);
         glow += gc * gc * wave * 0.0011 / (d + 0.0035) * exp(-t * 0.45);
-        if (d < 0.0006 * (1.0 + t * 2.0) || t > 9.0) break;
+        if (d < eps + stop * t || t > 9.0) break;
         t += d;
     }
+    return t;
+}
+kernel void reef_cone(constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], texture2d<float, access::write> dst [[texture(0)]],
+                      uint2 g [[thread_position_in_grid]]) {
+    float3 ro, rd, glow = float3(0.0);
+    float4 tr = float4(0.0);
+    float s = reefCam((float2(g) + 0.5) / float2(float(dst.get_width()), float(dst.get_height())), u, ro, rd);
+    float t = reefMarch(ro, rd, s, 0.012, 0.0, CONE, 110, u, hist, tr, glow);
+    dst.write(float4(glow, t), g);
+}
+fragment float4 fs_reef(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], texture2d<float> pre [[texture(0)]]) {
+    float3 ro, rd;
+    float s = reefCam(in.uv, u, ro, rd);
+    float4 k = coneSkip(pre, in.uv), tr = float4(0.0);
+    float3 glow = k.xyz;
+    float t = reefMarch(ro, rd, s, max(k.w * 0.985 - 0.004, 0.01), 0.0006, 0.0012, 90, u, hist, tr, glow);
     float3 fn = neon(0.50 + (ro.z + 2.0) * 0.07);
     float3 fog = fn * fn * 0.050 * (1.0 + 1.2 * u.kick) + float3(0.004, 0.005, 0.016);
     float3 col = fog;

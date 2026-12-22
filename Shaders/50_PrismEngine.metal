@@ -1,25 +1,45 @@
 // 5. PRISM ENGINE - a morphing cut gem traced once per wavelength, so every
 // facet splits the raster-bar room into real spectra.
-constant float3 GDF_D[6] = {
+// The gem is convex: 13 pairs of parallel planes. Rays are cut against them exactly, no marching.
+constant float3 GEM_N[13] = {
     float3(0.0, 0.850651, 0.525731), float3(0.0, 0.850651, -0.525731), float3(0.525731, 0.0, 0.850651),
-    float3(-0.525731, 0.0, 0.850651), float3(0.850651, 0.525731, 0.0), float3(0.850651, -0.525731, 0.0)
+    float3(-0.525731, 0.0, 0.850651), float3(0.850651, 0.525731, 0.0), float3(0.850651, -0.525731, 0.0),
+    float3(0.57735, 0.57735, 0.57735), float3(-0.57735, 0.57735, 0.57735), float3(0.57735, -0.57735, 0.57735), float3(0.57735, 0.57735, -0.57735),
+    float3(1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0), float3(0.0, 0.0, 1.0)
 };
-struct Gem { float2x2 a, b; float o1, o2, cube; };
+struct Gem { float2x2 a, b, ai, bi; float o1, o2, cube; };
 
-static float3 gemTurn(float3 p, thread const Gem& g) { p.xz = g.a * p.xz; p.xy = g.b * p.xy; return p; }
-static float gemMap(float3 q, thread const Gem& g) {
-    float3 p = gemTurn(q, g);
-    float d = -10.0;
-    for (int i = 0; i < 6; i++) d = max(d, abs(dot(p, GDF_D[i])));       // dodecahedron
-    float3 a = abs(p);
-    float o = (a.x + a.y + a.z) * 0.57735;                              // octahedron
-    float c = max(a.x, max(a.y, a.z));                                  // cube
-    return max(max(d - g.o1, o - g.o2), c - g.cube);
+static float3 gemTurn(float3 p, thread const Gem& g) { p.xz = g.a * p.xz; p.xy = g.b * p.xy; return p; }      // world -> gem
+static float3 gemBack(float3 p, thread const Gem& g) { p.xy = g.bi * p.xy; p.xz = g.ai * p.xz; return p; }
+static float gemOff(int i, thread const Gem& g) { return i < 6 ? g.o1 : (i < 10 ? g.o2 : g.cube); }
+
+// All in gem space. Entry: distance or -1, outward normal in n. Exit from inside: distance, outward normal.
+static float gemEnter(float3 p, float3 d, thread const Gem& g, thread float3& n) {
+    float tn = -1e9, tf = 1e9;
+    for (int i = 0; i < 13; i++) {
+        float dn = dot(d, GEM_N[i]), pn = dot(p, GEM_N[i]), s = dn < 0.0 ? -1.0 : 1.0, k = 1.0 / max(abs(dn), 1e-6), o = gemOff(i, g);
+        float a = (-o - pn * s) * k;
+        if (a > tn) { tn = a; n = -s * GEM_N[i]; }
+        tf = min(tf, (o - pn * s) * k);
+    }
+    return tn < tf && tn > 0.0 ? tn : -1.0;
 }
-static float3 gemNormal(float3 p, thread const Gem& g) {
-    float2 e = float2(0.002, -0.002);
-    return normalize(e.xyy * gemMap(p + e.xyy, g) + e.yyx * gemMap(p + e.yyx, g) +
-                     e.yxy * gemMap(p + e.yxy, g) + e.xxx * gemMap(p + e.xxx, g));
+static float gemLeave(float3 p, float3 d, thread const Gem& g, thread float3& n) {
+    float tf = 1e9;
+    for (int i = 0; i < 13; i++) {
+        float dn = dot(d, GEM_N[i]), pn = dot(p, GEM_N[i]), s = dn < 0.0 ? -1.0 : 1.0;
+        float b = (gemOff(i, g) - pn * s) / max(abs(dn), 1e-6);
+        if (b < tf) { tf = b; n = s * GEM_N[i]; }
+    }
+    return max(tf, 0.0);
+}
+static float gemEdge(float3 p, thread const Gem& g) {                     // distance to the second nearest face
+    float a = -9.0, b = -9.0;
+    for (int i = 0; i < 13; i++) {
+        float d = abs(dot(p, GEM_N[i])) - gemOff(i, g);
+        if (d > a) { b = a; a = d; } else b = max(b, d);
+    }
+    return -b;
 }
 
 // Colour-neutral bars, so any colour on screen comes from dispersion.
@@ -53,6 +73,7 @@ constant float3 SPEC_AVG = float3(0.31273, 0.33333, 0.31627);                   
 static Gem gemNow(constant U& u) {
     Gem g;
     g.a = rot2(u.time * 0.37); g.b = rot2(u.time * 0.29);
+    g.ai = rot2(-u.time * 0.37); g.bi = rot2(-u.time * 0.29);
     float m = u.time * 0.42;
     g.o1 = 1.16 + 0.12 * sin(m) + 0.05 * u.kick;
     g.o2 = 1.16 + 0.16 * sin(m * 0.8 + 2.0);
@@ -61,45 +82,35 @@ static Gem gemNow(constant U& u) {
 }
 kernel void prism_photons(constant U& u [[buffer(0)]], device atomic_uint* acc [[buffer(2)]], uint id [[thread_position_in_grid]]) {
     const uint RES = 512u;
-    float2 s = float2(float(id & 511u), float(id >> 9u));
+    float2 s = float2(float(id & 1023u), float(id >> 10u));
     float n = gmod(u.frame, 1021.0);
     float r1 = hash21(s + n * 0.617), r2 = hash21(s.yx + n * 1.313 + 17.0), x = hash21(s + n * 0.271 + 53.0), r4 = hash21(s + n * 0.839 + 7.0);
     Gem g = gemNow(u);
     float3 t1 = normalize(cross(LAMP, float3(0, 1, 0))), t2 = cross(LAMP, t1);
     float rr = SPOT_R * sqrt(r1), th = r2 * TAU;
     float3 q = LAMP * 5.0 + (t1 * cos(th) + t2 * sin(th)) * rr, d = -LAMP;
-    float b = dot(q, d), disc = b * b - dot(q, q) + 2.25;
-    if (disc > 0.0) {
-        float t = -b - sqrt(disc), end = -b + sqrt(disc);
-        bool hit = false;
-        for (int i = 0; i < 48 && t < end; i++) {
-            float m = gemMap(q + d * t, g);
-            if (m < 0.001) { hit = true; break; }
-            t += m;
-        }
-        if (hit) {
-            q += d * t;
-            float3 nr = gemNormal(q, g);
-            float ior = 1.42 + 0.20 * x, ci = clamp(-dot(nr, d), 0.0, 1.0);
-            if (r4 < 0.05 + 0.95 * pow(1.0 - ci, 5.0)) d = reflect(d, nr);   // Fresnel by roulette
-            else {
-                d = refract(d, nr, 1.0 / ior);
-                q -= nr * 0.004;
-                bool out = false;
-                for (int k = 0; k < 6; k++) {
-                    float a = 0.0;
-                    for (int i = 0; i < 26; i++) { float h = -gemMap(q + d * a, g); if (h < 0.0008) break; a += h; }
-                    q += d * a;
-                    float3 m = -gemNormal(q, g), o = refract(d, m, ior);
-                    float c2 = clamp(-dot(d, m), 0.0, 1.0);
-                    if (dot(o, o) > 0.01 && fract(r4 * 97.0 + float(k) * 0.618) > 0.05 + 0.95 * pow(1.0 - c2, 5.0)) { d = o; out = true; break; }
-                    d = reflect(d, m);
-                    q += m * 0.004;
-                }
-                if (!out) return;
+    q = gemTurn(q, g); d = gemTurn(d, g);
+    float3 nr;
+    float t = gemEnter(q, d, g, nr);
+    if (t > 0.0) {
+        q += d * t;
+        float ior = 1.42 + 0.20 * x, ci = clamp(-dot(nr, d), 0.0, 1.0);
+        if (r4 < 0.05 + 0.95 * pow(1.0 - ci, 5.0)) d = reflect(d, nr);       // Fresnel by roulette
+        else {
+            d = refract(d, nr, 1.0 / ior);
+            bool out = false;
+            for (int k = 0; k < 8; k++) {
+                q += d * gemLeave(q, d, g, nr);
+                float3 o = refract(d, -nr, ior);
+                float c2 = clamp(dot(d, nr), 0.0, 1.0);
+                if (dot(o, o) > 0.01 && fract(r4 * 97.0 + float(k) * 0.618) > 0.05 + 0.95 * pow(1.0 - c2, 5.0)) { d = o; out = true; break; }
+                d = reflect(d, nr);
+                q -= nr * 1e-4;
             }
+            if (!out) return;
         }
     }
+    q = gemBack(q, g); d = gemBack(d, g);
     if (d.y > -0.02) return;
     float3 p = q + d * ((FLOOR_Y - q.y) / d.y);
     float2 c = (p.xz / MAP_R * 0.5 + 0.5) * float(RES);
@@ -117,7 +128,7 @@ kernel void prism_resolve(constant U& u [[buffer(0)]], device atomic_uint* acc [
     float3 n = float3(float(atomic_exchange_explicit(&acc[at], 0u, memory_order_relaxed)), float(atomic_exchange_explicit(&acc[at + 1u], 0u, memory_order_relaxed)),
                       float(atomic_exchange_explicit(&acc[at + 2u], 0u, memory_order_relaxed)));
     float cell = 2.0 * MAP_R / 512.0;
-    float expect = 262144.0 * cell * cell * LAMP.y / (PI * SPOT_R * SPOT_R) * 64.0;
+    float expect = 1048576.0 * cell * cell * LAMP.y / (PI * SPOT_R * SPOT_R) * 64.0;
     n /= expect;
     if (u.frame > 0.5) n = mix(old.read(g).xyz, n, 0.16);
     dst.write(float4(min(n, float3(60.0)), 1.0), g);
@@ -148,25 +159,15 @@ fragment float4 fs_prism(VOut in [[stage_in]], constant U& u [[buffer(0)]], text
     float3 rd = camRay(uv, ro, float3(0.0, -0.30, 0.0), 0.15 * sin(u.time * 0.2), 1.9);
     Gem g = gemNow(u);
     float3 back = rd.y > -0.01 ? float3(prismEnv(rd, u)) * float3(0.30, 0.34, 0.50) * 0.55 : prismRoom(ro, rd, u, photons);
-    // bounding sphere, then march
-    float b = dot(ro, rd), disc = b * b - dot(ro, ro) + 2.25;
-    float t = -1.0;
-    if (disc > 0.0) {
-        t = -b - sqrt(disc);
-        float end = -b + sqrt(disc);
-        bool ok = false;
-        for (int i = 0; i < 70 && t < end; i++) {
-            float d = gemMap(ro + rd * t, g);
-            if (d < 0.0007) { ok = true; break; }
-            t += d;
-        }
-        if (!ok) t = -1.0;
-    }
+    float b = dot(ro, rd);
+    float3 gp = gemTurn(ro, g), gd = gemTurn(rd, g), gn = float3(0.0);
+    float t = gemEnter(gp, gd, g, gn);
     if (t < 0.0) {
         float halo = exp(-max(length(ro + rd * max(-b, 0.0)) - 1.2, 0.0) * 3.5);
         return float4(back + halo * neon(atan2(uv.y, uv.x) / TAU + u.time * 0.05) * 0.10 * (0.6 + u.kick), 1.0);
     }
-    float3 p = ro + rd * t, n = gemNormal(p, g);
+    float3 p = ro + rd * t, n = gemBack(gn, g);
+    gp += gd * t;
     float fr = 0.05 + 0.95 * pow(1.0 - clamp(-dot(n, rd), 0.0, 1.0), 5.0);
     float3 col = prismRoom(p, reflect(rd, n), u, photons) * fr * 1.2;
     const int NW = 11;
@@ -174,35 +175,26 @@ fragment float4 fs_prism(VOut in [[stage_in]], constant U& u [[buffer(0)]], text
     for (int w = 0; w < NW; w++) {
         float x = (float(w) + 0.25 + 0.5 * jit) / float(NW);
         float ior = 1.42 + 0.20 * x;                                    // exaggerated flint glass
-        float3 d = refract(rd, n, 1.0 / ior), q = p - n * 0.004, sp = specRGB(x), sn = sp / max(sp.x + sp.y + sp.z, 1e-3);
+        float3 d = refract(gd, gn, 1.0 / ior), q = gp, m2 = gn, sp = specRGB(x), sn = sp / max(sp.x + sp.y + sp.z, 1e-3);
         float e = 0.0, amp = 1.0 - fr;
-        for (int bounce = 0; bounce < 5; bounce++) {
-            float s = 0.0;
-            for (int i = 0; i < 26; i++) {
-                float h = -gemMap(q + d * s, g);
-                if (h < 0.0008) break;
-                s += h;
-            }
-            q += d * s;
-            float3 m2 = -gemNormal(q, g);
-            float3 o = refract(d, m2, ior);
+        for (int bounce = 0; bounce < 6; bounce++) {
+            q += d * gemLeave(q, d, g, m2);
+            float3 o = refract(d, -m2, ior);
             if (dot(o, o) > 0.01) {
-                float ci = clamp(-dot(d, m2), 0.0, 1.0);
+                float ci = clamp(dot(d, m2), 0.0, 1.0);
                 float f2 = 0.05 + 0.95 * pow(1.0 - ci, 5.0);
-                e += amp * (1.0 - f2) * dot(prismRoom(q, o, u, photons), sn);
+                e += amp * (1.0 - f2) * dot(prismRoom(gemBack(q, g), gemBack(o, g), u, photons), sn);
                 amp *= f2;
             }
             if (amp < 0.03) break;
             d = reflect(d, m2);
-            q += m2 * 0.004;
+            q -= m2 * 1e-4;
             amp *= 0.96;
         }
         col += sp / SPEC_AVG * e * 0.92 / float(NW);
     }
     // glowing cut lines
-    float3 n2 = gemNormal(p + 0.018 * normalize(cross(n, float3(0.3, 1.0, 0.2))), g);
-    float3 n3 = gemNormal(p - 0.018 * normalize(cross(n, float3(0.3, 1.0, 0.2))), g);
-    float edge = smoothstep(0.02, 0.2, 2.0 - dot(n, n2) - dot(n, n3));
+    float edge = smoothstep(0.012, 0.004, gemEdge(gp, g));
     col += edge * float3(0.35, 0.5, 0.9) * (0.25 + 0.8 * u.lead);
     return float4(col, 1.0);
 }

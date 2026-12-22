@@ -83,6 +83,17 @@ static float2 centred(float2 uv, float2 res) {
     return float2((uv.x * 2.0 - 1.0) * res.x / res.y, 1.0 - uv.y * 2.0);
 }
 
+// Cone pre-pass support. A 640 x 360 compute pass marches one cone per texel and stores how far
+// every ray inside it can safely skip (alpha) and the glow gathered on the way (rgb).
+constant float CONE = 0.012;                                             // half width of a cone at distance 1, with margin
+static float4 coneSkip(texture2d<float> pre, float2 uv) {
+    constexpr sampler lin(filter::linear, address::clamp_to_edge);
+    float2 sz = float2(float(pre.get_width()), float(pre.get_height()));
+    float2 c = (floor(uv * sz - 0.5) + 1.0) / sz, h = 0.5 / sz;            // the four texel centres around uv
+    float a = min(min(pre.sample(lin, c - h).w, pre.sample(lin, c + h).w), min(pre.sample(lin, c + float2(h.x, -h.y)).w, pre.sample(lin, c + float2(-h.x, h.y)).w));
+    return float4(pre.sample(lin, uv).xyz, a);
+}
+
 // 16 Commodore colours (Pepto PAL), linearised.
 constant float3 C64[16] = {
     float3(0.000, 0.000, 0.000), float3(1.000, 1.000, 1.000), float3(0.138, 0.038, 0.024), float3(0.162, 0.371, 0.445),

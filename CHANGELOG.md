@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.0.0
+- Four new scenes with their own tunes: Knotted Light, Quantum Scroller, Magic Window, Living Liquid
+- Cone-marching pre-pass for Glass Reef, 120-Cell and Fivefold Sea; Prism Engine cuts its gem analytically and traces four times as many photons
+- A S D G jump to scenes 25-28; Last Raster stays the finale
+
 ## 5.0.2
 - Laser Hall: 5.0.1 made it slower still (64 ms). Beam cores are now instanced ribbons and all soft light comes from the 640 x 360 pass, so no full-resolution pixel loops over the beams
 - Self test reports compute, scene and post time separately, best of five, and flags scenes over the 60 fps budget

@@ -21,14 +21,18 @@ _Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
        kGrains = 600000, kSilk = 1 << 20, kFire = 480000, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288, kJacobi = 16,
        SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21,
-       kFlakes = 9000, kPhotons = 1 << 18, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 23 };
+       kFlakes = 9000, kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 27,
+       SC_REEF = 6, SC_CELL = 9, SC_SEA = 15, SC_KNOT = 23, SC_QUANTUM = 24, SC_WINDOW = 25, SC_LIQUID = 26,
+       kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, kPaneW = 512, kPaneH = 288, kWallW = 1024, kWallH = 576,
+       kWallPhotons = 1 << 21 };
 static const double kMaxPixels = 2560.0 * 1440.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
                                             @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
                                             @"INK STORM", @"120-CELL", @"NORDLYS", @"BEAT TUNNEL",
                                             @"BIOLUME", @"STRANGE WEATHER", @"SOLAR FORGE", @"FIVEFOLD SEA",
                                             @"POLES AND ZEROS", @"TURING SKIN", @"LASER HALL", @"INFINITE CLOCK",
-                                            @"OTHER SIDE", @"SOAP OPERA", @"MIDNIGHT", @"LAST RASTER"};
+                                            @"OTHER SIDE", @"SOAP OPERA", @"MIDNIGHT", @"KNOTTED LIGHT", @"QUANTUM SCROLLER",
+                                            @"MAGIC WINDOW", @"LIVING LIQUID", @"LAST RASTER"};
 
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
@@ -66,13 +70,13 @@ static void die(NSString *s) {
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _post, _postEDR;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _knot, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
-    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _ink[5];  // velocity, divergence, jacobi, project, dye
-    id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf;
+    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _cone[3], _trace, _quantum[4], _window[4], _nematic[2], _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3], _paneBuf, _wallBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
-    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2];
-    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _causticIndex, _simFrame, _lastScene;
+    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2], _psiTex, _paneTex, _wallTex[2], _order[2];
+    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _causticIndex, _wallIndex, _orderIndex, _simFrame, _lastScene;
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device resources:(NSString *)path {
@@ -88,6 +92,11 @@ static void die(NSString *s) {
     _grainBuf = [device newBufferWithLength:kGrains * 16 options:MTLResourceStorageModePrivate];
     _photonBuf = [device newBufferWithLength:kPhotonMap * kPhotonMap * 12 options:MTLResourceStorageModePrivate];
     _beamBuf = [device newBufferWithLength:kBeams * 48 options:MTLResourceStorageModePrivate];
+    _lineBuf = [device newBufferWithLength:kLines * kLineLen * 16 options:MTLResourceStorageModePrivate];
+    for (int i = 0; i < 3; i++) _psi[i] = [device newBufferWithLength:kQW * kQH * 4 options:MTLResourceStorageModePrivate];
+    _paneBuf = [device newBufferWithLength:kPaneW * kPaneH * 4 options:MTLResourceStorageModePrivate];
+    _wallBuf = [device newBufferWithLength:kWallW * kWallH * 12 options:MTLResourceStorageModePrivate];
+    if (!_lineBuf || !_psi[0] || !_psi[1] || !_psi[2] || !_paneBuf || !_wallBuf) die(@"cannot allocate Metal resources");
     if (!_queue || !_agentBuf || !_depositBuf || !_grainBuf || !_photonBuf || !_beamBuf) die(@"cannot allocate Metal resources");
     for (int i = 0; i < 2; i++) _trail[i] = [self textureW:kTrailW h:kTrailH usage:MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite];
     MTLTextureUsage rw = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
@@ -96,13 +105,18 @@ static void die(NSString *s) {
         _prs[i] = [self textureW:kInkW h:kInkH usage:rw];
         _dye[i] = [self textureW:kTrailW h:kTrailH usage:rw];
         _skin[i] = [self textureW:kSkinW h:kSkinH usage:rw];
+        _wallTex[i] = [self textureW:kWallW h:kWallH usage:rw];
+        _order[i] = [self textureW:kInkW h:kInkH usage:rw];
         _hazeTex[i] = [self textureW:kHazeW h:kHazeH usage:rw];
         _caustic[i] = [self textureW:kPhotonMap h:kPhotonMap usage:rw];
     }
+    _psiTex = [self textureW:kQW h:kQH usage:rw];
+    _paneTex = [self textureW:kPaneW h:kPaneH usage:rw];
     _div = [self textureW:kInkW h:kInkH usage:rw];
     id<MTLCommandBuffer> cb = [_queue commandBuffer];
     id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
     [b fillBuffer:_depositBuf range:NSMakeRange(0, kTrailW * kTrailH * 12) value:0];
+    [b fillBuffer:_wallBuf range:NSMakeRange(0, kWallW * kWallH * 12) value:0];
     [b fillBuffer:_photonBuf range:NSMakeRange(0, kPhotonMap * kPhotonMap * 12) value:0];
     [b endEncoding];
     [cb commit];
@@ -172,7 +186,8 @@ static void die(NSString *s) {
     NSString *const fs[HX_SCENES] = {@"fs_horizon", @"fs_ferro", @"fs_loombg", @"fs_myco", @"fs_prism", @"fs_city", @"fs_reef",
                                       @"fs_sandbg", @"fs_ink", @"fs_cell", @"fs_nordlys", @"fs_tunnel",
                                       @"fs_biolume", @"fs_loombg", @"fs_solar", @"fs_sea",
-                                      @"fs_poles", @"fs_turing", @"fs_laser", @"fs_clock", @"fs_wormhole", @"fs_soap", @"fs_night", @"fs_last"};
+                                      @"fs_poles", @"fs_turing", @"fs_laser", @"fs_clock", @"fs_wormhole", @"fs_soap", @"fs_night",
+                                      @"fs_loombg", @"fs_quantum", @"fs_window", @"fs_liquid", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
@@ -186,6 +201,11 @@ static void die(NSString *s) {
     id<MTLComputePipelineState> ss = [self kernel:lib name:@"sand_step" error:&err], ph = [self kernel:lib name:@"prism_photons" error:&err];
     id<MTLComputePipelineState> rs = [self kernel:lib name:@"prism_resolve" error:&err], bm = [self kernel:lib name:@"laser_setup" error:&err];
     id<MTLComputePipelineState> hz = [self kernel:lib name:@"laser_fog" error:&err];
+    id<MTLRenderPipelineState> kn = [self pipe:lib vs:@"vs_knot" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    NSString *const xs[14] = {@"reef_cone", @"cell_cone", @"sea_cone", @"light_trace", @"quantum_wall", @"quantum_re", @"quantum_im", @"quantum_show",
+                              @"window_solve", @"window_show", @"window_photons", @"window_resolve", @"nematic_force", @"nematic_order"};
+    id<MTLComputePipelineState> xk[14];
+    for (int i = 0; i < 14; i++) xk[i] = [self kernel:lib name:xs[i] error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
     for (int i = 0; i < 5; i++) ik[i] = [self kernel:lib name:ks[i] error:&err];
@@ -214,7 +234,10 @@ static void die(NSString *s) {
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
     _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re;
-    _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _ribbon = rb; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
+    _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _ribbon = rb; _knot = kn; _trace = xk[3];
+    for (int i = 0; i < 3; i++) _cone[i] = xk[i];
+    for (int i = 0; i < 4; i++) { _quantum[i] = xk[4 + i]; _window[i] = xk[8 + i]; }
+    for (int i = 0; i < 2; i++) _nematic[i] = xk[12 + i]; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
     _text[0] = tx[0]; _text[1] = tx[1];
     return nil;
 }
@@ -314,6 +337,116 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [e endEncoding];
 }
 
+// One cone per 3 x 3 block of 1080p pixels: tells the full-resolution pass where to start.
+- (void)cones:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u history:(const float *)hist kind:(int)kind {
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBytes:&u length:sizeof u atIndex:0];
+    [e setBytes:hist length:HX_HIST * 4 * sizeof(float) atIndex:2];
+    [e setTexture:_hazeTex[0] atIndex:0];
+    dispatchGrid(e, _cone[kind], kHazeW, kHazeH);
+    [e endEncoding];
+}
+
+- (void)traceLines:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBytes:&u length:sizeof u atIndex:0];
+    [e setBuffer:_lineBuf offset:0 atIndex:1];
+    dispatchGrid(e, _trace, kLines, 1);
+    [e endEncoding];
+}
+
+- (void)quantum:(id<MTLCommandBuffer>)cb time:(double)t steps:(int)steps {
+    if (steps < 1) return;
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    for (int i = 0; i < 3; i++) [e setBuffer:_psi[i] offset:0 atIndex:(NSUInteger)i + 1];
+    [e setBuffer:_text[0] offset:0 atIndex:4];
+    for (int i = 0; i < steps; i++) {
+        HXSync y;
+        Uniforms u = [self uniformsAt:t - (steps - 1 - i) / 120.0 sync:&y];
+        [e setBytes:&u length:sizeof u atIndex:0];
+        dispatchGrid(e, _quantum[0], kQW, kQH);
+        for (int k = 0; k < kQSteps; k++) {
+            u.frame = (float)(_simFrame * kQSteps + k);
+            [e setBytes:&u length:sizeof u atIndex:0];
+            dispatchGrid(e, _quantum[1], kQW, kQH);
+            dispatchGrid(e, _quantum[2], kQW, kQH);
+        }
+        _simFrame++;
+    }
+    [e setTexture:_psiTex atIndex:0];
+    dispatchGrid(e, _quantum[3], kQW, kQH);
+    [e endEncoding];
+}
+
+- (void)grind:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u steps:(int)steps {
+    if (steps < 1) return;
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBuffer:_paneBuf offset:0 atIndex:1];
+    [e setBuffer:_wallBuf offset:0 atIndex:2];
+    for (int i = 0; i < steps; i++) {
+        for (int k = 0; k < 16; k++) {
+            u.frame = (float)(_simFrame * 16 + k);
+            [e setBytes:&u length:sizeof u atIndex:0];
+            dispatchGrid(e, _window[0], kPaneW, kPaneH);
+        }
+        _simFrame++;
+        if ((_simFrame & 1) && i + 1 < steps) continue;  // light at 60 Hz is enough
+        [e setTexture:_paneTex atIndex:0];
+        dispatchGrid(e, _window[1], kPaneW, kPaneH);
+        dispatchGrid(e, _window[2], kWallPhotons, 1);
+        [e setTexture:_wallTex[_wallIndex] atIndex:0];
+        [e setTexture:_wallTex[1 - _wallIndex] atIndex:1];
+        dispatchGrid(e, _window[3], kWallW, kWallH);
+        _wallIndex = 1 - _wallIndex;
+    }
+    [e endEncoding];
+}
+
+- (void)nematic:(id<MTLCommandBuffer>)cb time:(double)t mouseX:(float)mx mouseY:(float)my steps:(int)steps {
+    if (steps < 1) return;
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    for (int i = 0; i < steps; i++) {
+        HXSync y;
+        Uniforms u = [self uniformsAt:t - (steps - 1 - i) / 120.0 sync:&y];
+        u.mouseX = mx; u.mouseY = my;
+        for (int k = 0; k < 3; k++) {
+            u.frame = (float)_simFrame++;
+            [e setBytes:&u length:sizeof u atIndex:0];
+            [e setTexture:_vel[_velIndex] atIndex:0];
+            [e setTexture:_vel[1 - _velIndex] atIndex:1];
+            [e setTexture:_order[_orderIndex] atIndex:2];
+            dispatchGrid(e, _nematic[0], kInkW, kInkH);
+            _velIndex = 1 - _velIndex;
+            [self project:e iterations:8];
+            [e setTexture:_order[_orderIndex] atIndex:0];
+            [e setTexture:_order[1 - _orderIndex] atIndex:1];
+            [e setTexture:_vel[_velIndex] atIndex:2];
+            dispatchGrid(e, _nematic[1], kInkW, kInkH);
+            _orderIndex = 1 - _orderIndex;
+        }
+    }
+    [e endEncoding];
+}
+
+// Makes _vel divergence-free: divergence, Jacobi pressure solve (warm started), subtract the gradient.
+- (void)project:(id<MTLComputeCommandEncoder>)e iterations:(int)n {
+    [e setTexture:_vel[_velIndex] atIndex:0];
+    [e setTexture:_div atIndex:1];
+    dispatchGrid(e, _ink[1], kInkW, kInkH);
+    [e setTexture:_div atIndex:2];
+    for (int k = 0; k < n; k++) {
+        [e setTexture:_prs[_prsIndex] atIndex:0];
+        [e setTexture:_prs[1 - _prsIndex] atIndex:1];
+        dispatchGrid(e, _ink[2], kInkW, kInkH);
+        _prsIndex = 1 - _prsIndex;
+    }
+    [e setTexture:_vel[_velIndex] atIndex:0];
+    [e setTexture:_vel[1 - _velIndex] atIndex:1];
+    [e setTexture:_prs[_prsIndex] atIndex:2];
+    dispatchGrid(e, _ink[3], kInkW, kInkH);
+    _velIndex = 1 - _velIndex;
+}
+
 // Reaction-diffusion: kReact iterations per 120 Hz step.
 - (void)react:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u steps:(int)steps {
     if (steps < 1) return;
@@ -346,21 +479,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
         [e setTexture:_vel[1 - _velIndex] atIndex:1];
         dispatchGrid(e, _ink[0], kInkW, kInkH);
         _velIndex = 1 - _velIndex;
-        [e setTexture:_vel[_velIndex] atIndex:0];
-        [e setTexture:_div atIndex:1];
-        dispatchGrid(e, _ink[1], kInkW, kInkH);
-        [e setTexture:_div atIndex:2];
-        for (int k = 0; k < kJacobi; k++) {
-            [e setTexture:_prs[_prsIndex] atIndex:0];
-            [e setTexture:_prs[1 - _prsIndex] atIndex:1];
-            dispatchGrid(e, _ink[2], kInkW, kInkH);
-            _prsIndex = 1 - _prsIndex;
-        }
-        [e setTexture:_vel[_velIndex] atIndex:0];
-        [e setTexture:_vel[1 - _velIndex] atIndex:1];
-        [e setTexture:_prs[_prsIndex] atIndex:2];
-        dispatchGrid(e, _ink[3], kInkW, kInkH);
-        _velIndex = 1 - _velIndex;
+        [self project:e iterations:kJacobi];
         [e setTexture:_dye[_dyeIndex] atIndex:0];
         [e setTexture:_dye[1 - _dyeIndex] atIndex:1];
         [e setTexture:_vel[_velIndex] atIndex:2];
@@ -386,6 +505,17 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     if (scene == SC_SKIN) [self react:cb uniforms:u steps:n];
     if (scene == SC_SAND) [self shake:cb uniforms:u steps:_simFrame == 0 ? n : steps];
     if (scene == SC_PRISM && (steps > 0 || _simFrame == 0)) [self photons:cb uniforms:u passes:_simFrame == 0 ? 12 : 1];
+    if (scene == SC_REEF || scene == SC_CELL || scene == SC_SEA) {
+        double mid = _samples > 1 ? fmax(t - y.sceneTime, t - _shutter * 0.5) : t;  // middle of the open shutter
+        HXSync ym;
+        Uniforms m = [self uniformsAt:mid sync:&ym];
+        m.mouseX = mx; m.mouseY = my;
+        [self cones:cb uniforms:m history:hist kind:scene == SC_REEF ? 0 : scene == SC_CELL ? 1 : 2];
+    }
+    if (scene == SC_KNOT) [self traceLines:cb uniforms:u];
+    if (scene == SC_QUANTUM) [self quantum:cb time:t steps:_simFrame == 0 ? n : steps];
+    if (scene == SC_WINDOW) [self grind:cb uniforms:u steps:_simFrame == 0 ? n : steps];
+    if (scene == SC_LIQUID) [self nematic:cb time:t mouseX:mx mouseY:my steps:n];
     if (scene == SC_LASER) [self beams:cb uniforms:u history:hist];
     if (scene == SC_INK || scene == SC_SOAP) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps];
     _lastScene = scene;
@@ -406,9 +536,13 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     if (scene == SC_INK || scene == SC_SOAP) tex = _dye[_dyeIndex];
     if (scene == SC_SKIN) tex = _skin[_skinIndex];
     if (scene == SC_PRISM) tex = _caustic[_causticIndex];
-    if (scene == SC_LASER) tex = _hazeTex[0];
+    if (scene == SC_LASER || scene == SC_REEF || scene == SC_CELL || scene == SC_SEA) tex = _hazeTex[0];
+    if (scene == SC_QUANTUM) tex = _psiTex;
+    if (scene == SC_WINDOW) tex = _wallTex[_wallIndex];
+    if (scene == SC_LIQUID) tex = _order[_orderIndex];
+    [r setVertexBuffer:_lineBuf offset:0 atIndex:3];
     [r setFragmentTexture:tex atIndex:0];
-    [r setFragmentTexture:scene == SC_LASER ? _hazeTex[1] : _vel[_velIndex] atIndex:1];
+    [r setFragmentTexture:scene == SC_LASER ? _hazeTex[1] : scene == SC_WINDOW ? _paneTex : _vel[_velIndex] atIndex:1];
     id<MTLRenderPipelineState> pts = nil;
     NSUInteger count = 0;
     switch (scene) {
@@ -416,6 +550,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
         case SC_SAND: pts = _sand; count = kGrains; break;
         case SC_STORM: pts = _storm; count = kSilk; break;
         case SC_FIRE: pts = _fire; count = kFire; break;
+        case SC_KNOT: pts = _knot; count = kLines * kLineLen; break;
         case SC_SNOW: pts = _snow; count = kFlakes; break;
         default: break;
     }
@@ -524,7 +659,8 @@ static void selftest(Renderer *r, NSString *dir) {
     printf("shaders OK on %s\n", r.device.name.UTF8String);
     for (int i = 0; i < HX_SCENES; i++) @autoreleasepool {
         double t = hx_scene_start(i) + 12.3, lit = 0;
-        BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN || i == SC_SAND || i == SC_PRISM || i == SC_SOAP;
+        BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN || i == SC_SAND || i == SC_PRISM || i == SC_SOAP ||
+                   i == SC_QUANTUM || i == SC_WINDOW || i == SC_LIQUID;
         for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? 30 : 0, nil, &lit);  // warm up / grow
         double s = 1e9, lap[2] = {0, 0}, best[3] = {0, 0, 0};               // timing: one sample, best of five
         r.laps = lap;
@@ -698,6 +834,10 @@ static void selftest(Renderer *r, NSString *dir) {
     if (c == 'x') go = 13;
     if (c == 'c') go = 14;
     static const unsigned short row[9] = {18, 19, 20, 21, 23, 22, 26, 28, 25};  // key codes of 1-9
+    if (c == 'a') go = 24;
+    if (c == 's') go = 25;
+    if (c == 'd') go = 26;
+    if (c == 'g') go = 27;
     if (e.modifierFlags & NSEventModifierFlagShift)
         for (int i = 0; i < 9; i++) if (e.keyCode == row[i]) go = 15 + i;
     if (go >= 0) [self seek:hx_scene_start(go)];
@@ -743,7 +883,7 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--list-devices"]) { ao_list(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-24] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-28] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"

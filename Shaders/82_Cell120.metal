@@ -34,25 +34,39 @@ static Cell cellMap(float3 x, constant U& u) {
     o.d = min(edge - 0.018, vert - 0.045 - 0.022 * u.kick) * sc;
     return o;
 }
-fragment float4 fs_cell(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
-    float2 uv = centred(in.uv, u.res);
+static void cellCam(float2 uv, constant U& u, thread float3& ro, thread float3& rd) {
     float a = u.time * 0.14 + u.mouse.x * 2.0;
-    float3 ro = float3(sin(a) * 3.1, 0.7 * sin(u.time * 0.21) + u.mouse.y * 2.0, cos(a) * 3.1);
-    float3 rd = camRay(uv, ro, float3(0.0), 0.2 * sin(u.time * 0.15), 1.5);
-    float t = 0.35 + 0.03 * hash21(in.uv * u.res);
-    float3 glow = float3(0.0), col = float3(0.0);
-    bool hit = false;
-    for (int i = 0; i < 72; i++) {
-        float3 p = ro + rd * t;
-        Cell c = cellMap(p, u);
-        // each beat sweeps the hypersphere from pole to pole
-        float beat = ago(hist, (c.w * 0.5 + 0.5) * 0.7).x;
+    ro = float3(sin(a) * 3.1, 0.7 * sin(u.time * 0.21) + u.mouse.y * 2.0, cos(a) * 3.1);
+    rd = camRay(centred(uv, u.res), ro, float3(0.0), 0.2 * sin(u.time * 0.15), 1.5);
+}
+static bool cellMarch(float3 ro, float3 rd, float stop, int steps, constant U& u, constant float4* hist, thread float& t, thread float3& glow) {
+    for (int i = 0; i < steps; i++) {
+        Cell c = cellMap(ro + rd * t, u);
+        float beat = ago(hist, (c.w * 0.5 + 0.5) * 0.7).x;               // each beat sweeps the hypersphere from pole to pole
         float3 h = neon(0.55 + c.w * 0.28 + 0.06 * u.chord);
         glow += h * h * (0.06 + 1.1 * beat) * 0.0032 / (abs(c.d) + 0.006) * exp(-t * 0.22) * min(c.d + 0.004, 0.08) * 5.0;
-        if (c.d < 0.0009 * t) { hit = true; break; }
+        if (c.d < stop * t) return true;
         t += c.d * 0.85;
         if (t > 11.0) break;
     }
+    return false;
+}
+kernel void cell_cone(constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], texture2d<float, access::write> dst [[texture(0)]],
+                      uint2 g [[thread_position_in_grid]]) {
+    float3 ro, rd, glow = float3(0.0);
+    cellCam((float2(g) + 0.5) / float2(float(dst.get_width()), float(dst.get_height())), u, ro, rd);
+    float t = 0.36;
+    cellMarch(ro, rd, CONE, 64, u, hist, t, glow);
+    dst.write(float4(glow, t), g);
+}
+fragment float4 fs_cell(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], texture2d<float> pre [[texture(0)]]) {
+    float2 uv = centred(in.uv, u.res);
+    float3 ro, rd, col = float3(0.0);
+    cellCam(in.uv, u, ro, rd);
+    float4 k = coneSkip(pre, in.uv);
+    float3 glow = k.xyz;
+    float t = max(k.w * 0.985 - 0.01, 0.35);
+    bool hit = t < 11.0 && cellMarch(ro, rd, 0.0009, 60, u, hist, t, glow);
     float3 bg = float3(0.010, 0.012, 0.030) + 0.05 * neon(0.6 + 0.06 * u.chord) * exp(-dot(uv, uv) * 1.2) * (0.3 + u.snare);
     col = bg;
     if (hit) {
