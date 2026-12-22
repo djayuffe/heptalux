@@ -1,7 +1,11 @@
 # Changelog
 
+## 5.0.2
+- Laser Hall: 5.0.1 made it slower still (64 ms). Beam cores are now instanced ribbons and all soft light comes from the 640 x 360 pass, so no full-resolution pixel loops over the beams
+- Self test reports compute, scene and post time separately, best of five, and flags scenes over the 60 fps budget
+
 ## 5.0.1
-- Laser Hall: fixed a slowdown introduced in 5.0.0 (25 to 44 ms on M1 Pro); haze and reflections move to a 640 x 360 compute pass, beam cores stay at full resolution
+- Laser Hall: attempted fix for a slowdown introduced in 5.0.0 (25 to 44 ms on M1 Pro); haze and reflections move to a 640 x 360 compute pass, beam cores stay at full resolution
 
 ## 5.0.0
 Audit: shortcuts replaced by the real thing.

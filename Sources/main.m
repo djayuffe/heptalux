@@ -54,18 +54,19 @@ static void die(NSString *s) {
 @property(nonatomic, readonly) id<MTLDevice> device;
 @property(nonatomic) double scale, shutter, headroom;  // shutter in seconds; headroom > 1 = EDR
 @property(nonatomic) int samples;
+@property(nonatomic) double *laps;  // when set: run compute, scene and post one at a time and store each GPU time
 @property(nonatomic, readonly) int width, height;
 - (instancetype)initWithDevice:(id<MTLDevice>)device resources:(NSString *)path;
 - (NSString *)reload;  // nil on success, otherwise the compiler's message
 - (id<MTLCommandBuffer>)commandBuffer;
-- (void)encode:(id<MTLCommandBuffer>)cb pass:(MTLRenderPassDescriptor *)pass outW:(int)w outH:(int)h
+- (id<MTLCommandBuffer>)encode:(id<MTLCommandBuffer>)cb pass:(MTLRenderPassDescriptor *)pass outW:(int)w outH:(int)h
           time:(double)t mouseX:(float)mx mouseY:(float)my simSteps:(int)steps;
 @end
 
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _post, _postEDR;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
     id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _ink[5];  // velocity, divergence, jacobi, project, dye
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf;
@@ -181,6 +182,7 @@ static void die(NSString *s) {
     id<MTLComputePipelineState> re = [self kernel:lib name:@"turing_step" error:&err];
     id<MTLRenderPipelineState> sn = [self pipe:lib vs:@"vs_snow" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pe = [self pipe:lib vs:@"vs_full" fs:@"fs_post" format:MTLPixelFormatRGBA16Float add:NO error:&err];
+    id<MTLRenderPipelineState> rb = [self pipe:lib vs:@"vs_beam" fs:@"fs_beam" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLComputePipelineState> ss = [self kernel:lib name:@"sand_step" error:&err], ph = [self kernel:lib name:@"prism_photons" error:&err];
     id<MTLComputePipelineState> rs = [self kernel:lib name:@"prism_resolve" error:&err], bm = [self kernel:lib name:@"laser_setup" error:&err];
     id<MTLComputePipelineState> hz = [self kernel:lib name:@"laser_fog" error:&err];
@@ -212,7 +214,7 @@ static void die(NSString *s) {
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
     _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re;
-    _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
+    _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _ribbon = rb; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
     _text[0] = tx[0]; _text[1] = tx[1];
     return nil;
 }
@@ -253,6 +255,16 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
         _trailIndex = 1 - _trailIndex;
     }
     [e endEncoding];
+}
+
+// Profiling only: finish what is encoded so far, note its GPU time, go on in a new command buffer.
+- (id<MTLCommandBuffer>)lap:(id<MTLCommandBuffer>)cb slot:(int)i {
+    if (!_laps) return cb;
+    [cb commit];
+    [cb waitUntilCompleted];
+    if (cb.error) die([@"GPU error: " stringByAppendingString:cb.error.localizedDescription]);
+    _laps[i] = cb.GPUEndTime - cb.GPUStartTime;
+    return [_queue commandBuffer];
 }
 
 - (Uniforms)uniformsAt:(double)t sync:(HXSync *)y {
@@ -358,7 +370,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [e endEncoding];
 }
 
-- (void)encode:(id<MTLCommandBuffer>)cb pass:(MTLRenderPassDescriptor *)pass outW:(int)outW outH:(int)outH
+- (id<MTLCommandBuffer>)encode:(id<MTLCommandBuffer>)cb pass:(MTLRenderPassDescriptor *)pass outW:(int)outW outH:(int)outH
           time:(double)t mouseX:(float)mx mouseY:(float)my simSteps:(int)steps {
     [self resizeW:outW h:outH];
     HXSync y;
@@ -377,6 +389,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     if (scene == SC_LASER) [self beams:cb uniforms:u history:hist];
     if (scene == SC_INK || scene == SC_SOAP) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps];
     _lastScene = scene;
+    cb = [self lap:cb slot:0];
 
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = _hdr;
@@ -388,6 +401,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [r setFragmentBytes:hist length:sizeof hist atIndex:2];
     [r setFragmentBuffer:_beamBuf offset:0 atIndex:3];
     [r setVertexBuffer:_grainBuf offset:0 atIndex:1];
+    [r setVertexBuffer:_beamBuf offset:0 atIndex:2];
     id<MTLTexture> tex = _trail[_trailIndex];
     if (scene == SC_INK || scene == SC_SOAP) tex = _dye[_dyeIndex];
     if (scene == SC_SKIN) tex = _skin[_skinIndex];
@@ -422,8 +436,13 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
             [r setRenderPipelineState:pts];
             [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:count];
         }
+        if (scene == SC_LASER) {
+            [r setRenderPipelineState:_ribbon];
+            [r drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:kBeams];
+        }
     }
     [r endEncoding];
+    cb = [self lap:cb slot:1];
 
     id<MTLComputeCommandEncoder> c = [cb computeCommandEncoder];
     [c setBytes:&u length:sizeof u atIndex:0];
@@ -454,6 +473,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     [p setFragmentTexture:_bu[0] atIndex:1];
     [p drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [p endEncoding];
+    return cb;
 }
 @end
 
@@ -471,7 +491,7 @@ static double renderShot(Renderer *r, double t, int w, int h, int steps, NSStrin
     rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
     rp.colorAttachments[0].storeAction = MTLStoreActionStore;
     id<MTLCommandBuffer> cb = [r commandBuffer];
-    [r encode:cb pass:rp outW:w outH:h time:t mouseX:0 mouseY:0 simSteps:steps];
+    cb = [r encode:cb pass:rp outW:w outH:h time:t mouseX:0 mouseY:0 simSteps:steps];
     id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
     [b copyFromTexture:tex sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake((NSUInteger)w, (NSUInteger)h, 1)
               toBuffer:buf destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:row * (NSUInteger)h];
@@ -506,11 +526,18 @@ static void selftest(Renderer *r, NSString *dir) {
         double t = hx_scene_start(i) + 12.3, lit = 0;
         BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN || i == SC_SAND || i == SC_PRISM || i == SC_SOAP;
         for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? 30 : 0, nil, &lit);  // warm up / grow
-        double s = renderShot(r, t, 1920, 1080, sim ? 2 : 0, nil, &lit);     // timing: one sample
+        double s = 1e9, lap[2] = {0, 0}, best[3] = {0, 0, 0};               // timing: one sample, best of five
+        r.laps = lap;
+        for (int k = 0; k < 5; k++) {
+            double post = renderShot(r, t, 1920, 1080, sim ? 2 : 0, nil, &lit), all = lap[0] + lap[1] + post;
+            if (all < s) { s = all; best[0] = lap[0]; best[1] = lap[1]; best[2] = post; }
+        }
+        r.laps = NULL;
         r.samples = 8; r.shutter = 0.5 / 60.0;                              // picture: eight
         renderShot(r, t, 1920, 1080, 0, [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"scene%02d.png", i + 1]], &lit);
         r.samples = 1;
-        printf("scene %2d  %6.2f ms GPU at 1080p  %3.0f%% lit  %s%s\n", i + 1, s * 1000.0, lit, kNames[i].UTF8String, lit < 2 ? "  <-- SUSPICIOUSLY DARK" : "");
+        printf("scene %2d  %6.2f ms GPU at 1080p  (compute %5.2f  scene %5.2f  post %4.2f)  %3.0f%% lit  %s%s%s\n", i + 1, s * 1000.0, best[0] * 1000.0,
+               best[1] * 1000.0, best[2] * 1000.0, lit, kNames[i].UTF8String, lit < 2 ? "  <-- SUSPICIOUSLY DARK" : "", s > 0.0167 ? "  <-- OVER 60 FPS BUDGET" : "");
     }
 }
 
