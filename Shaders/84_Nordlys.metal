@@ -45,10 +45,38 @@ static float3 auroraSky(float3 rd, constant U& u, float jit) {
     }
     return c;
 }
+static void fjordCam(constant U& u, thread float3& ro, thread float3& ta) {
+    ro = float3(1.2 * sin(u.time * 0.06), 0.42, -3.0 + 0.10 * u.st);
+    ta = ro + float3(0.25 * sin(u.time * 0.07) + u.mouse.x, 0.30 + 0.3 * u.mouse.y, 1.0);
+}
+// 9 000 flakes in a box that travels with the camera; wind gusts, tumbling, lens blur.
+vertex PV vs_snow(uint id [[vertex_id]], constant U& u [[buffer(0)]]) {
+    float f = float(id);
+    float3 ro, ta;
+    fjordCam(u, ro, ta);
+    const float3 box = float3(9.0, 5.0, 8.0);
+    float h1 = hash11(f * 0.173 + 1.0), h2 = hash11(f * 0.319 + 5.0), h3 = hash11(f * 0.237 + 9.0);
+    float fall = 0.45 + 0.35 * h1;
+    float3 p = float3(h1, h2, h3) * box * 7.0 + float3(u.time * 0.35 + 0.8 * sin(u.time * 0.23), -u.time * fall, -0.1 * u.time);
+    p += 0.10 * float3(sin(u.time * (1.0 + h2) + f), 0.0, cos(u.time * (1.2 + h3) + f * 1.7));
+    float3 q = (p - ro) / box;
+    p = ro + (q - floor(q) - float3(0.5, 0.5, 0.0)) * box;
+    float3 fw = normalize(ta - ro), rt = normalize(cross(float3(0, 1, 0), fw)), up = cross(fw, rt), d = p - ro;
+    float z = dot(d, fw);
+    PV o;
+    if (z < 0.15 || p.y < 0.0) { o.pos = float4(0.0, 0.0, -2.0, 1.0); o.size = 1.0; o.col = float3(0.0); return o; }
+    float px = u.res.y / 1080.0, foc = 3.5;
+    float size = clamp((9.0 / z * (0.6 + 0.8 * h2) + 13.0 * abs(z - foc) / (z * foc)) * px, 1.3, 46.0);
+    float real = 9.0 / z * px;
+    o.pos = float4(shake(float2(dot(d, rt) * u.res.y / u.res.x, dot(d, up)) * 1.05 / z, u), 0.5, 1.0);
+    o.size = size;
+    o.col = (float3(0.26, 0.34, 0.44) + float3(0.05, 0.38, 0.20) * u.lead) * min(real * real / (size * size), 1.0) * smoothstep(0.15, 0.6, z) * smoothstep(8.0, 5.0, z) * 0.9;
+    return o;
+}
 fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
-    float3 ro = float3(1.2 * sin(u.time * 0.06), 0.42, -3.0 + 0.10 * u.st);
-    float3 ta = ro + float3(0.25 * sin(u.time * 0.07) + u.mouse.x, 0.30 + 0.3 * u.mouse.y, 1.0);
+    float3 ro, ta;
+    fjordCam(u, ro, ta);
     float3 rd = camRay(uv, ro, ta, 0.0, 1.05);
     float jit = hash21(in.uv * u.res + fract(u.time) * 17.0);
     float3 org = ro, d = rd;
@@ -111,14 +139,5 @@ fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
         col = mix(float3(0.010, 0.026, 0.045), col, exp(-(t + depth) * 0.045));
     } else col = auroraSky(d, u, jit);
     col = col * mirror + lake;
-    // snowfall in three depths
-    for (int i = 0; i < 3; i++) {
-        float s = 9.0 + 7.0 * float(i);
-        float2 q = uv * s + float2(sin(u.time * 0.4 + float(i)) * 0.8 + u.time * 0.25, u.time * (1.5 + 0.4 * float(i)));
-        float2 id = floor(q), f = fract(q) - 0.5;
-        float h = hash21(id + float(i) * 37.0);
-        float2 o = float2(hash11(h * 91.0), hash11(h * 53.0)) - 0.5;
-        if (h > 0.72) col += float3(0.30, 0.38, 0.45) * smoothstep(0.09, 0.02, length(f - o * 0.7)) * 0.55 / (1.0 + float(i));
-    }
     return float4(col * 1.15, 1.0);
 }

@@ -65,7 +65,7 @@ vertex PV vs_midnight(uint id [[vertex_id]], constant U& u [[buffer(0)]]) {
     if (z < 0.3 || col.x + col.y + col.z < 0.002) { o.pos = float4(0.0, 0.0, -2.0, 1.0); o.size = 1.0; o.col = float3(0.0); return o; }
     float px = u.res.y / 1080.0;
     float size = clamp(34.0 * px / z, 1.3, 7.0);
-    o.pos = float4(v.x * 1.12 / z * u.res.y / u.res.x, v.y * 1.12 / z, 0.5, 1.0);
+    o.pos = float4(shake(float2(v.x * 1.12 / z * u.res.y / u.res.x, v.y * 1.12 / z), u), 0.5, 1.0);
     o.size = size;
     o.col = col * lum * 3.4 * px * px / (size * size) * (kind > 3.5 && kind < 5.5 ? 1.5 : 1.0);
     return o;

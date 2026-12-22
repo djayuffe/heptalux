@@ -32,7 +32,9 @@ static float3 horizonDisc(float3 hit, float3 rd, constant U& u, constant float4*
     // relativistic beaming
     float3 vel = normalize(float3(hit.z, 0.0, -hit.x));
     float beta = 0.62 / sqrt(r - 1.0);
-    float dop = sqrt(1.0 - beta * beta) / (1.0 + beta * dot(vel, rd));
+    // Doppler times gravitational redshift; the shift moves hue as well as brightness
+    float dop = sqrt(1.0 - beta * beta) / (1.0 + beta * dot(vel, rd)) * sqrt(1.0 - 1.0 / r) * 1.18;
+    c *= pow(float3(dop), float3(-0.9, 0.0, 0.9));
     alpha *= edge;
     float4 ev = ago(hist, (r - 2.5) * 0.16);                    // beats roll outwards over the disc
     return c * edge * dop * dop * dop * (0.80 + 1.5 * ev.x + 0.6 * ev.y);

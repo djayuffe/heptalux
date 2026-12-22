@@ -11,7 +11,8 @@ struct U {
     float chord, chordBeats, bar, bpm;  // chord index 0..3, beats since it changed
     float phase, scene, frame, trans;   // 0..1 in scene, index, sim frame, CRT collapse
     float2 mouse;                       // -1..1
-    float textLen, pad;
+    float textLen, edr;                 // edr: display headroom, 0 = gamma-coded SDR target
+    float2 jitter;                      // sub-pixel offset of this sample, in uv
 };
 // The last 3.2 s of (kick, snare, lead, hat). Lets a beat travel: delay it by distance.
 static float4 ago(constant float4* hist, float seconds) {
@@ -22,13 +23,16 @@ static float4 ago(constant float4* hist, float seconds) {
 
 struct VOut { float4 pos [[position]]; float2 uv; };
 
-vertex VOut vs_full(uint vid [[vertex_id]]) {
+vertex VOut vs_full(uint vid [[vertex_id]], constant U& u [[buffer(0)]]) {
     VOut o;
     float2 p = float2(float((vid << 1) & 2), float(vid & 2));
     o.pos = float4(p * 2.0 - 1.0, 0.0, 1.0);
-    o.uv = float2(p.x, 1.0 - p.y);
+    o.uv = float2(p.x, 1.0 - p.y) + u.jitter;
     return o;
 }
+
+// The same sub-pixel shift for point sprites, in clip space.
+static float2 shake(float2 clip, constant U& u) { return clip + float2(-2.0, 2.0) * u.jitter; }
 
 constant float PI = 3.14159265;
 constant float TAU = 6.28318531;

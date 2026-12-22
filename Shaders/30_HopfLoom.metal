@@ -50,7 +50,7 @@ static PV loomProject(Spark s, constant U& u) {
     float px = u.res.y / 1080.0;
     float focus = 4.6;
     float size = clamp((1.5 + 14.0 * abs(z - focus) / z * 0.32) * px, 1.3, 22.0);
-    o.pos = float4(xy.x * u.res.y / u.res.x, xy.y, 0.5, 1.0);
+    o.pos = float4(shake(float2(xy.x * u.res.y / u.res.x, xy.y), u), 0.5, 1.0);
     o.size = size;
     o.col = s.col * 1.35 * px * px / (size * size) * min(8.0 / (z * z), 2.0) * smoothstep(0.0, 1.3, length(s.pos)) * smoothstep(0.25, 1.2, z);
     return o;

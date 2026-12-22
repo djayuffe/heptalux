@@ -39,7 +39,28 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 
 ## Keys
 1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24. Left/right step, L loop scene, Space pause,
-F full screen, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
+F full screen, H HDR on/off, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
+
+## What the GPU really does
+Nothing is pre-rendered: no textures, meshes, samples or video.
+
+| Technique | Scenes |
+|---|---|
+| Persistent compute simulation | Mycelium (agents), Singing Sand (grains), Ink Storm (fluid with pressure solve), Turing Skin (Gray-Scott) |
+| Fluid simulation as input | Soap Opera (film thickness) |
+| GPU photon mapping | Prism Engine (262 144 spectral photons per frame: shadow, caustics and spectra on the floor) |
+| Integrated light paths | Raster Horizon (Schwarzschild, Doppler and gravitational shift), Other Side (Ellis wormhole) |
+| Exact geometry | Hopf Loom, Curved City {7,3}, 120-Cell (H4), Poles and Zeros, Infinite Clock (48/36/120 planetary train, every tooth in a gap) |
+| Computed optics | Prism Engine (dispersion, Fresnel), Soap Opera (thin film), Laser Hall (tile-by-tile reflection off the ball, beams stop at what they hit) |
+| Closed-form particles, no stored state | Hopf Loom, Strange Weather, Midnight (drag and gravity solved exactly), snow in Nordlys |
+| Raymarched distance fields | Ferro Heart, Glass Reef, 120-Cell, Beat Tunnel, Biolume, Turing Skin, Last Raster, Nordlys and Fivefold Sea (height fields) |
+
+Modelled for looks, not physics: ferrofluid spikes (they follow magnets but no field equation is solved), solar granulation and corona,
+aurora curtains, laser fog density, jelly translucency (four-tap thickness estimate), fjord terrain.
+
+Every frame is rendered 1 to 8 times at different sub-pixel offsets and instants inside a 180 degree shutter, which gives antialiasing
+and motion blur together. The count follows the GPU time of each scene; resolution only drops below 100 % when one sample is too much.
+On an XDR or HDR display highlights go above SDR white.
 
 ## Options
 `--scene N --loop --window --mute --fps N --device NAME --list-devices --resources DIR --selftest DIR`
@@ -56,4 +77,3 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
 - `Resources/scroller.txt` and `greetings.txt`: text for scenes 1 and 24.
 
-Render resolution scales between 40 and 100 % to hold the frame rate.

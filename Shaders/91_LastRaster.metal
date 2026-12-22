@@ -63,7 +63,15 @@ static float3 rasterTrace(float3 ro, float3 rd, constant U& u, constant uchar* t
             float3 base = C64[ramp[int(gmod(c.id.y + floor(c.id.x * 0.25 - u.time * 6.0), 8.0))]] + 0.02;
             float3 l = normalize(float3(-0.4, 0.7, -0.6));
             float3 r = reflect(rd, n);
-            float3 s = base * (0.16 + 0.95 * max(dot(n, l), 0.0)) + pow(max(dot(r, l), 0.0), 40.0) * 0.6;
+            float lit = max(dot(n, l), 0.0), ts = 0.03;                 // cubes shade each other
+            for (int k = 0; k < 28 && lit > 0.0; k++) {
+                float3 sp = p + n * 0.01 + l * ts;
+                if (abs(sp.z) > 0.70) break;
+                Cube o = cubeMap(sp, u, text, hist);
+                if (o.d < 0.002) { lit = 0.0; break; }
+                ts += max(o.stp, 0.01);
+            }
+            float3 s = base * (0.16 + 0.95 * lit) + pow(max(dot(r, l), 0.0), 40.0) * 0.6;
             s += rasterSky(normalize(float3(r.x, abs(r.y), r.z)), u, hist) * (0.10 + 0.5 * pow(1.0 - clamp(-dot(n, rd), 0.0, 1.0), 4.0));
             return s + base * c.id.z * 1.2;
         }

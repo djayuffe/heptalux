@@ -1,4 +1,4 @@
-// 8. SINGING SAND - 600 000 grains find the still lines of a vibrating plate.
+// 8. SINGING SAND - 600 000 simulated grains on a vibrating plate.
 // The plate's mode pair is the chord being played, so the figure changes with the harmony.
 static float4 sandMode(float chord) {                  // (n, m) now, (n, m) before
     const float2 M[4] = { float2(3.0, 5.0), float2(2.0, 7.0), float2(4.0, 7.0), float2(5.0, 8.0) };
@@ -31,25 +31,35 @@ static void sandCam(constant U& u, thread float3& ro, thread float3& f, thread f
     r = normalize(cross(float3(0, 1, 0), f));
     up = cross(f, r);
 }
-vertex PV vs_sand(uint id [[vertex_id]], constant U& u [[buffer(0)]]) {
-    float fid = float(id);
-    float2 h = float2(hash11(fid * 0.0913 + 0.7), hash11(fid * 0.0717 + 31.3));
-    float2 p = h * 2.0 - 1.0;
-    float3 f = float3(0.0);
-    for (int i = 0; i < 9; i++) {                      // walk downhill to a node line
-        f = sandField(p, u);
-        float2 g = f.yz;
-        float2 s = -g * f.x / (dot(g, g) + 0.8);
-        float l = length(s);
-        p += s * min(1.0, 0.06 / max(l, 1e-5)) * 0.8;
-        p = float2(clamp(p.x, -1.0, 1.0), clamp(p.y, -1.0, 1.0));
+// One grain, 120 times a second. The plate throws it as hard as the plate moves underneath it;
+// nothing steers it. Order appears because grains only come to rest where the plate does.
+struct Grain { float2 p; float h; float v; };
+
+kernel void sand_step(constant U& u [[buffer(0)]], device Grain* grains [[buffer(1)]], uint id [[thread_position_in_grid]]) {
+    Grain g = grains[id];
+    float2 s = float2(float(id & 1023u), float(id >> 10u));
+    float n = gmod(u.frame, 1009.0);
+    float r1 = hash21(s + n * 0.731), r2 = hash21(s.yx + n * 1.177 + 19.0), r3 = hash21(s + n * 0.413 + 71.0);
+    if (u.frame < 0.5) { g.p = float2(r1, r2) * 2.0 - 1.0; g.h = 0.0; g.v = 0.0; }
+    float amp = abs(sandField(g.p, u).x) * (0.45 + 0.55 * u.arp + 0.9 * u.kick + 0.4 * u.lead);
+    if (g.h <= 0.0 && r3 < amp * 0.35) { g.v = 0.25 + 1.1 * amp * r1; g.h = 1e-4; }   // thrown
+    g.p += (float2(r1, r2) - 0.5) * 0.15 * amp;                                      // and scattered
+    if (g.h > 0.0) {
+        g.v -= 5.0 / 120.0;
+        g.h += g.v / 120.0;
+        if (g.h <= 0.0) { g.h = 0.0; g.v = 0.0; }
     }
+    if (abs(g.p.x) > 1.0) g.p.x = sign(g.p.x) * 2.0 - g.p.x;
+    if (abs(g.p.y) > 1.0) g.p.y = sign(g.p.y) * 2.0 - g.p.y;
+    grains[id] = g;
+}
+vertex PV vs_sand(uint id [[vertex_id]], constant U& u [[buffer(0)]], const device Grain* grains [[buffer(1)]]) {
+    float fid = float(id);
+    Grain g = grains[id];
+    float2 p = g.p;
+    float3 f = sandField(p, u);
     float h3 = hash11(fid * 0.271 + 3.0), h4 = hash11(fid * 0.533 + 9.0);
-    float shake = 0.022 + 0.035 * u.kick + 0.02 * u.arp;
-    p += (float2(h3, h4) - 0.5) * shake * (0.4 + h.x);
-    float hop = pow(hash11(fid * 0.41 + floor(u.beat)), 5.0);
-    float y = 0.004 + hop * 0.55 * u.kick * (1.0 - u.kick) * 4.0 + 0.02 * abs(f.x) * u.lead;
-    float3 pos = float3(p.x, y, p.y);
+    float3 pos = float3(p.x, 0.004 + g.h, p.y);
     float3 ro, fw, r, up;
     sandCam(u, ro, fw, r, up);
     float3 d = pos - ro;
@@ -57,7 +67,7 @@ vertex PV vs_sand(uint id [[vertex_id]], constant U& u [[buffer(0)]]) {
     float2 xy = float2(dot(d, r), dot(d, up)) * 1.9 / z;
     PV o;
     float size = clamp((1.5 + 2.5 * h4 * h4) * px * 3.0 / z, 1.2, 9.0);
-    o.pos = float4(xy.x * u.res.y / u.res.x, xy.y, 0.5, 1.0);
+    o.pos = float4(shake(float2(xy.x * u.res.y / u.res.x, xy.y), u), 0.5, 1.0);
     o.size = size;
     float settle = exp(-abs(f.x) * 5.0);
     float glint = pow(hash11(fid * 0.19 + floor(u.time * 9.0) * 0.37), 40.0);

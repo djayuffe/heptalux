@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.0.0
+Audit: shortcuts replaced by the real thing.
+- All scenes: 1-8 full samples per pixel, jittered in space and time (antialiasing + motion blur), adaptive per scene; HDR output on XDR displays (H toggles)
+- Prism Engine: spectral GPU photon mapping; the gem now casts a shadow, caustics and spectra on a floor
+- Singing Sand: persistent simulation of 600 000 grains that are thrown by the plate, instead of solving for the lines
+- Laser Hall: beams set up in a compute pass, stopped by the ball and the room; wall spots are true mirror-tile reflections, not random dots; much cheaper
+- Infinite Clock: a planetary gear train that actually meshes
+- Soap Opera: film stirred by the fluid simulation; bubbles depth-sorted
+- Nordlys: snow is 9 000 flakes in 3D with depth of field, not a 2D overlay
+- Ink Storm: Catmull-Rom dye advection
+- Raster Horizon: gravitational redshift and colour shift; Last Raster: cubes cast shadows
+- README lists what is simulated and what is only modelled
+
 ## 4.0.0
 - Eight new scenes with their own tunes: Fivefold Sea, Poles and Zeros, Turing Skin, Laser Hall, Infinite Clock, Other Side, Soap Opera, Midnight
 - Last Raster moves to 24 and stays the finale

@@ -6,20 +6,22 @@
 #include "AudioOut.h"
 #include "Synth.h"
 
-// Mirrors `struct U` in 00_Common.metal: 24 packed floats.
+// Mirrors `struct U` in 00_Common.metal: 26 packed floats.
 typedef struct {
     float resX, resY, time, sceneTime;
     float beat, kick, snare, hat;
     float bass, arp, lead, note;
     float chord, chordBeats, bar, bpm;
     float phase, scene, frame, trans;
-    float mouseX, mouseY, textLen, pad;
+    float mouseX, mouseY, textLen, edr;
+    float jitterX, jitterY;
 } Uniforms;
-_Static_assert(sizeof(Uniforms) == 96, "Uniforms must match the shader");
+_Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 
 enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
        kGrains = 600000, kSilk = 1 << 20, kFire = 480000, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288, kJacobi = 16,
-       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_SKIN = 17, SC_FIRE = 22, SC_LAST = 23 };
+       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21,
+       kFlakes = 9000, kPhotons = 1 << 18, kPhotonMap = 512, kBeams = 42, SC_FIRE = 22, SC_LAST = 23 };
 static const double kMaxPixels = 2560.0 * 1440.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
                                             @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
@@ -27,6 +29,13 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
                                             @"BIOLUME", @"STRANGE WEATHER", @"SOLAR FORGE", @"FIVEFOLD SEA",
                                             @"POLES AND ZEROS", @"TURING SKIN", @"LASER HALL", @"INFINITE CLOCK",
                                             @"OTHER SIDE", @"SOAP OPERA", @"MIDNIGHT", @"LAST RASTER"};
+
+// Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
+// its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
+typedef struct { double scale; int spp; } Quality;
+static const Quality kLadder[] = {{.4, 1}, {.5, 1}, {.6, 1}, {.7, 1}, {.85, 1}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 6}, {1, 8}};
+enum { kLevels = sizeof kLadder / sizeof kLadder[0], kFullRes = 5 };
+static double ladderCost(int i) { return kLadder[i].scale * kLadder[i].scale * kLadder[i].spp; }
 
 static int sceneAt(double t) {
     int i = 0;
@@ -43,7 +52,8 @@ static void die(NSString *s) {
 
 @interface Renderer : NSObject
 @property(nonatomic, readonly) id<MTLDevice> device;
-@property(nonatomic) double scale;
+@property(nonatomic) double scale, shutter, headroom;  // shutter in seconds; headroom > 1 = EDR
+@property(nonatomic) int samples;
 @property(nonatomic, readonly) int width, height;
 - (instancetype)initWithDevice:(id<MTLDevice>)device resources:(NSString *)path;
 - (NSString *)reload;  // nil on success, otherwise the compiler's message
@@ -55,13 +65,13 @@ static void die(NSString *s) {
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _post;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
-    id<MTLComputePipelineState> _react, _ink[5];  // velocity, divergence, jacobi, project, dye
-    id<MTLBuffer> _text[2], _agentBuf, _depositBuf;
+    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _react, _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
-    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2];
-    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _simFrame, _lastScene;
+    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2];
+    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _causticIndex, _simFrame, _lastScene;
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device resources:(NSString *)path {
@@ -69,11 +79,15 @@ static void die(NSString *s) {
     _device = device;
     _path = [path copy];
     _scale = 1.0;
+    _samples = 1;
     _lastScene = -1;
     _queue = [device newCommandQueue];
     _agentBuf = [device newBufferWithLength:kAgents * 16 options:MTLResourceStorageModePrivate];
     _depositBuf = [device newBufferWithLength:kTrailW * kTrailH * 12 options:MTLResourceStorageModePrivate];
-    if (!_queue || !_agentBuf || !_depositBuf) die(@"cannot allocate Metal resources");
+    _grainBuf = [device newBufferWithLength:kGrains * 16 options:MTLResourceStorageModePrivate];
+    _photonBuf = [device newBufferWithLength:kPhotonMap * kPhotonMap * 12 options:MTLResourceStorageModePrivate];
+    _beamBuf = [device newBufferWithLength:kBeams * 48 options:MTLResourceStorageModePrivate];
+    if (!_queue || !_agentBuf || !_depositBuf || !_grainBuf || !_photonBuf || !_beamBuf) die(@"cannot allocate Metal resources");
     for (int i = 0; i < 2; i++) _trail[i] = [self textureW:kTrailW h:kTrailH usage:MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite];
     MTLTextureUsage rw = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
     for (int i = 0; i < 2; i++) {
@@ -81,11 +95,13 @@ static void die(NSString *s) {
         _prs[i] = [self textureW:kInkW h:kInkH usage:rw];
         _dye[i] = [self textureW:kTrailW h:kTrailH usage:rw];
         _skin[i] = [self textureW:kSkinW h:kSkinH usage:rw];
+        _caustic[i] = [self textureW:kPhotonMap h:kPhotonMap usage:rw];
     }
     _div = [self textureW:kInkW h:kInkH usage:rw];
     id<MTLCommandBuffer> cb = [_queue commandBuffer];
     id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
     [b fillBuffer:_depositBuf range:NSMakeRange(0, kTrailW * kTrailH * 12) value:0];
+    [b fillBuffer:_photonBuf range:NSMakeRange(0, kPhotonMap * kPhotonMap * 12) value:0];
     [b endEncoding];
     [cb commit];
     NSString *err = [self reload];
@@ -113,8 +129,8 @@ static void die(NSString *s) {
     c.pixelFormat = fmt;
     if (add) {
         c.blendingEnabled = YES;
-        c.sourceRGBBlendFactor = c.destinationRGBBlendFactor = MTLBlendFactorOne;
-        c.sourceAlphaBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOne;
+        c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorBlendAlpha;  // 1 / samples
+        c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOne;
     }
     NSError *e = nil;
     id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithDescriptor:d error:&e];
@@ -156,12 +172,16 @@ static void die(NSString *s) {
                                       @"fs_biolume", @"fs_loombg", @"fs_solar", @"fs_sea",
                                       @"fs_poles", @"fs_turing", @"fs_laser", @"fs_clock", @"fs_wormhole", @"fs_soap", @"fs_night", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
-    for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:NO error:&err];
+    for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> sa = [self pipe:lib vs:@"vs_sand" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> st = [self pipe:lib vs:@"vs_storm" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> fw = [self pipe:lib vs:@"vs_midnight" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLComputePipelineState> re = [self kernel:lib name:@"turing_step" error:&err];
+    id<MTLRenderPipelineState> sn = [self pipe:lib vs:@"vs_snow" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    id<MTLRenderPipelineState> pe = [self pipe:lib vs:@"vs_full" fs:@"fs_post" format:MTLPixelFormatRGBA16Float add:NO error:&err];
+    id<MTLComputePipelineState> ss = [self kernel:lib name:@"sand_step" error:&err], ph = [self kernel:lib name:@"prism_photons" error:&err];
+    id<MTLComputePipelineState> rs = [self kernel:lib name:@"prism_resolve" error:&err], bm = [self kernel:lib name:@"laser_setup" error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
     for (int i = 0; i < 5; i++) ik[i] = [self kernel:lib name:ks[i] error:&err];
@@ -189,7 +209,8 @@ static void die(NSString *s) {
 
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
-    _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
+    _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re;
+    _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
     _text[0] = tx[0]; _text[1] = tx[1];
     return nil;
 }
@@ -238,6 +259,41 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
         .beat = y->beat, .kick = y->kick, .snare = y->snare, .hat = y->hat, .bass = y->bass, .arp = y->arp, .lead = y->lead, .note = y->note,
         .chord = y->chord, .chordBeats = y->chordBeats, .bar = y->bar, .bpm = y->bpm,
         .phase = y->phase, .scene = y->scene, .trans = y->trans, .textLen = (float)_text[(int)y->scene == SC_LAST].length};
+}
+
+- (void)shake:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u steps:(int)steps {
+    if (steps < 1) return;
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBuffer:_grainBuf offset:0 atIndex:1];
+    for (int i = 0; i < steps; i++) {
+        u.frame = (float)_simFrame++;
+        [e setBytes:&u length:sizeof u atIndex:0];
+        dispatchGrid(e, _sandStep, kGrains, 1);
+    }
+    [e endEncoding];
+}
+
+- (void)photons:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u passes:(int)passes {
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBuffer:_photonBuf offset:0 atIndex:2];
+    for (int i = 0; i < passes; i++) {
+        u.frame = (float)_simFrame++;
+        [e setBytes:&u length:sizeof u atIndex:0];
+        dispatchGrid(e, _photon, kPhotons, 1);
+        [e setTexture:_caustic[_causticIndex] atIndex:0];
+        [e setTexture:_caustic[1 - _causticIndex] atIndex:1];
+        dispatchGrid(e, _resolve, kPhotonMap, kPhotonMap);
+        _causticIndex = 1 - _causticIndex;
+    }
+    [e endEncoding];
+}
+
+- (void)beams:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBytes:&u length:sizeof u atIndex:0];
+    [e setBuffer:_beamBuf offset:0 atIndex:1];
+    dispatchGrid(e, _beam, kBeams, 1);
+    [e endEncoding];
 }
 
 // Reaction-diffusion: kReact iterations per 120 Hz step.
@@ -310,27 +366,55 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     int n = _simFrame == 0 ? MAX(steps, 40) : _simFrame < 400 ? steps * 2 : steps;
     if (scene == SC_MYCO) [self simulate:cb uniforms:u steps:n];
     if (scene == SC_SKIN) [self react:cb uniforms:u steps:n];
-    if (scene == SC_INK) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps];
+    if (scene == SC_SAND) [self shake:cb uniforms:u steps:_simFrame == 0 ? n : steps];
+    if (scene == SC_PRISM && (steps > 0 || _simFrame == 0)) [self photons:cb uniforms:u passes:_simFrame == 0 ? 12 : 1];
+    if (scene == SC_LASER) [self beams:cb uniforms:u];
+    if (scene == SC_INK || scene == SC_SOAP) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps];
     _lastScene = scene;
 
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = _hdr;
-    rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+    rp.colorAttachments[0].loadAction = MTLLoadActionClear;
     rp.colorAttachments[0].storeAction = MTLStoreActionStore;
     id<MTLRenderCommandEncoder> r = [cb renderCommandEncoderWithDescriptor:rp];
-    [r setRenderPipelineState:_scene[scene]];
-    [r setFragmentBytes:&u length:sizeof u atIndex:0];
+    [r setBlendColorRed:0 green:0 blue:0 alpha:1.0f / (float)_samples];
     [r setFragmentBuffer:_text[scene == SC_LAST] offset:0 atIndex:1];
     [r setFragmentBytes:hist length:sizeof hist atIndex:2];
-    [r setFragmentTexture:scene == SC_INK ? _dye[_dyeIndex] : scene == SC_SKIN ? _skin[_skinIndex] : _trail[_trailIndex] atIndex:0];
+    [r setFragmentBuffer:_beamBuf offset:0 atIndex:3];
+    [r setVertexBuffer:_grainBuf offset:0 atIndex:1];
+    id<MTLTexture> tex = _trail[_trailIndex];
+    if (scene == SC_INK || scene == SC_SOAP) tex = _dye[_dyeIndex];
+    if (scene == SC_SKIN) tex = _skin[_skinIndex];
+    if (scene == SC_PRISM) tex = _caustic[_causticIndex];
+    [r setFragmentTexture:tex atIndex:0];
     [r setFragmentTexture:_vel[_velIndex] atIndex:1];
-    [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    id<MTLRenderPipelineState> pts = scene == SC_LOOM ? _points : scene == SC_SAND ? _sand : scene == SC_STORM ? _storm : scene == SC_FIRE ? _fire : nil;
-    if (pts) {
-        [r setRenderPipelineState:pts];
-        [r setVertexBytes:&u length:sizeof u atIndex:0];
-        [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0
-              vertexCount:scene == SC_LOOM ? kSparks : scene == SC_SAND ? kGrains : scene == SC_STORM ? kSilk : kFire];
+    id<MTLRenderPipelineState> pts = nil;
+    NSUInteger count = 0;
+    switch (scene) {
+        case SC_LOOM: pts = _points; count = kSparks; break;
+        case SC_SAND: pts = _sand; count = kGrains; break;
+        case SC_STORM: pts = _storm; count = kSilk; break;
+        case SC_FIRE: pts = _fire; count = kFire; break;
+        case SC_SNOW: pts = _snow; count = kFlakes; break;
+        default: break;
+    }
+    double began = t - y.sceneTime;
+    for (int i = 0; i < _samples; i++) {
+        // R2 sequence: well spread in the pixel and, stratified, across the open shutter
+        double a = fmod(0.5 + (i + 1) * 0.7548776662, 1.0), b = fmod(0.5 + (i + 1) * 0.5698402910, 1.0);
+        HXSync ys;
+        Uniforms v = [self uniformsAt:_samples > 1 ? fmax(began, t - _shutter * (i + 0.5) / _samples) : t sync:&ys];
+        if ((int)ys.scene != scene) v = u;
+        v.mouseX = mx; v.mouseY = my;
+        if (_samples > 1) { v.jitterX = (float)((a - 0.5) / _width); v.jitterY = (float)((b - 0.5) / _height); }
+        [r setVertexBytes:&v length:sizeof v atIndex:0];
+        [r setFragmentBytes:&v length:sizeof v atIndex:0];
+        [r setRenderPipelineState:_scene[scene]];
+        [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        if (pts) {
+            [r setRenderPipelineState:pts];
+            [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:count];
+        }
     }
     [r endEncoding];
 
@@ -353,7 +437,10 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     char title[32] = {0};
     snprintf(title, sizeof title, "%d %s", scene + 1, kNames[scene].UTF8String);
     id<MTLRenderCommandEncoder> p = [cb renderCommandEncoderWithDescriptor:pass];
-    [p setRenderPipelineState:_post];
+    BOOL edr = pass.colorAttachments[0].texture.pixelFormat == MTLPixelFormatRGBA16Float;
+    u.edr = edr ? (float)fmax(1.0, _headroom) : 0.0f;
+    [p setRenderPipelineState:edr ? _postEDR : _post];
+    [p setVertexBytes:&u length:sizeof u atIndex:0];
     [p setFragmentBytes:&u length:sizeof u atIndex:0];
     [p setFragmentBytes:title length:sizeof title atIndex:1];
     [p setFragmentTexture:_hdr atIndex:0];
@@ -410,9 +497,12 @@ static void selftest(Renderer *r, NSString *dir) {
     printf("shaders OK on %s\n", r.device.name.UTF8String);
     for (int i = 0; i < HX_SCENES; i++) @autoreleasepool {
         double t = hx_scene_start(i) + 12.3, lit = 0;
-        BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN;
+        BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN || i == SC_SAND || i == SC_PRISM || i == SC_SOAP;
         for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? 30 : 0, nil, &lit);  // warm up / grow
-        double s = renderShot(r, t, 1920, 1080, sim ? 2 : 0, [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"scene%02d.png", i + 1]], &lit);
+        double s = renderShot(r, t, 1920, 1080, sim ? 2 : 0, nil, &lit);     // timing: one sample
+        r.samples = 8; r.shutter = 0.5 / 60.0;                              // picture: eight
+        renderShot(r, t, 1920, 1080, 0, [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"scene%02d.png", i + 1]], &lit);
+        r.samples = 1;
         printf("scene %2d  %6.2f ms GPU at 1080p  %3.0f%% lit  %s%s\n", i + 1, s * 1000.0, lit, kNames[i].UTF8String, lit < 2 ? "  <-- SUSPICIOUSLY DARK" : "");
     }
 }
@@ -426,6 +516,8 @@ static void selftest(Renderer *r, NSString *dir) {
     Renderer *_r;
     dispatch_semaphore_t _inFlight;
     double _clock, _last, _simDebt, _gpu, _scaleTime, _statTime, _pollTime, _fps, _floor, _offset;
+    int _level[HX_SCENES], _showing;
+    BOOL _hdr;
     float _mx, _my, _gx, _gy;
     int _frames;
     BOOL _halt, _muted, _loop;
@@ -436,7 +528,13 @@ static void selftest(Renderer *r, NSString *dir) {
     _r = r; _fps = fps; _muted = mute; _loop = loop;
     _inFlight = dispatch_semaphore_create(3);
     _last = _statTime = CACurrentMediaTime();
-    self.colorPixelFormat = MTLPixelFormatBGRA8Unorm;
+    self.colorPixelFormat = MTLPixelFormatRGBA16Float;
+    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearSRGB);
+    self.colorspace = cs;
+    CGColorSpaceRelease(cs);
+    ((CAMetalLayer *)self.layer).wantsExtendedDynamicRangeContent = YES;
+    _hdr = YES;
+    for (int i = 0; i < HX_SCENES; i++) _level[i] = kFullRes;
     self.framebufferOnly = YES;
     self.preferredFramesPerSecond = fps;
     _offset = [[NSUserDefaults standardUserDefaults] doubleForKey:@"avOffset"];
@@ -478,14 +576,23 @@ static void selftest(Renderer *r, NSString *dir) {
     _simDebt = fmin(_simDebt + dt * 120.0, 6.0);
 }
 
-- (void)adaptResolution {
-    if (_gpu <= 0 || _last - _scaleTime < 0.8) return;
+- (void)adaptQuality {
+    int sc = sceneAt(_clock), *lv = &_level[sc];
+    if (sc != _showing) { _showing = sc; _gpu = 0; _scaleTime = _last; }
     double budget = 1.0 / _fps;
-    if (_gpu > budget * 0.85 && _r.scale > 0.4) _r.scale = fmax(0.4, _r.scale - 0.1);
-    else if (_gpu < budget * 0.45 && _r.scale < 1.0) _r.scale = fmin(1.0, _r.scale + 0.1);
-    else return;
-    _scaleTime = _last;
-    _gpu = 0;
+    if (_gpu > 0 && _last - _scaleTime > 0.5) {
+        int was = *lv;
+        if (_gpu > budget * 0.85 && *lv > 0) (*lv)--;
+        else if (*lv < kLevels - 1 && _gpu * ladderCost(*lv + 1) / ladderCost(*lv) < budget * 0.72) (*lv)++;
+        if (*lv != was) { _scaleTime = _last; _gpu = 0; }
+    }
+    CAMetalLayer *layer = (CAMetalLayer *)self.layer;
+    if (!layer.wantsExtendedDynamicRangeContent) layer.wantsExtendedDynamicRangeContent = YES;
+    _r.scale = kLadder[*lv].scale;
+    _r.samples = kLadder[*lv].spp;
+    _r.shutter = 0.5 / _fps;  // 180 degrees
+    double room = self.window.screen.maximumExtendedDynamicRangeColorComponentValue;
+    _r.headroom = _hdr ? fmin(room, 4.0) : 1.0;
 }
 
 - (void)mtkView:(MTKView *)view drawableSizeWillChange:(CGSize)size { (void)view; (void)size; }
@@ -493,7 +600,7 @@ static void selftest(Renderer *r, NSString *dir) {
 - (void)drawInMTKView:(MTKView *)view {
     (void)view;
     [self advance];
-    [self adaptResolution];
+    [self adaptQuality];
     int w = (int)self.drawableSize.width, h = (int)self.drawableSize.height;
     if (w < 1 || h < 1) return;
     dispatch_semaphore_wait(_inFlight, DISPATCH_TIME_FOREVER);
@@ -505,13 +612,14 @@ static void selftest(Renderer *r, NSString *dir) {
     _simDebt -= steps;
     [_r encode:cb pass:pass outW:w outH:h time:_clock mouseX:_mx mouseY:_my simSteps:steps];
     dispatch_semaphore_t sem = _inFlight;
+    int shown = _showing, level = _level[_showing];
     __weak DemoView *weak = self;
     [cb addCompletedHandler:^(id<MTLCommandBuffer> b) {
         dispatch_semaphore_signal(sem);
         double g = b.GPUEndTime - b.GPUStartTime;
         dispatch_async(dispatch_get_main_queue(), ^{
             DemoView *s = weak;
-            if (s) s->_gpu = s->_gpu == 0 ? g : s->_gpu * 0.9 + g * 0.1;
+            if (s && s->_showing == shown && s->_level[shown] == level) s->_gpu = s->_gpu == 0 ? g : s->_gpu * 0.9 + g * 0.1;
         });
     }];
     [cb presentDrawable:drawable];
@@ -520,8 +628,8 @@ static void selftest(Renderer *r, NSString *dir) {
     _frames++;
     if (_last - _statTime > 0.5) {
         int i = sceneAt(_clock);
-        self.window.title = [NSString stringWithFormat:@"HEPTALUX  %d %@  %.0f fps  %.1f ms GPU  %dx%d%@", i + 1, kNames[i],
-                             _frames / (_last - _statTime), _gpu * 1000.0, _r.width, _r.height, _loop ? @"  LOOP" : @""];
+        self.window.title = [NSString stringWithFormat:@"HEPTALUX  %d %@  %.0f fps  %.1f ms GPU  %dx%d  %d spp%@%@", i + 1, kNames[i],
+                             _frames / (_last - _statTime), _gpu * 1000.0, _r.width, _r.height, _r.samples, _r.headroom > 1.01 ? @"  HDR" : @"", _loop ? @"  LOOP" : @""];
         _frames = 0;
         _statTime = _last;
     }
@@ -561,6 +669,7 @@ static void selftest(Renderer *r, NSString *dir) {
     if (go >= 0) [self seek:hx_scene_start(go)];
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
+    else if (c == 'h') _hdr = !_hdr;
     else if (c == 'l') _loop = !_loop;
     else if (c == 'm') { _muted = !_muted; hx_set_gain(_muted ? 0.0f : 0.85f); }
     else if (c == ',' || c == '.') {  // picture earlier / later against the sound, 10 ms a press

@@ -52,6 +52,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     col *= 1.0 - 0.75 * r2;
     col *= mask * (1.0 + u.trans * 5.0);
     col += float3(0.8, 0.9, 1.2) * u.trans * mask * 0.6;
+    float3 raw = col;
     col = pow(acesFit(col * 1.15), float3(1.0 / 2.2));
     // title card, chunky pixels, typed in then wiped
     float cell = 3.0;
@@ -70,5 +71,12 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
         if (i == floor(max(shown, 0.0)) && shown < n && gmod(tp.x, 6.0) < 5.0) col = float3(1.0);
     }
     col += (hash21(in.uv * u.res + fract(u.time * 7.13) * 311.0) - 0.5) * 0.028;
-    return float4(clamp(col, float3(0.0), float3(1.0)), 1.0);
+    col = clamp(col, float3(0.0), float3(1.0));
+    if (u.edr > 0.5) {
+        // extended-linear output: SDR white stays 1, whatever the tonemapper squeezed goes into the headroom
+        float peak = max(raw.x, max(raw.y, raw.z));
+        float over = smoothstep(1.2, 7.0, peak);
+        col = pow(col, float3(2.2)) * (1.0 + (u.edr - 1.0) * over);
+    }
+    return float4(col, 1.0);
 }

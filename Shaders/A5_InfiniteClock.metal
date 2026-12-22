@@ -1,43 +1,58 @@
 // 20. INFINITE CLOCK - a Droste movement. The picture contains itself along a logarithmic
 // spiral, so zooming in for ever only ever finds the same clock, ticking on the beat.
 constant float DROSTE = 5.2;                                                 // size ratio between generations
-static float gearSd(float2 p, float r, float teeth, float ang, float hole) {
-    float l = length(p), a = atan2(p.y, p.x) + ang;
-    float s = abs(fract(a * teeth / TAU) - 0.5) * 2.0;                       // 0 at the gap, 1 at the tooth
-    float d = l - r - 0.060 * r * smoothstep(0.30, 0.62, s) + 0.030 * r;
-    float sp = abs(fract(a * 5.0 / TAU) - 0.5) * TAU / 5.0 * l;              // five spokes
-    float win = max(max(l - r * 0.78, r * 0.36 - l), r * 0.09 - sp);
-    d = max(d, -win);
-    return max(d, hole - l);
+// A real planetary train, module 0.07167: sun 48 teeth, six planets of 36, fixed ring of 120.
+// 48 + 2 * 36 = 120, so it closes; (48 + 120) / 6 = 28, so six planets fit. Every tooth has a gap.
+constant float MOD = 0.0716667;
+static float toothSd(float2 p, float teeth, float ang, float inward) {       // <0 inside the metal
+    float l = length(p), a = atan2(p.y, p.x) - ang;
+    float s = abs(fract(a * teeth / TAU) - 0.5) * 2.0;                       // 1 on a tooth, 0 in a gap
+    float t = smoothstep(0.34, 0.66, s), r = MOD * teeth * 0.5;
+    return inward > 0.5 ? r - MOD * mix(-1.15, 0.9, t) - l : l - r - MOD * mix(-1.15, 0.9, t);
+}
+static float spokes(float2 p, float d, float r, float ang, float n, float hole) {
+    float l = length(p), a = atan2(p.y, p.x) - ang;
+    float sp = abs(fract(a * n / TAU) - 0.5) * TAU / n * l;
+    float win = max(max(l - r * 0.78, r * 0.34 - l), r * 0.09 - sp);
+    return max(max(d, -win), hole - l);
 }
 static float bevel(float d, float w) { return smoothstep(0.0, -w, d); }
 
 static float2 clockLayer(float2 p, constant U& u) {                           // height, material
-    float tick = floor(u.beat * 2.0) + smoothstep(0.0, 0.30, fract(u.beat * 2.0)) + 0.06 * sin(fract(u.beat * 2.0) * 30.0) * exp(-fract(u.beat * 2.0) * 9.0);
-    float a = tick * TAU / 48.0;
+    // the escapement lets the sun move one tooth every half beat, with a little recoil
+    float b2 = u.beat * 2.0, f = fract(b2);
+    float tick = floor(b2) + smoothstep(0.0, 0.30, f) + 0.06 * sin(f * 30.0) * exp(-f * 9.0);
+    float sun = gmod(tick, 168.0) * TAU / 48.0, arm = gmod(tick, 168.0) * TAU / 168.0;   // carrier turns 48/168 as fast
     float2 h = float2(0.0, 0.0);
-    // frame ring carrying the next generation's outside
     float l = length(p);
-    float ring = max(l - 5.05, 4.35 - l);
-    float v = bevel(ring, 0.10);
-    if (v > 0.0) {
+    if (l < 5.3 && l > 4.0) {
+        float ring = max(l - 5.05, toothSd(p, 120.0, 0.0, 1.0));
+        float v = bevel(ring, 0.05);
         float th = atan2(p.y, p.x) / TAU * 60.0;
-        float mark = step(abs(fract(th + 0.5) - 0.5), 0.10) * step(abs(l - 4.72), 0.20);
-        h = float2(0.95 * v + 0.10 * mark, mark > 0.5 ? 3.0 : 1.0);
+        float mark = step(abs(fract(th + 0.5) - 0.5), 0.10) * step(abs(l - 4.76), 0.17);
+        h = float2(0.95 * v + 0.10 * mark * v, mark * v > 0.5 ? 3.0 : 1.0);
     }
-    for (int i = 0; i < 5; i++) {
-        float f = float(i), an = f * TAU / 5.0 + 0.3;
-        float2 c = float2(cos(an), sin(an)) * 2.95;
-        float rr = i % 2 == 0 ? 1.12 : 0.86, tt = i % 2 == 0 ? 24.0 : 18.0;
-        float d = gearSd(p - c, rr, tt, a * 24.0 / tt * (i % 2 == 0 ? 1.0 : -1.0) * 2.0 + f, rr * 0.10);
-        float z = (i % 2 == 0 ? 0.62 : 0.42) * bevel(d, 0.045);
-        if (z > h.x) h = float2(z, i % 2 == 0 ? 1.0 : 2.0);
-        float hub = bevel(length(p - c) - rr * 0.17, 0.05) * 0.85;
+    if (l < 4.5 && l > 1.5) {
+        // nearest planet only: they never overlap
+        float k = floor((atan2(p.y, p.x) - arm) * 6.0 / TAU + 0.5), ph = k * TAU / 6.0 + arm;
+        float2 c = 3.01 * float2(cos(ph), sin(ph)), q = p - c;
+        // phase that puts this planet's gap on the sun's tooth where they touch
+        float turn = ph + PI - PI / 36.0 + (ph - sun) * 48.0 / 36.0;
+        float d = spokes(q, toothSd(q, 36.0, turn, 0.0), 1.29, turn, 5.0, 0.12);
+        float z = 0.62 * bevel(d, 0.035);
+        if (z > h.x) h = float2(z, 2.0);
+        float hub = bevel(length(q) - 0.22, 0.05) * 0.88;
         if (hub > h.x) h = float2(hub, 3.0);
+        float2 e = float2(cos(ph), sin(ph));                                 // carrier behind the planets
+        float bar = max(abs(p.x * e.y - p.y * e.x) - 0.10, max(1.9 - dot(p, e), dot(p, e) - 3.1));
+        float cz = max(bevel(bar, 0.04), bevel(abs(l - 3.01) - 0.07, 0.04)) * 0.24;
+        if (cz > h.x) h = float2(cz, 1.0);
     }
-    float inner = gearSd(p, 1.72, 48.0, -a, 1.02);
-    float z = 0.30 * bevel(inner, 0.04);
-    if (z > h.x) h = float2(z, 2.0);
+    if (l < 1.9) {
+        float z = 0.62 * bevel(max(toothSd(p, 48.0, sun, 0.0), 1.02 - l), 0.035);
+        float groove = 0.10 * smoothstep(0.03, 0.0, abs(l - 1.34));
+        if (z > h.x) h = float2(z - groove * z, 1.0);
+    }
     return h;
 }
 static float2 clockMap(float2 p, constant U& u, thread float& gen) {

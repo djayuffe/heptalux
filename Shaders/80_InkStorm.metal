@@ -68,6 +68,22 @@ kernel void ink_project(texture2d<float> vel [[texture(0)]], texture2d<float, ac
                        inkTap(prs, uv + float2(0.0, px.y)).x - inkTap(prs, uv - float2(0.0, px.y)).x);
     dst.write(float4(inkTap(vel, uv).xy - gr * 0.5, 0.0, 1.0), g);
 }
+// Catmull-Rom in nine bilinear taps, clamped: keeps filaments sharp where bilinear advection smears them.
+static float3 inkSharp(texture2d<float> t, float2 uv) {
+    float2 sz = float2(float(t.get_width()), float(t.get_height()));
+    float2 x = uv * sz, c = floor(x - 0.5) + 0.5, f = x - c;
+    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+    float2 p0 = (c - 1.0) / sz, p3 = (c + 2.0) / sz, p12 = (c + w2 / w12) / sz;
+    float3 m = inkTap(t, p12).xyz;
+    float3 a = inkTap(t, float2(p12.x, p0.y)).xyz, b = inkTap(t, float2(p0.x, p12.y)).xyz;
+    float3 d = inkTap(t, float2(p3.x, p12.y)).xyz, e = inkTap(t, float2(p12.x, p3.y)).xyz;
+    float3 s = m * w12.x * w12.y + a * w12.x * w0.y + b * w0.x * w12.y + d * w3.x * w12.y + e * w12.x * w3.y;
+    s += inkTap(t, p0).xyz * w0.x * w0.y + inkTap(t, float2(p3.x, p0.y)).xyz * w3.x * w0.y;
+    s += inkTap(t, float2(p0.x, p3.y)).xyz * w0.x * w3.y + inkTap(t, p3).xyz * w3.x * w3.y;
+    float3 lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
+    return clamp(s, lo, hi);
+}
 kernel void ink_dye(constant U& u [[buffer(0)]], texture2d<float> dye [[texture(0)]], texture2d<float, access::write> dst [[texture(1)]],
                     texture2d<float> vel [[texture(2)]], uint2 g [[thread_position_in_grid]]) {
     float2 sz = float2(float(dst.get_width()), float(dst.get_height()));
@@ -77,7 +93,7 @@ kernel void ink_dye(constant U& u [[buffer(0)]], texture2d<float> dye [[texture(
     float2 v = inkTap(vel, uv).xy;
     float2 mid = uv - 0.5 * v * INK_DT * float2(1.0 / asp, 1.0);
     v = inkTap(vel, mid).xy;
-    float3 c = inkTap(dye, uv - v * INK_DT * float2(1.0 / asp, 1.0)).xyz * 0.9982;
+    float3 c = inkSharp(dye, uv - v * INK_DT * float2(1.0 / asp, 1.0)) * 0.9982;
     float2 p = float2((uv.x - 0.5) * asp, uv.y - 0.5);
     for (int i = 0; i < 5; i++) {
         float2 d = p - inkNozzle(i, u);
