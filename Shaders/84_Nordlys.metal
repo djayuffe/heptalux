@@ -3,7 +3,7 @@ static float fjordHeight(float2 p, int oct) {
     float a = 1.0, s = 0.0, n = 0.0;
     float2 q = p * 0.22;
     for (int i = 0; i < oct; i++) {
-        float r = 1.0 - abs(vnoise(float3(q.x, q.y, 3.7)) * 2.0 - 1.0);     // ridges
+        float r = 1.0 - abs(vnoise2(q + 3.7) * 2.0 - 1.0);     // ridges
         s += a * r * r; n += a;
         q = rot2(0.7) * q * 2.07; a *= 0.46;
     }
@@ -11,12 +11,11 @@ static float fjordHeight(float2 p, int oct) {
     float gap = 1.0 - 0.75 * exp(-(p.x - 1.5) * (p.x - 1.5) * 0.05);        // valley the fjord runs into
     return (s / n * 5.4 - 1.5) * shore * gap - 0.25 * (1.0 - shore);
 }
-static float curtain(float2 p, float t) {
-    float2 w = p + 1.5 * float2(vnoise(float3(p.x * 0.35, p.y * 0.35, t * 0.12)), vnoise(float3(p.x * 0.35 + 9.0, p.y * 0.35, t * 0.10))) ;
-    float n = vnoise(float3(w.x * 0.42, w.y * 0.85, t * 0.06 + 4.0));
-    float line = exp(-abs(n - 0.5) * 34.0);
-    float rays = 0.45 + 0.55 * vnoise(float3(w.x * 7.0, w.y * 2.0, t * 0.8));
-    return line * rays;
+static float curtain(float2 w, float t, float fine) {
+    float n = vnoise2(float2(w.x * 0.42 + t * 0.021, w.y * 0.85 - t * 0.017));
+    float line = exp(-abs(n - 0.5) * 26.0);
+    if (line < 0.02) return 0.0;
+    return line * (0.72 - 0.27 * fine + 0.55 * fine * vnoise2(float2(w.x * 7.0 + t * 0.5, w.y * 2.0 - t * 0.3)));
 }
 static float3 auroraSky(float3 rd, constant U& u, float jit) {
     float3 c = mix(float3(0.010, 0.020, 0.045), float3(0.002, 0.004, 0.016), smoothstep(0.0, 0.6, rd.y));
@@ -28,17 +27,21 @@ static float3 auroraSky(float3 rd, constant U& u, float jit) {
     }
     if (rd.y > 0.02) {
         float3 a = float3(0.0);
-        const int N = 34;
+        const int N = 26;
+        float fine = smoothstep(0.06, 0.35, rd.y);                              // far rays would only alias
+        // the slow warp barely changes with height, so one evaluation serves the whole column
+        float2 m = rd.xz * 3.6 / (rd.y + 0.10);
+        float2 warp = 1.5 * float2(vnoise2(m * 0.35 + u.time * 0.05), vnoise2(m * 0.35 + float2(9.0, -u.time * 0.04)));
         for (int i = 0; i < N; i++) {
             float f = (float(i) + jit) / float(N);
             float hgt = 2.2 + f * 3.4;
             float2 p = rd.xz * hgt / (rd.y + 0.10);
-            float dn = curtain(p + float2(u.time * 0.10, 0.0), u.time);
+            float dn = curtain(p + warp + float2(u.time * 0.10, 0.0), u.time, fine);
             float3 k = mix(float3(0.10, 1.00, 0.42), float3(0.42, 0.22, 1.0), smoothstep(0.10, 0.60, f));
             k = mix(k, float3(1.0, 0.12, 0.40), smoothstep(0.55, 1.0, f));
             a += k * dn * exp(-f * 2.6) * smoothstep(0.0, 0.05, f);
         }
-        c += a * (3.8 / float(N)) * smoothstep(0.02, 0.22, rd.y) * (0.75 + 0.9 * u.lead + 0.35 * u.kick);
+        c += a * (4.2 / float(N)) * smoothstep(0.02, 0.26, rd.y) * (0.75 + 0.9 * u.lead + 0.35 * u.kick);
     }
     return c;
 }
@@ -60,7 +63,7 @@ fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
             float hw = fjordHeight(p.xz, 3);
             if (hw < 0.0) {
                 float amp = 0.030 / (1.0 + tw * 0.25);
-                float r1 = vnoise(float3(p.x * 5.0, p.z * 9.0, u.time * 0.9)) - 0.5, r2 = vnoise(float3(p.x * 6.0 + 7.0, p.z * 4.0, u.time * 0.7)) - 0.5;
+                float r1 = vnoise2(float2(p.x * 5.0 + u.time * 0.4, p.z * 9.0 - u.time * 0.5)) - 0.5, r2 = vnoise2(float2(p.x * 6.0 + 7.0 - u.time * 0.3, p.z * 4.0 + u.time * 0.4)) - 0.5;
                 float2 q = p.xz - float2(ro.x, ro.z + 3.0);
                 float dr = length(q);
                 float drop = (ago(hist, dr * 0.30).x - ago(hist, dr * 0.30 + 0.05).x) * 0.10 / (1.0 + dr);   // each low beat is a drop
@@ -73,22 +76,33 @@ fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
             }
         }
     }
-    float t = 0.05;
+    // land only exists between the shore and the fog, below 4.2: skip straight to that box
     bool hit = false;
-    for (int i = 0; i < 90; i++) {
+    float t = d.z > 0.0 ? max((3.4 - org.z) / d.z, 0.05) : 100.0;
+    float far = d.y > 0.0 ? min((4.2 - org.y) / d.y, 45.0) : 45.0;
+    float step0 = 0.0;
+    for (int i = 0; i < 56 && t < far; i++) {
         float3 p = org + d * t;
-        if (p.y > 4.2 && d.y > 0.0) break;
-        float h = p.y - fjordHeight(p.xz, 5);
+        float h = p.y - fjordHeight(p.xz, t < 14.0 ? 4 : 3);
         if (h < 0.004 * t) { hit = true; break; }
-        t += h * 0.42 + 0.004;
-        if (t > 45.0) break;
+        step0 = h * 0.52 + 0.004 * t;
+        t += step0;
+    }
+    if (hit) {                                                              // settle on the detailed surface
+        float a = max(t - step0, 0.0), b = t;
+        for (int i = 0; i < 5; i++) {
+            float m = 0.5 * (a + b);
+            float3 p = org + d * m;
+            if (p.y < fjordHeight(p.xz, 5)) b = m; else a = m;
+        }
+        t = b;
     }
     float3 col;
     if (hit) {
         float3 p = org + d * t;
         float e = 0.012 + 0.004 * t;
-        float h0 = fjordHeight(p.xz, 6);
-        float3 n = normalize(float3(h0 - fjordHeight(p.xz + float2(e, 0.0), 6), e, h0 - fjordHeight(p.xz + float2(0.0, e), 6)));
+        float h0 = fjordHeight(p.xz, 5);
+        float3 n = normalize(float3(h0 - fjordHeight(p.xz + float2(e, 0.0), 5), e, h0 - fjordHeight(p.xz + float2(0.0, e), 5)));
         float snow = smoothstep(0.35, 0.62, n.y + 0.10 * vnoise(p * 3.0));
         float3 base = mix(float3(0.020, 0.024, 0.032), float3(0.62, 0.72, 0.85), snow);
         float3 green = float3(0.10, 0.75, 0.42) * (0.20 + 0.40 * u.lead + 0.15 * u.kick);

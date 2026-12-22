@@ -13,7 +13,7 @@ mkdir -p "$APP/Contents/MacOS" "$RES/Shaders" build/live
 clang -O3 -std=gnu11 -Wall -mmacosx-version-min=12.0 -fobjc-arc -x objective-c Sources/main.m -x c Sources/Synth.c Sources/AudioOut.c \
     -framework AppKit -framework Metal -framework MetalKit -framework AudioToolbox -framework CoreAudio -framework CoreFoundation -framework QuartzCore -o "$BIN"
 cp Shaders/*.metal "$RES/Shaders/"
-cp Resources/scroller.txt "$RES/"
+cp Resources/*.txt "$RES/"
 cat > "$APP/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -22,7 +22,7 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>heptalux</string>
 <key>CFBundleIdentifier</key><string>no.djayuffe.heptalux</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.1</string>
+<key>CFBundleShortVersionString</key><string>3.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -35,6 +35,6 @@ case "$MODE" in
     run)  exec "$BIN" "$@" ;;
     test) exec "$BIN" --selftest selftest "$@" ;;
     dev)  ln -sfn ../../Shaders build/live/Shaders
-          ln -sf ../../Resources/scroller.txt build/live/scroller.txt
+          ln -sf ../../Resources/*.txt build/live/
           exec "$BIN" --window --resources build/live "$@" ;;
 esac

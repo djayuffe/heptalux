@@ -18,12 +18,13 @@ typedef struct {
 _Static_assert(sizeof(Uniforms) == 96, "Uniforms must match the shader");
 
 enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
-       kGrains = 600000, kInkW = 512, kInkH = 288, kJacobi = 16,
-       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8 };
+       kGrains = 600000, kSilk = 1 << 20, kInkW = 512, kInkH = 288, kJacobi = 16,
+       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_LAST = 15 };
 static const double kMaxPixels = 2560.0 * 1440.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
                                             @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
-                                            @"INK STORM", @"120-CELL", @"NORDLYS", @"BEAT TUNNEL"};
+                                            @"INK STORM", @"120-CELL", @"NORDLYS", @"BEAT TUNNEL",
+                                            @"BIOLUME", @"STRANGE WEATHER", @"SOLAR FORGE", @"LAST RASTER"};
 
 static int sceneAt(double t) {
     int i = 0;
@@ -52,10 +53,10 @@ static void die(NSString *s) {
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _post;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _post;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
     id<MTLComputePipelineState> _ink[5];  // velocity, divergence, jacobi, project, dye
-    id<MTLBuffer> _text, _agentBuf, _depositBuf;
+    id<MTLBuffer> _text[2], _agentBuf, _depositBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
     id<MTLTexture> _vel[2], _prs[2], _div, _dye[2];
     int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _simFrame, _lastScene;
@@ -148,11 +149,13 @@ static void die(NSString *s) {
 
     NSString *err = nil;
     NSString *const fs[HX_SCENES] = {@"fs_horizon", @"fs_ferro", @"fs_loombg", @"fs_myco", @"fs_prism", @"fs_city", @"fs_reef",
-                                      @"fs_sandbg", @"fs_ink", @"fs_cell", @"fs_nordlys", @"fs_tunnel"};
+                                      @"fs_sandbg", @"fs_ink", @"fs_cell", @"fs_nordlys", @"fs_tunnel",
+                                      @"fs_biolume", @"fs_loombg", @"fs_solar", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:NO error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> sa = [self pipe:lib vs:@"vs_sand" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    id<MTLRenderPipelineState> st = [self pipe:lib vs:@"vs_storm" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
     for (int i = 0; i < 5; i++) ik[i] = [self kernel:lib name:ks[i] error:&err];
@@ -161,22 +164,27 @@ static void die(NSString *s) {
     id<MTLComputePipelineState> dn = [self kernel:lib name:@"bloom_down" error:&err], up = [self kernel:lib name:@"bloom_up" error:&err];
     if (err) return err;
 
-    NSString *raw = [NSString stringWithContentsOfFile:[_path stringByAppendingPathComponent:@"scroller.txt"] encoding:NSUTF8StringEncoding error:&e];
-    if (!raw) return e.localizedDescription;
-    raw = raw.uppercaseString;
-    NSMutableData *text = [NSMutableData data];
-    for (NSUInteger i = 0; i < raw.length; i++) {
-        unichar c = [raw characterAtIndex:i];
-        if (c == '\n' || c == '\r') continue;
-        uint8_t b = c >= 32 && c <= 90 ? (uint8_t)c : 32;
-        [text appendBytes:&b length:1];
+    id<MTLBuffer> tx[2];
+    NSString *const tf[2] = {@"scroller.txt", @"greetings.txt"};
+    for (int k = 0; k < 2; k++) {
+        NSString *raw = [NSString stringWithContentsOfFile:[_path stringByAppendingPathComponent:tf[k]] encoding:NSUTF8StringEncoding error:&e];
+        if (!raw) return e.localizedDescription;
+        raw = raw.uppercaseString;
+        NSMutableData *text = [NSMutableData data];
+        for (NSUInteger i = 0; i < raw.length; i++) {
+            unichar c = [raw characterAtIndex:i];
+            if (c == '\n' || c == '\r') continue;
+            uint8_t b = c >= 32 && c <= 90 ? (uint8_t)c : 32;
+            [text appendBytes:&b length:1];
+        }
+        if (text.length == 0) [text appendBytes:" " length:1];
+        tx[k] = [_device newBufferWithBytes:text.bytes length:text.length options:MTLResourceStorageModeShared];
     }
-    if (text.length == 0) [text appendBytes:" " length:1];
 
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
-    _points = pt; _sand = sa; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
-    _text = [_device newBufferWithBytes:text.bytes length:text.length options:MTLResourceStorageModeShared];
+    _points = pt; _sand = sa; _storm = st; _post = po; _agents = ag; _diffuse = df; _down = dn; _up = up;
+    _text[0] = tx[0]; _text[1] = tx[1];
     return nil;
 }
 
@@ -223,7 +231,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     return (Uniforms){.resX = (float)_width, .resY = (float)_height, .time = (float)t, .sceneTime = y->sceneTime,
         .beat = y->beat, .kick = y->kick, .snare = y->snare, .hat = y->hat, .bass = y->bass, .arp = y->arp, .lead = y->lead, .note = y->note,
         .chord = y->chord, .chordBeats = y->chordBeats, .bar = y->bar, .bpm = y->bpm,
-        .phase = y->phase, .scene = y->scene, .trans = y->trans, .textLen = (float)_text.length};
+        .phase = y->phase, .scene = y->scene, .trans = y->trans, .textLen = (float)_text[(int)y->scene == SC_LAST].length};
 }
 
 // Fluid steps run at 120 Hz of demo time, each with the drum envelope of its own instant.
@@ -287,15 +295,15 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineSt
     id<MTLRenderCommandEncoder> r = [cb renderCommandEncoderWithDescriptor:rp];
     [r setRenderPipelineState:_scene[scene]];
     [r setFragmentBytes:&u length:sizeof u atIndex:0];
-    [r setFragmentBuffer:_text offset:0 atIndex:1];
+    [r setFragmentBuffer:_text[scene == SC_LAST] offset:0 atIndex:1];
     [r setFragmentBytes:hist length:sizeof hist atIndex:2];
     [r setFragmentTexture:scene == SC_INK ? _dye[_dyeIndex] : _trail[_trailIndex] atIndex:0];
     [r setFragmentTexture:_vel[_velIndex] atIndex:1];
     [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    if (scene == SC_LOOM || scene == SC_SAND) {
-        [r setRenderPipelineState:scene == SC_LOOM ? _points : _sand];
+    if (scene == SC_LOOM || scene == SC_SAND || scene == SC_STORM) {
+        [r setRenderPipelineState:scene == SC_LOOM ? _points : scene == SC_SAND ? _sand : _storm];
         [r setVertexBytes:&u length:sizeof u atIndex:0];
-        [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:scene == SC_LOOM ? kSparks : kGrains];
+        [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:scene == SC_LOOM ? kSparks : scene == SC_SAND ? kGrains : kSilk];
     }
     [r endEncoding];
 
@@ -517,6 +525,10 @@ static void selftest(Renderer *r, NSString *dir) {
     if (s.length == 0) return;
     unichar c = [s characterAtIndex:0];
     int go = c >= '1' && c <= '9' ? c - '1' : c == '0' ? 9 : c == '-' || c == '+' ? 10 : c == '=' || c == '\\' ? 11 : -1;  // the number row, US or Norwegian
+    if (c == 'z') go = 12;
+    if (c == 'x') go = 13;
+    if (c == 'c') go = 14;
+    if (c == 'v') go = 15;
     if (go >= 0) [self seek:hx_scene_start(go)];
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
@@ -559,7 +571,7 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--list-devices"]) { ao_list(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-12] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-16] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"

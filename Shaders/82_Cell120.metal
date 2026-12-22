@@ -1,9 +1,11 @@
 // 10. 120-CELL - the four-dimensional dodecahedron, turning in 4D and projected like
 // a cluster of soap bubbles. Found by folding space with the four mirrors of H4.
-constant float4 H4N[4] = { float4(1.0, 0.0, 0.0, 0.0), float4(-0.809017, 0.5877853, 0.0, 0.0),
-                           float4(0.0, -0.8506508, 0.5257311, 0.0), float4(0.0, 0.0, -0.9510565, 0.309017) };
-constant float4 H4V = float4(0.1350454, 0.185874, 0.3007505, 0.9256148);     // vertex
-constant float4 H4E = float4(-0.9908394, 0.0253335, 0.0409905, 0.1261557);   // edge direction, orthonormal to it
+// Frame chosen so that four of its mirrors are the coordinate planes: abs() does those for free
+// and two more reflections per round reach the fundamental chamber in eight rounds, always.
+constant float4 H4A = float4(-0.809017, 0.0, -0.5, 0.309017);
+constant float4 H4B = float4(0.0, -0.5, 0.809017, -0.309017);
+constant float4 H4V = float4(0.1350454, 0.0, 0.3535534, 0.9256148);          // vertex
+constant float4 H4E = float4(-0.9908394, 0.0, 0.0481872, 0.1261557);         // edge direction, orthonormal to it
 struct Cell { float d; float w; float vert; };
 
 static float4 cellTurn(float3 x, constant U& u) {
@@ -19,14 +21,10 @@ static Cell cellMap(float3 x, constant U& u) {
     float4 p = cellTurn(x, u);
     Cell o;
     o.w = p.w;
-    for (int k = 0; k < 16; k++) {
-        float moved = 0.0;
-        for (int i = 0; i < 4; i++) {
-            float t = min(dot(p, H4N[i]), 0.0);
-            p -= 2.0 * t * H4N[i];
-            moved -= t;
-        }
-        if (moved < 1e-6) break;
+    for (int k = 0; k < 8; k++) {
+        p = abs(p);
+        p -= 2.0 * min(dot(p, H4A), 0.0) * H4A;
+        p -= 2.0 * min(dot(p, H4B), 0.0) * H4B;
     }
     float a = dot(p, H4V), b = max(dot(p, H4E), 0.0);
     float edge = acos(clamp(sqrt(a * a + b * b), -1.0, 1.0));
@@ -44,7 +42,7 @@ fragment float4 fs_cell(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float t = 0.35 + 0.03 * hash21(in.uv * u.res);
     float3 glow = float3(0.0), col = float3(0.0);
     bool hit = false;
-    for (int i = 0; i < 80; i++) {
+    for (int i = 0; i < 72; i++) {
         float3 p = ro + rd * t;
         Cell c = cellMap(p, u);
         // each beat sweeps the hypersphere from pole to pole

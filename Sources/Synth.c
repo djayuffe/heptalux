@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, twelve tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, sixteen tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -122,9 +122,39 @@ static const Tune T[HX_SCENES] = {
  A_CHIP,24,ALL16,.075f,
  L_SUPER,32,{15,H,H,12,H,H,15,H, 17,H,H,14,H,H,17,19, 19,H,H,H,15,H,12,H, 15,H,H,19,H,H,22,H}, .17f,
  .12f,.09f,.75f,.5f,.9f,.35f, {0,2,1,2,8,0,2,4}},
+/* 13 BIOLUME: 98, E flat, underwater deep house */
+{98,4,12,6,1, {{0,MA7},{-3,MI7},{-7,MA7},{-5,SUS}},
+ {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S4(3,7,11,14)}, {.8f,.35f,.3f,.55f,.3f}, 44,7.0f,
+ B_SUB,{0,H,R,R, R,R,0,H, R,R,7,H, R,R,12,H}, 300,0,.6f,.46f,
+ A_STAB,24,S4(2,5,10,13),.10f,
+ L_BELL,32,{11,H,H,7,H,H,12,H, 14,H,H,H,12,H,H,H, 11,H,H,7,H,H,4,H, 9,H,H,H,H,H,H,H}, .13f,
+ .20f,.05f,.75f,.6f,1.1f,.6f, {0,2,1,2,4,0,1,4}},
+/* 14 STRANGE WEATHER: 138 in 3/4, G sharp minor, a restless waltz */
+{138,3,24,-1,2, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,MAJ}},
+ {S1(0),S2(4,8),S4(2,6,10,11),0,S2(3,9)}, {.85f,.3f,.45f,0,.3f}, 45,7.0f,
+ B_REESE,{0,H,H,H, H,H,H,H, 7,H,12,H}, 200,600,.45f,.34f,
+ A_PLUCK,36,EIGHTHS,.12f,
+ L_SOFT,48,{12,H,H,H,15,H, 14,H,H,H,10,H, 12,H,H,H,H,H, 8,H,H,H,H,H,
+            10,H,H,H,15,H, 19,H,H,H,17,H, 17,H,H,H,14,H, 10,H,H,H,11,H}, .17f,
+ .20f,.055f,1.0f,.55f,1.0f,.7f, {4,8,4,0,8,2,0,4}},
+/* 15 SOLAR FORGE: 90, F sharp phrygian, slow and very heavy */
+{90,4,12,-3,1, {{0,MIN},{1,MAJ},{-2,MIN},{0,MIN}},
+ {S4(0,3,10,11),S1(8),EIGHTHS,S1(14),S4(6,7,13,15)}, {1,1,.4f,.6f,.6f}, 41,5.5f,
+ B_ACID,{0,H,0,R, 0,R,12,H, 0,H,0,R, 13,H,12,10}, 140,1500,.22f,.52f,
+ A_NONE,24,0,0,
+ L_SUPER,32,{12,H,H,H,13,H,12,H, 17,H,H,H,13,H,H,H, 10,H,H,H,13,H,10,H, 12,H,H,H,H,H,H,H}, .13f,
+ .16f,.05f,.75f,.5f,.8f,.55f, {0,2,2,4,4,0,0,4}},
+/* 16 LAST RASTER: 150, C major, the happy ending every demo deserves */
+{150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
+ {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
+ B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
+ A_CHIP,24,ALL16,.085f,
+ L_PULSE,64,{16,H,19,H,24,H,19,H, 23,H,H,19,H,H,14,H, 21,H,19,H,16,H,12,H, 17,H,H,16,H,H,14,H,
+             16,H,19,H,24,H,26,H, 28,H,H,26,H,H,23,H, 24,H,21,H,16,H,21,H, 21,H,17,H,24,H,23,21}, .15f,
+ .10f,.08f,.75f,.45f,.8f,.3f, {0,2,1,2,8,0,0,4}},
 };
 /* loudness trims, measured */
-static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f};
+static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
@@ -304,8 +334,8 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         if ((q = since(s, s->drum[OPEN], OPEN, b) * spb) < 0.4) drums += hpn * (float)exp(-q * 16.0) * 0.10f * s->drumLv[OPEN];
         if ((q = since(s, s->drum[PERC], PERC, b) * spb) < 0.5) {   /* struck metal / wood */
-            double f = k == 1 ? 411.0 : k == 7 ? 830.0 : 620.0;
-            float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
+            double f = k == 1 || k == 14 ? 411.0 : k == 7 ? 830.0 : 620.0;
+            float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 || k == 14 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
             drums += v; verb += v * 0.6f;
         }
         /* riser and snare roll into the cut */

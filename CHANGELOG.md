@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0
+- Four new scenes with their own tunes: Biolume, Strange Weather, Solar Forge, Last Raster
+- Nordlys and 120-Cell reworked for speed: bounded terrain march and shared aurora warp; an exact eight-round H4 fold
+- `Resources/greetings.txt` holds the text for scene 16; Z X C V jump to scenes 13-16
+
 ## 2.1.0
 - Sound works on Multi-Output and aggregate devices, and follows device changes while running
 - Picture timing uses the time each buffer reaches the device plus the slowest member's latency
