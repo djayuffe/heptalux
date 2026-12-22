@@ -1,23 +1,104 @@
-// 11. NORDLYS - aurora over a winter fjord. The curtains brighten with the whistle.
-static float fjordHeight(float2 p, int oct) {
-    float a = 1.0, s = 0.0, n = 0.0;
-    float2 q = p * 0.22;
-    for (int i = 0; i < oct; i++) {
-        float r = 1.0 - abs(vnoise2(q + 3.7) * 2.0 - 1.0);     // ridges
-        s += a * r * r; n += a;
-        q = rot2(0.7) * q * 2.07; a *= 0.46;
+// 11. NORDLYS - northern lights over a fjord. The land was carved by its own rivers (stream-power
+// erosion with real drainage areas, run once at start-up). The curtains are thin sheets of charge in a
+// 2D plasma: they drift along E x B, shear, and roll up into the folds seen in the sky.
+constant float2 LAND_O = float2(-30.0, 2.0);                                 // world x, z of the map's corner
+constant float LAND_DX = 0.0625;
+static float landShore(float2 p) { return p.y - 3.6 - 1.1 * vnoise2(float2(p.x * 0.45 + 3.0, 1.0)) - 0.5 * vnoise2(float2(p.x * 1.7, 4.0)); }
+// state: height, drainage area in cells, direction of steepest descent (0..7, 8 = pit)
+static int2 landStep(int i) {
+    const int2 D[8] = { int2(1, 0), int2(1, 1), int2(0, 1), int2(-1, 1), int2(-1, 0), int2(-1, -1), int2(0, -1), int2(1, -1) };
+    return D[i & 7];
+}
+kernel void land_erode(constant U& u [[buffer(0)]], texture2d<float, access::read> src [[texture(0)]], texture2d<float, access::write> dst [[texture(1)]],
+                       uint2 g [[thread_position_in_grid]]) {
+    int2 sz = int2(int(dst.get_width()), int(dst.get_height())), c = int2(g);
+    float2 p = LAND_O + (float2(g) + 0.5) * LAND_DX;
+    float shore = landShore(p);
+    float rough = fbm3(float3(p * 0.9, 2.0));
+    if (shore < 0.0) { dst.write(float4(max(shore * 0.30, -0.40), 1.0, 8.0, 0.0), g); return; }   // the sea is the base level
+    if (u.frame < 0.5) { dst.write(float4(0.02 * shore + 0.35 * rough, 1.0, 8.0, 0.0), g); return; }
+    float4 s = src.read(g);
+    float area = 1.0, best = 0.0, low = s.x, dist = 1.0, sum = 0.0;
+    int dir = 8;
+    for (int i = 0; i < 8; i++) {
+        int2 q = c + landStep(i);
+        if (q.x < 0 || q.y < 0 || q.x >= sz.x || q.y >= sz.y) continue;
+        float4 n = src.read(uint2(q));
+        float l = (i & 1) == 0 ? 1.0 : 1.41421356, drop = (s.x - n.x) / l;
+        if (drop > best) { best = drop; dir = i; low = n.x; dist = l; }
+        if (int(n.z + 0.5) == ((i + 4) & 7)) area += n.y;                     // this neighbour drains into us
+        if ((i & 1) == 0) sum += n.x - s.x;
     }
-    float shore = smoothstep(3.5, 11.0, p.y) ;
-    float gap = 1.0 - 0.75 * exp(-(p.x - 1.5) * (p.x - 1.5) * 0.05);        // valley the fjord runs into
-    return (s / n * 5.4 - 1.5) * shore * gap - 0.25 * (1.0 - shore);
+    float gap = 1.0 - 0.80 * exp(-(p.x - 1.5 - 0.15 * (p.y - 4.0)) * (p.x - 1.5 - 0.15 * (p.y - 4.0)) * 0.10);
+    float lift = 0.0190 * gap * (0.35 + 1.3 * vnoise2(p * 0.16 + 9.0)) * smoothstep(-1.5, 5.0, shore) * (0.75 + 0.5 * rough);
+    float h = s.x + lift + 0.16 * sum * 0.25;                                // uplift and hillslope creep
+    if (dir < 8) {
+        float k = 0.030 * sqrt(area) / dist;                                  // K A^1/2 S, implicit in time
+        h = (h + k * low) / (1.0 + k);
+        h = min(h, low + (0.70 + 1.3 * vnoise2(p * 2.6)) * dist * LAND_DX);                              // rock stands no steeper than this
+    } else h += 0.004;                                                        // pits fill up
+    dst.write(float4(h, area, float(dir), 0.0), g);
 }
-static float curtain(float2 w, float t, float fine) {
-    float n = vnoise2(float2(w.x * 0.42 + t * 0.021, w.y * 0.85 - t * 0.017));
-    float line = exp(-abs(n - 0.5) * 26.0);
-    if (line < 0.02) return 0.0;
-    return line * (0.72 - 0.27 * fine + 0.55 * fine * vnoise2(float2(w.x * 7.0 + t * 0.5, w.y * 2.0 - t * 0.3)));
+// height, normal.x, normal.z, river
+kernel void land_show(texture2d<float, access::read> src [[texture(0)]], texture2d<float, access::write> dst [[texture(1)]], uint2 g [[thread_position_in_grid]]) {
+    uint2 m = uint2(int2(int(dst.get_width()) - 1, int(dst.get_height()) - 1));
+    uint2 a = uint2(g.x > 0u ? g.x - 1u : 0u, g.y), b = uint2(g.x < m.x ? g.x + 1u : m.x, g.y);
+    uint2 c = uint2(g.x, g.y > 0u ? g.y - 1u : 0u), d = uint2(g.x, g.y < m.y ? g.y + 1u : m.y);
+    float4 s = src.read(g);
+    float3 n = normalize(float3(src.read(a).x - src.read(b).x, 2.0 * LAND_DX, src.read(c).x - src.read(d).x));
+    dst.write(float4(s.x, n.x, n.z, smoothstep(5.0, 9.0, log(s.y))), g);
 }
-static float3 auroraSky(float3 rd, constant U& u, float jit) {
+static float4 landTap(texture2d<float> land, float2 p) {
+    constexpr sampler smp(filter::linear, address::clamp_to_edge);
+    return land.sample(smp, (p - LAND_O) / (LAND_DX * float2(float(land.get_width()), float(land.get_height()))));
+}
+
+// The plasma seen from above. uv.x runs along the arcs, uv.y across them; the sky spans 24 x 13.5 units.
+constant float2 SKY_O = float2(-12.0, 0.2);
+constant float2 SKY_S = float2(24.0, 13.5);
+static float skyArc(int i, float x, float t) {
+    float f = float(i);
+    return 0.17 + 0.20 * f + 0.045 * sin(x * (5.0 + f) + t * 0.11 + f * 2.0) + 0.02 * sin(x * 13.0 - t * 0.17 + f);
+}
+kernel void sky_drift(constant U& u [[buffer(0)]], texture2d<float> vel [[texture(0)]], texture2d<float, access::write> dst [[texture(1)]], uint2 g [[thread_position_in_grid]]) {
+    float2 sz = float2(float(dst.get_width()), float(dst.get_height())), uv = (float2(g) + 0.5) / sz;
+    float asp = sz.x / sz.y, side = 1.0;
+    // each arc is a sheet of charge: the drift reverses across it
+    float2 t = float2(0.0);
+    for (int i = 0; i < 4; i++) {
+        float d = (uv.y - skyArc(i, uv.x, u.time)) / 0.016;
+        t.x += side * (d / sqrt(1.0 + d * d)) * exp(-d * d * 0.012);
+        side = -side;
+    }
+    float amp = 0.085 + 0.10 * u.lead + 0.08 * u.kick;
+    if (u.frame < 0.5) { dst.write(float4(t * amp, 0.0, 1.0), g); return; }
+    float2 v = inkTap(vel, uv).xy;
+    v = inkTap(vel, uv - v * INK_DT * float2(1.0 / asp, 1.0)).xy;
+    v += (t * amp - v) * INK_DT * 0.9;
+    float3 q = float3(uv * float2(16.0, 9.0) * 1.6, u.time * 0.6);
+    v += (float2(vnoise(q), vnoise(q + 31.0)) - 0.5) * INK_DT * 0.12;         // ripples that the shear amplifies
+    float2 e = smoothstep(float2(0.0), float2(0.04), uv) * smoothstep(float2(0.0), float2(0.04), 1.0 - uv);
+    dst.write(float4(v * e.y * e.x, 0.0, 1.0), g);
+}
+kernel void sky_rain(constant U& u [[buffer(0)]], texture2d<float> dye [[texture(0)]], texture2d<float, access::write> dst [[texture(1)]],
+                     texture2d<float> vel [[texture(2)]], uint2 g [[thread_position_in_grid]]) {
+    float2 sz = float2(float(dst.get_width()), float(dst.get_height())), uv = (float2(g) + 0.5) / sz;
+    float s = 0.0;                                                          // electrons raining in along the sheets
+    for (int i = 0; i < 4; i++) {
+        float d = (uv.y - skyArc(i, uv.x, u.time)) / 0.0060;
+        float lit = smoothstep(0.12, 0.60, vnoise2(float2(uv.x * 3.0 - u.time * 0.10, float(i) * 7.0 + u.time * 0.06)));
+        float rays = vnoise2(float2(uv.x * 210.0 + u.time * 1.3, float(i) * 5.0 + u.time * 0.9));
+        s += exp(-d * d) * lit * (0.25 + 1.5 * rays * rays);
+    }
+    if (u.frame < 0.5) { dst.write(float4(s, 0.0, 0.0, 1.0), g); return; }
+    float2 k = INK_DT * float2(sz.y / sz.x, 1.0), v = inkTap(vel, uv).xy;
+    v = inkTap(vel, uv - 0.5 * v * k).xy;
+    float c = inkSharp(dye, uv - v * k).x * (1.0 - 0.85 * INK_DT) + s * INK_DT * (4.0 + 5.0 * u.lead + 7.0 * u.kick);
+    dst.write(float4(clamp(c, 0.0, 6.0), 0.0, 0.0, 1.0), g);
+}
+static float chapman(float z) { return exp(1.0 - z - exp(-z)); }              // energy deposited by particles entering a thickening gas
+static float3 auroraSky(float3 rd, constant U& u, float jit, texture2d<float> rain) {
+    constexpr sampler smp(filter::linear, address::clamp_to_edge);
     float3 c = mix(float3(0.010, 0.020, 0.045), float3(0.002, 0.004, 0.016), smoothstep(0.0, 0.6, rd.y));
     float3 g = rd * 150.0, id = floor(g);
     float h = hash31(id);
@@ -27,21 +108,17 @@ static float3 auroraSky(float3 rd, constant U& u, float jit) {
     }
     if (rd.y > 0.02) {
         float3 a = float3(0.0);
-        const int N = 26;
-        float fine = smoothstep(0.06, 0.35, rd.y);                              // far rays would only alias
-        // the slow warp barely changes with height, so one evaluation serves the whole column
-        float2 m = rd.xz * 3.6 / (rd.y + 0.10);
-        float2 warp = 1.5 * float2(vnoise2(m * 0.35 + u.time * 0.05), vnoise2(m * 0.35 + float2(9.0, -u.time * 0.04)));
+        const int N = 32;
         for (int i = 0; i < N; i++) {
             float f = (float(i) + jit) / float(N);
-            float hgt = 2.2 + f * 3.4;
-            float2 p = rd.xz * hgt / (rd.y + 0.10);
-            float dn = curtain(p + warp + float2(u.time * 0.10, 0.0), u.time, fine);
-            float3 k = mix(float3(0.10, 1.00, 0.42), float3(0.42, 0.22, 1.0), smoothstep(0.10, 0.60, f));
-            k = mix(k, float3(1.0, 0.12, 0.40), smoothstep(0.55, 1.0, f));
-            a += k * dn * exp(-f * 2.6) * smoothstep(0.0, 0.05, f);
+            float2 q = (rd.xz * (2.2 + f * 3.4) / (rd.y + 0.10) - SKY_O) / SKY_S;
+            float2 e = smoothstep(float2(0.0), float2(0.06), q) * smoothstep(float2(0.0), float2(0.06), 1.0 - q);
+            // N2 fringe at the bottom, atomic oxygen green, and red where the gas is thin enough not to quench it
+            float3 k = float3(0.95, 0.22, 0.75) * 0.15 * chapman((f - 0.03) / 0.022) + float3(0.10, 1.00, 0.42) * chapman((f - 0.12) / 0.075)
+                     + float3(0.34, 0.20, 1.00) * 0.30 * chapman((f - 0.34) / 0.12) + float3(1.0, 0.10, 0.26) * 0.22 * chapman((f - 0.58) / 0.15);
+            a += k * rain.sample(smp, q).x * e.x * e.y;
         }
-        c += a * (4.2 / float(N)) * smoothstep(0.02, 0.26, rd.y) * (0.75 + 0.9 * u.lead + 0.35 * u.kick);
+        c += a * (5.0 / float(N)) * smoothstep(0.02, 0.20, rd.y) * (0.75 + 0.7 * u.lead + 0.3 * u.kick);
     }
     return c;
 }
@@ -73,7 +150,8 @@ vertex PV vs_snow(uint id [[vertex_id]], constant U& u [[buffer(0)]]) {
     o.col = (float3(0.26, 0.34, 0.44) + float3(0.05, 0.38, 0.20) * u.lead) * min(real * real / (size * size), 1.0) * smoothstep(0.15, 0.6, z) * smoothstep(8.0, 5.0, z) * 0.9;
     return o;
 }
-fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
+fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]],
+                           texture2d<float> rain [[texture(0)]], texture2d<float> land [[texture(1)]]) {
     float2 uv = centred(in.uv, u.res);
     float3 ro, ta;
     fjordCam(u, ro, ta);
@@ -88,7 +166,7 @@ fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
         float tw = -ro.y / rd.y;
         float3 p = ro + rd * tw;
         if (p.z < 60.0) {
-            float hw = fjordHeight(p.xz, 3);
+            float hw = landTap(land, p.xz).x;
             if (hw < 0.0) {
                 float amp = 0.030 / (1.0 + tw * 0.25);
                 float r1 = vnoise2(float2(p.x * 5.0 + u.time * 0.4, p.z * 9.0 - u.time * 0.5)) - 0.5, r2 = vnoise2(float2(p.x * 6.0 + 7.0 - u.time * 0.3, p.z * 4.0 + u.time * 0.4)) - 0.5;
@@ -106,38 +184,44 @@ fragment float4 fs_nordlys(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
     }
     // land only exists between the shore and the fog, below 4.2: skip straight to that box
     bool hit = false;
-    float t = d.z > 0.0 ? max((3.4 - org.z) / d.z, 0.05) : 100.0;
-    float far = d.y > 0.0 ? min((4.2 - org.y) / d.y, 45.0) : 45.0;
+    float t = d.z > 0.0 ? max((3.0 - org.z) / d.z, 0.05) : 100.0;
+    float far = d.y > 0.0 ? min((7.5 - org.y) / d.y, 45.0) : 45.0;
     float step0 = 0.0;
-    for (int i = 0; i < 56 && t < far; i++) {
+    for (int i = 0; i < 72 && t < far; i++) {
         float3 p = org + d * t;
-        float h = p.y - fjordHeight(p.xz, t < 14.0 ? 4 : 3);
+        float h = p.y - landTap(land, p.xz).x;
         if (h < 0.004 * t) { hit = true; break; }
-        step0 = h * 0.52 + 0.004 * t;
+        step0 = h * 0.60 + 0.004 * t;
         t += step0;
     }
-    if (hit) {                                                              // settle on the detailed surface
+    if (hit) {                                                              // settle on the surface
         float a = max(t - step0, 0.0), b = t;
         for (int i = 0; i < 5; i++) {
             float m = 0.5 * (a + b);
             float3 p = org + d * m;
-            if (p.y < fjordHeight(p.xz, 5)) b = m; else a = m;
+            if (p.y < landTap(land, p.xz).x) b = m; else a = m;
         }
         t = b;
     }
     float3 col;
     if (hit) {
         float3 p = org + d * t;
-        float e = 0.012 + 0.004 * t;
-        float h0 = fjordHeight(p.xz, 5);
-        float3 n = normalize(float3(h0 - fjordHeight(p.xz + float2(e, 0.0), 5), e, h0 - fjordHeight(p.xz + float2(0.0, e), 5)));
-        float snow = smoothstep(0.35, 0.62, n.y + 0.10 * vnoise(p * 3.0));
+        float4 l = landTap(land, p.xz);
+        float3 n = float3(l.y, sqrt(max(1.0 - l.y * l.y - l.z * l.z, 0.01)), l.z);
+        float near1 = smoothstep(16.0, 4.0, t);                               // the map ends at 6 cm: rock texture below that
+        if (near1 > 0.0) {
+            float3 q = p * 6.0;
+            float n0 = fbm3(q);
+            n = normalize(n - near1 * 0.9 * float3(fbm3(q + float3(0.12, 0.0, 0.0)) - n0, 0.0, fbm3(q + float3(0.0, 0.0, 0.12)) - n0) / 0.12 * 0.35);
+        }
+        float snow = smoothstep(0.46, 0.74, n.y + 0.10 * vnoise(p * 3.0));
         float3 base = mix(float3(0.020, 0.024, 0.032), float3(0.62, 0.72, 0.85), snow);
+        base = mix(base, float3(0.20, 0.42, 0.62), l.w * 0.6);                  // frozen rivers
         float3 green = float3(0.10, 0.75, 0.42) * (0.20 + 0.40 * u.lead + 0.15 * u.kick);
         float moon = max(dot(n, normalize(float3(-0.6, 0.45, -0.35))), 0.0);
         col = base * (float3(0.22, 0.30, 0.48) * moon * 0.75 + green * max(n.y, 0.0) * 0.40 + 0.012);
         col = mix(float3(0.010, 0.026, 0.045), col, exp(-(t + depth) * 0.045));
-    } else col = auroraSky(d, u, jit);
+    } else col = auroraSky(d, u, jit, rain);
     col = col * mirror + lake;
     return float4(col * 1.15, 1.0);
 }

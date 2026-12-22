@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.1.0
+- Ferro Heart: spikes are now a real surface instability, a Swift-Hohenberg equation on the sphere driven by three orbiting dipoles
+- Solar Forge: granules from the Kuramoto-Sivashinsky equation, sunspots where the magnetic field stops them, loops traced along the field, corona rooted in the cells below
+- Nordlys: aurora from a 2D plasma whose charge sheets shear and roll up, Chapman emission layers, mountains carved by river erosion at start-up
+- Laser Hall: fog is a 3D smoke simulation with two fog machines and fans
+- Biolume: light diffuses through the flesh in a 3D solve
+- Beat Tunnel: skips the empty core and uses exact block normals
+
 ## 6.0.0
 - Four new scenes with their own tunes: Knotted Light, Quantum Scroller, Magic Window, Living Liquid
 - Cone-marching pre-pass for Glass Reef, 120-Cell and Fivefold Sea; Prism Engine cuts its gem analytically and traces four times as many photons

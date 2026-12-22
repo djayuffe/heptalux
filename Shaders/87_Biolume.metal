@@ -20,7 +20,34 @@ static float bioMap(float3 p, constant U& u) {
     float k = 0.10, h = clamp(0.5 - 0.5 * (body - shell) / k, 0.0, 1.0);     // smooth intersection
     return mix(body, shell, h) + k * h * (1.0 - h);
 }
-fragment float4 fs_biolume(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
+// Light inside the animal: the diffusion equation on a 64^3 grid. Flesh scatters and absorbs, the
+// canals between the walls let light pass. x = lamp in the core, y = sky light from outside.
+constant float BIO_R = 2.3;
+kernel void bio_medium(constant U& u [[buffer(0)]], texture3d<float, access::write> dst [[texture(0)]], uint3 g [[thread_position_in_grid]]) {
+    float3 p = ((float3(g) + 0.5) / float(dst.get_width()) * 2.0 - 1.0) * BIO_R;
+    float open = smoothstep(-0.045, 0.045, bioMap(p, u)), r = length(p);
+    dst.write(float4(mix(0.16, 1.0, open), mix(0.020, 0.0008, open), exp(-r * r * 26.0), r), g);
+}
+kernel void bio_light(constant U& u [[buffer(0)]], texture3d<float, access::read> src [[texture(0)]], texture3d<float, access::write> dst [[texture(1)]],
+                      texture3d<float, access::read> med [[texture(2)]], uint3 g [[thread_position_in_grid]]) {
+    float4 m = med.read(g);
+    if (m.w > 2.0) {                                                        // outside: dark for the lamp, lit by the sky
+        float3 p = (float3(g) + 0.5) / float(dst.get_width()) * 2.0 - 1.0;
+        dst.write(float4(0.0, 0.10 + 0.90 * max(dot(normalize(p), normalize(float3(0.4, 0.9, 0.2))), 0.0), 0.0, 1.0), g);
+        return;
+    }
+    if (u.frame < 0.5) { dst.write(float4(0.0), g); return; }
+    float2 s = float2(m.z, 0.0);
+    float w = m.y;
+    for (int i = 0; i < 6; i++) {                                           // |p| < 2.0 keeps every neighbour inside the grid
+        uint3 n = g;
+        if (i == 0) n.x -= 1u; if (i == 1) n.x += 1u; if (i == 2) n.y -= 1u; if (i == 3) n.y += 1u; if (i == 4) n.z -= 1u; if (i == 5) n.z += 1u;
+        float d = med.read(n).x, k = 2.0 * d * m.x / (d + m.x);               // flux through the shared face
+        s += k * src.read(n).xy; w += k;
+    }
+    dst.write(float4(s / w, 0.0, 1.0), g);
+}
+fragment float4 fs_biolume(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], texture3d<float> light [[texture(2)]]) {
     float2 uv = centred(in.uv, u.res);
     float a = u.time * 0.17 + u.mouse.x * 2.0;
     float3 ro = float3(sin(a) * 4.7, 0.9 * sin(u.time * 0.23) + u.mouse.y * 2.0, cos(a) * 4.7);
@@ -62,20 +89,15 @@ fragment float4 fs_biolume(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
         float2 e = float2(0.002, -0.002);
         float3 n = normalize(e.xyy * bioMap(p + e.xyy, u) + e.yyx * bioMap(p + e.yyx, u) + e.yxy * bioMap(p + e.yxy, u) + e.xxx * bioMap(p + e.xxx, u));
         float r = length(p);
-        float3 toCore = -p / max(r, 0.01), sun = normalize(float3(0.4, 0.9, 0.2));
-        // flesh: how much free space lies ahead of the light, sampled inwards
-        float thinCore = 0.0, thinSun = 0.0;
-        for (int i = 1; i <= 4; i++) {
-            float s = 0.07 * float(i);
-            thinCore += clamp(0.5 + bioMap(p + toCore * s, u) / s, 0.0, 1.0) * 0.25;
-            thinSun += clamp(0.5 + bioMap(p + sun * s, u) / s, 0.0, 1.0) * 0.25;
-        }
+        float3 sun = normalize(float3(0.4, 0.9, 0.2));
+        constexpr sampler smp(filter::linear, address::clamp_to_edge);
+        float2 fl = light.sample(smp, p / BIO_R * 0.5 + 0.5).xy;              // light that has soaked through to this point
         float w = ago(hist, r * 0.32).x, w2 = ago(hist, r * 0.32).z;
         float rim = pow(1.0 - clamp(-dot(n, rd), 0.0, 1.0), 3.0);
         float3 film = 0.5 + 0.5 * cos(TAU * (rim * 1.2 + r * 0.7 + u.time * 0.08) + float3(0.0, 2.0, 4.0));
         float3 flesh = mix(cB, cA, smoothstep(0.5, 1.7, r));
-        float3 s = flesh * flesh * (0.05 + 0.35 * thinSun * max(dot(n, sun) * 0.6 + 0.4, 0.0));
-        s += flesh * thinCore * (0.10 + 1.7 * w + 0.5 * w2) * exp(-r * 0.75) * 1.6;
+        float3 s = flesh * flesh * (0.03 + 0.50 * fl.y);
+        s += flesh * min(fl.x * 3.2, 1.6) * (0.12 + 1.7 * w + 0.5 * w2);
         s += film * rim * 0.55;
         s += pow(max(dot(n, normalize(sun - rd)), 0.0), 90.0) * 1.3;
         float spot = smoothstep(0.80, 0.95, sin(p.x * 17.0) * sin(p.y * 17.0 + 1.0) * sin(p.z * 17.0 + 2.0));

@@ -8,6 +8,71 @@ constant float BALL_R = 0.62;
 constant float3 ROOM_A = float3(-7.0, -1.3, -7.2);
 constant float3 ROOM_B = float3(7.0, 4.8, 5.6);
 
+// The fog is a 3D smoke simulation in a 96 x 40 x 88 box the size of the room: two machines on the
+// floor breathe it out on the beat, warm air lifts it, the draught of three fans folds it.
+// xyz = air velocity in m/s, w = smoke density. 60 steps a second.
+constant float SMOKE_H = 0.1455;
+static float4 smokeTap(texture3d<float> t, float3 q) {
+    constexpr sampler smp(filter::linear, address::clamp_to_edge);
+    return t.sample(smp, q);
+}
+static float3 smokeSize(float3 g) { return g / float3(96.0, 40.0, 88.0); }
+kernel void smoke_move(constant U& u [[buffer(0)]], texture3d<float> src [[texture(0)]], texture3d<float, access::write> dst [[texture(1)]], uint3 g [[thread_position_in_grid]]) {
+    const float DT = 1.0 / 60.0;
+    float3 q = smokeSize(float3(g) + 0.5), p = mix(ROOM_A, ROOM_B, q);
+    if (u.frame < 0.5) { dst.write(float4(0.0, 0.0, 0.0, 0.7 * smoothstep(0.35, 0.75, fbm3(p * 1.1)) + 0.1), g); return; }
+    float4 s = smokeTap(src, q);
+    float3 back = q - 0.5 * DT * s.xyz / (ROOM_B - ROOM_A);
+    s = smokeTap(src, q - DT * smokeTap(src, back).xyz / (ROOM_B - ROOM_A));
+    s.w *= 1.0 - 0.16 * DT;                                                 // the room is ventilated
+    for (int i = 0; i < 2; i++) {
+        float sd = i == 0 ? -1.0 : 1.0, puff = 0.25 + 1.1 * (i == 0 ? u.kick : u.snare);
+        float3 d = p - float3(5.6 * sd, -1.0, 2.6);
+        float a = exp(-dot(d, d) * 5.0);
+        s.xyz += a * float3(-sd * 16.0, 5.0, -5.0) * puff * DT * 2.4;
+        s.w += a * puff * DT * 34.0;
+    }
+    for (int i = 0; i < 3; i++) {
+        float f = float(i), t = u.time * 0.5 + f * 2.1;
+        float3 d = p - float3((f - 1.0) * 4.0, 1.7 + 1.5 * sin(t * 0.7), -1.5 + 3.5 * cos(t * 0.6 + f));
+        float a = exp(-dot(d, d) * 0.9);
+        s.xyz += a * cross(normalize(float3(sin(t), 0.8, cos(t))), d) * DT * 5.0;
+    }
+    s.y += (0.55 * s.w - 0.25) * DT;                                         // smoke is warm; clear air sinks back
+    s.xyz *= 1.0 - 0.10 * DT;
+    float3 e = min(q, 1.0 - q) * float3(96.0, 40.0, 88.0);
+    s.xyz *= float3(smoothstep(0.0, 1.5, e.x), smoothstep(0.0, 1.5, e.y), smoothstep(0.0, 1.5, e.z));    // walls
+    dst.write(float4(clamp(s.xyz, float3(-6.0), float3(6.0)), clamp(s.w, 0.0, 4.0)), g);
+}
+static float3 smokeSide(int i) { return i == 0 ? float3(1.0, 0.0, 0.0) : (i == 1 ? float3(0.0, 1.0, 0.0) : float3(0.0, 0.0, 1.0)); }
+kernel void smoke_div(texture3d<float> src [[texture(0)]], texture3d<float, access::write> dst [[texture(1)]], uint3 g [[thread_position_in_grid]]) {
+    float3 q = float3(g) + 0.5;
+    float s = 0.0;
+    for (int i = 0; i < 3; i++) {
+        float3 e = smokeSide(i);
+        s += dot(e, smokeTap(src, smokeSize(q + e)).xyz - smokeTap(src, smokeSize(q - e)).xyz);
+    }
+    dst.write(float4(0.5 * s / SMOKE_H, 0.0, 0.0, 1.0), g);
+}
+kernel void smoke_press(texture3d<float> prs [[texture(0)]], texture3d<float, access::write> dst [[texture(1)]], texture3d<float> div [[texture(2)]], uint3 g [[thread_position_in_grid]]) {
+    float3 q = float3(g) + 0.5;
+    float s = 0.0;
+    for (int i = 0; i < 3; i++) {
+        float3 e = smokeSide(i);
+        s += smokeTap(prs, smokeSize(q + e)).x + smokeTap(prs, smokeSize(q - e)).x;
+    }
+    dst.write(float4((s - SMOKE_H * SMOKE_H * smokeTap(div, smokeSize(q)).x) / 6.0, 0.0, 0.0, 1.0), g);
+}
+kernel void smoke_project(texture3d<float> src [[texture(0)]], texture3d<float, access::write> dst [[texture(1)]], texture3d<float> prs [[texture(2)]], uint3 g [[thread_position_in_grid]]) {
+    float3 q = float3(g) + 0.5;
+    float4 s = smokeTap(src, smokeSize(q));
+    for (int i = 0; i < 3; i++) {
+        float3 e = smokeSide(i);
+        s.xyz -= e * (0.5 / SMOKE_H) * (smokeTap(prs, smokeSize(q + e)).x - smokeTap(prs, smokeSize(q - e)).x);
+    }
+    dst.write(s, g);
+}
+
 static void hallBeam(int i, constant U& u, thread float3& o, thread float3& d, thread float3& c) {
     int fan = i / 14;
     float k = (float(i % 14) - 6.5) / 6.5, f = float(fan);
@@ -75,13 +140,13 @@ static float coreShare(float3 n) { float x = sqrt(n.x) / coreReach(n.y); return 
 
 // Soft light along a ray. alpha: mean fog density along the beams near it, which breaks up the cores.
 // withCores = 0 leaves out exactly the share that the ribbons draw.
-static float4 hallHaze(float3 ro, float3 rd, float tmax, constant U& u, constant Beam* beams, float withCores) {
+static float4 hallHaze(float3 ro, float3 rd, float tmax, constant Beam* beams, float withCores, texture3d<float> smoke) {
     float3 s = float3(0.0), a;
     float dens = 0.0, sum = 1e-5;
     int count = beamCount(beams);
     for (int i = 0; i < count; i++) {
         float3 n = beamNear(ro, rd, tmax, beams[i], a);
-        float fog = 0.35 + 1.0 * vnoise(a * 1.6 + float3(u.time * 0.25, -u.time * 0.12, 0.0)), k = n.z / (0.02 + n.x * 6.0);
+        float fog = 0.25 + 1.7 * smokeTap(smoke, (a - ROOM_A) / (ROOM_B - ROOM_A)).w, k = n.z / (0.02 + n.x * 6.0);
         float wide = 0.010 / (1.0 + n.x * 14.0) * smoothstep(2.5, 0.0, n.x) * n.z;
         s += beams[i].c.xyz * (wide + coreLight(n) * (1.0 - (1.0 - withCores) * coreShare(n))) * fog;
         dens += fog * k; sum += k;
@@ -131,14 +196,14 @@ static void hallCam(float2 uv, constant U& u, thread float3& ro, thread float3& 
 // on the wet floor, the reflected room.
 kernel void laser_fog(constant U& u [[buffer(0)]], constant Beam* beams [[buffer(1)]], constant float4* hist [[buffer(2)]],
                       texture2d<float, access::write> haze [[texture(0)]], texture2d<float, access::write> mirror [[texture(1)]],
-                      uint2 g [[thread_position_in_grid]]) {
+                      texture3d<float> smoke [[texture(2)]], uint2 g [[thread_position_in_grid]]) {
     float2 uv = (float2(g) + 0.5) / float2(float(haze.get_width()), float(haze.get_height()));
     float3 ro, rd, n;
     hallCam(uv, u, ro, rd);
     float tm = ballHit(ro, rd);
     bool ball = tm > 0.0;
     if (!ball) tm = roomExit(ro, rd, n);
-    haze.write(hallHaze(ro, rd, tm, u, beams, 0.0), g);
+    haze.write(hallHaze(ro, rd, tm, beams, 0.0, smoke), g);
     float3 m = float3(0.0), p = ro + rd * tm;
     if (!ball) m = beamEnds(p, beams);
     if (!ball && n.y > 0.5) {
@@ -146,7 +211,7 @@ kernel void laser_fog(constant U& u [[buffer(0)]], constant Beam* beams [[buffer
         float3 r = normalize(float3(rd.x + 0.03 * (vnoise2(p.xz * 9.0) - 0.5), -rd.y, rd.z)), n2;
         float t2 = roomExit(p, r, n2);
         float3 q = p + r * t2;
-        float3 c = hallHaze(p, r, t2, u, beams, 1.0).xyz + (beamEnds(q, beams) + ballSpots(q, u, hist)) * 0.7;
+        float3 c = hallHaze(p, r, t2, beams, 1.0, smoke).xyz + (beamEnds(q, beams) + ballSpots(q, u, hist)) * 0.7;
         m += c * wet * 0.42 * (0.3 + pow(1.0 - abs(rd.y), 3.0));
     }
     mirror.write(float4(m, 1.0), g);

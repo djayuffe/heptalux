@@ -60,8 +60,10 @@ Nothing is pre-rendered: no textures, meshes, samples or video.
 | Closed-form particles, no stored state | Hopf Loom, Strange Weather, Midnight (drag and gravity solved exactly), snow in Nordlys |
 | Raymarched distance fields | Ferro Heart, Glass Reef, 120-Cell, Beat Tunnel, Biolume, Turing Skin, Last Raster, Nordlys and Fivefold Sea (height fields) |
 
-Modelled for looks, not physics: ferrofluid spikes (they follow magnets but no field equation is solved), solar granulation and corona,
-aurora curtains, laser fog density, jelly translucency (four-tap thickness estimate), fjord terrain.
+Since 6.1 the scenes that used to be modelled for looks run their own equations too: Rosensweig spikes as a Swift-Hohenberg equation under a
+dipole field (Ferro Heart), Kuramoto-Sivashinsky granules, traced magnetic field lines and a field-rooted corona (Solar Forge), E x B charge-sheet
+roll-up with Chapman emission layers over a landscape cut by stream-power erosion (Nordlys), 3D smoke (Laser Hall) and light diffusion in a
+64^3 grid (Biolume). They are reduced models, not full MHD: colours, gains and time scales are still set by eye.
 
 Every frame is rendered 1 to 8 times at different sub-pixel offsets and instants inside a 180 degree shutter, which gives antialiasing
 and motion blur together. The count follows the GPU time of each scene; resolution only drops below 100 % when one sample is too much.
