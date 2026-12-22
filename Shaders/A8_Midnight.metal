@@ -90,13 +90,13 @@ fragment float4 fs_night(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     if (hash31(id) > 0.994 && water < 0.5) c += 0.5 * smoothstep(0.5, 0.0, length(fract(g) - 0.5));
     // smoke lit by the last few bursts
     float spb = 30.0 / max(u.bpm, 1.0);                                      // half beats
+    float sm = 0.35 + 1.3 * fbm3(d * 7.0 + float3(u.time * 0.10, -u.time * 0.07, u.time * 0.05));   // one drifting cloud, lit by all of them
     for (int i = 0; i < 7; i++) {
         float k = floor(u.beat * 2.0) - float(i);
         if (k < 2.0) break;
         float age = (u.beat * 2.0 - k) * spb;
         float3 b = normalize(shellPos(k) - float3(0.0, 1.1, -8.0));
         float r = length(d - b);
-        float sm = 0.35 + 1.3 * fbm3(d * 7.0 + float3(k, -u.time * 0.05, age * 0.1));
         c += shellHue(k) * sm * (exp(-r * 5.0) * 0.16 + exp(-r * 1.6) * 0.035) * exp(-age * 2.0) * 1.2;
     }
     // town along the shore

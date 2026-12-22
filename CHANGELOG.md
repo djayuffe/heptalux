@@ -1,12 +1,21 @@
 # Changelog
 
+## 6.2.0
+- HDR: the tone curve now runs up to the brightest white the display offers (up to 8 x SDR white) instead of stretching a finished SDR picture, and colours are read as Display P3
+- 120 Hz: on a ProMotion display each scene runs at the full refresh rate if it can do so at full resolution with two samples per pixel, else at 60 with more samples; --fps N fixes the rate
+- Sync: the time from drawing to glass is measured and the picture is drawn for the instant it will be seen
+- Beat Tunnel: steps end exactly on cell walls, the empty core is skipped in a 640 x 360 pass, the normal is computed once (6.1.0 had made this scene slower, not faster)
+- Curved City: 4 folds of the tiling per pixel instead of 12. Fivefold Sea: 1 trigonometric call per wave and step instead of 4. Midnight: one smoke cloud lit by all bursts
+- Raster Horizon: second-order light paths, more accurate with a third fewer steps
+- Self test counts the scenes that fit 120 fps
+
 ## 6.1.0
 - Ferro Heart: spikes are now a real surface instability, a Swift-Hohenberg equation on the sphere driven by three orbiting dipoles
 - Solar Forge: granules from the Kuramoto-Sivashinsky equation, sunspots where the magnetic field stops them, loops traced along the field, corona rooted in the cells below
 - Nordlys: aurora from a 2D plasma whose charge sheets shear and roll up, Chapman emission layers, mountains carved by river erosion at start-up
 - Laser Hall: fog is a 3D smoke simulation with two fog machines and fans
 - Biolume: light diffuses through the flesh in a 3D solve
-- Beat Tunnel: skips the empty core and uses exact block normals
+- Beat Tunnel: exact block normals
 
 ## 6.0.0
 - Four new scenes with their own tunes: Knotted Light, Quantum Scroller, Magic Window, Living Liquid

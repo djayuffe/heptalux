@@ -21,7 +21,7 @@ static float3 rasterSky(float3 rd, constant U& u, constant float4* hist) {
     }
     return c;
 }
-struct Cube { float d; float stp; float3 id; };
+struct Cube { float d; float stp; float3 id; float3 g; };
 
 static Cube cubeMap(float3 p, constant U& u, constant uchar* text, constant float4* hist) {
     const float S = 0.37;
@@ -44,6 +44,7 @@ static Cube cubeMap(float3 p, constant U& u, constant uchar* text, constant floa
     o.stp = slab > 0.05 ? slab : min(o.d, wall + 0.03);
     if (on < 0.5) o.d = max(o.d, 0.02);
     o.id = float3(col, row, ev);
+    o.g = max(q, float3(0.0)) * float3(sign(f.x), -sign(f.y), sign(p.z));     // gradient of the rounded box, not normalised
     return o;
 }
 static float3 rasterTrace(float3 ro, float3 rd, constant U& u, constant uchar* text, constant float4* hist, thread bool& hit) {
@@ -56,9 +57,7 @@ static float3 rasterTrace(float3 ro, float3 rd, constant U& u, constant uchar* t
         Cube c = cubeMap(p, u, text, hist);
         if (c.d < 0.002) {
             hit = true;
-            float2 e = float2(0.003, -0.003);
-            float3 n = normalize(e.xyy * cubeMap(p + e.xyy, u, text, hist).d + e.yyx * cubeMap(p + e.yyx, u, text, hist).d +
-                                 e.yxy * cubeMap(p + e.yxy, u, text, hist).d + e.xxx * cubeMap(p + e.xxx, u, text, hist).d);
+            float3 n = dot(c.g, c.g) > 1e-12 ? normalize(c.g) : float3(0.0, 0.0, -sign(rd.z));
             const int ramp[8] = {6, 14, 3, 1, 7, 10, 2, 4};
             float3 base = C64[ramp[int(gmod(c.id.y + floor(c.id.x * 0.25 - u.time * 6.0), 8.0))]] + 0.02;
             float3 l = normalize(float3(-0.4, 0.7, -0.6));

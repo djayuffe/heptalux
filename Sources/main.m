@@ -24,7 +24,7 @@ enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, 
        kFlakes = 9000, kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 27,
        SC_REEF = 6, SC_CELL = 9, SC_SEA = 15, SC_KNOT = 23, SC_QUANTUM = 24, SC_WINDOW = 25, SC_LIQUID = 26,
        kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, kPaneW = 512, kPaneH = 288, kWallW = 1024, kWallH = 576,
-       kWallPhotons = 1 << 21, SC_FERRO = 1, SC_NORD = 10, SC_BIO = 12, SC_SOLAR = 14,
+       kWallPhotons = 1 << 21, SC_FERRO = 1, SC_TUNNEL = 11, SC_NORD = 10, SC_BIO = 12, SC_SOLAR = 14,
        kOrb = 512, kLandW = 1024, kLandH = 768, kLandSteps = 1500, kSmokeW = 96, kSmokeH = 40, kSmokeD = 88, kBio = 64 };
 static const double kMaxPixels = 2560.0 * 1440.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
@@ -73,7 +73,7 @@ static void die(NSString *s) {
     NSString *_path;
     id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _knot, _loops, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
-    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _cone[3], _trace, _quantum[4], _window[4], _nematic[2], _orbStep[2][2], _orbShow, _sunTrace, _erode, _landShow, _sky[2], _smoke[4], _bio[2], _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _cone[4], _trace, _quantum[4], _window[4], _nematic[2], _orbStep[2][2], _orbShow, _sunTrace, _erode, _landShow, _sky[2], _smoke[4], _bio[2], _ink[5];  // velocity, divergence, jacobi, project, dye
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3], _paneBuf, _wallBuf;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom], _trail[2];
     id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2], _psiTex, _paneTex, _wallTex[2], _order[2];
@@ -234,10 +234,10 @@ static void die(NSString *s) {
                               @"window_solve", @"window_show", @"window_photons", @"window_resolve", @"nematic_force", @"nematic_order"};
     id<MTLComputePipelineState> xk[14];
     for (int i = 0; i < 14; i++) xk[i] = [self kernel:lib name:xs[i] error:&err];
-    NSString *const ns[16] = {@"ferro_a", @"ferro_b", @"sun_a", @"sun_b", @"ferro_show", @"sun_trace", @"land_erode", @"land_show",
-                              @"sky_drift", @"sky_rain", @"smoke_move", @"smoke_div", @"smoke_press", @"smoke_project", @"bio_medium", @"bio_light"};
-    id<MTLComputePipelineState> nk[16];
-    for (int i = 0; i < 16; i++) nk[i] = [self kernel:lib name:ns[i] error:&err];
+    NSString *const ns[17] = {@"ferro_a", @"ferro_b", @"sun_a", @"sun_b", @"ferro_show", @"sun_trace", @"land_erode", @"land_show",
+                              @"sky_drift", @"sky_rain", @"smoke_move", @"smoke_div", @"smoke_press", @"smoke_project", @"bio_medium", @"bio_light", @"hall_cone"};
+    id<MTLComputePipelineState> nk[17];
+    for (int i = 0; i < 17; i++) nk[i] = [self kernel:lib name:ns[i] error:&err];
     id<MTLRenderPipelineState> lp = [self pipe:lib vs:@"vs_sun" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
@@ -268,7 +268,7 @@ static void die(NSString *s) {
     for (int i = 0; i < 5; i++) _ink[i] = ik[i];
     for (int i = 0; i < 4; i++) { _orbStep[i / 2][i % 2] = nk[i]; _smoke[i] = nk[10 + i]; }
     for (int i = 0; i < 2; i++) { _sky[i] = nk[8 + i]; _bio[i] = nk[14 + i]; }
-    _orbShow = nk[4]; _sunTrace = nk[5]; _erode = nk[6]; _landShow = nk[7]; _loops = lp;
+    _orbShow = nk[4]; _sunTrace = nk[5]; _erode = nk[6]; _landShow = nk[7]; _loops = lp; _cone[3] = nk[16];
     _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re;
     _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _ribbon = rb; _knot = kn; _trace = xk[3];
     for (int i = 0; i < 3; i++) _cone[i] = xk[i];
@@ -654,12 +654,12 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     if (scene == SC_SKIN) [self react:cb uniforms:u steps:n];
     if (scene == SC_SAND) [self shake:cb uniforms:u steps:_simFrame == 0 ? n : steps];
     if (scene == SC_PRISM && (steps > 0 || _simFrame == 0)) [self photons:cb uniforms:u passes:_simFrame == 0 ? 12 : 1];
-    if (scene == SC_REEF || scene == SC_CELL || scene == SC_SEA) {
+    if (scene == SC_REEF || scene == SC_CELL || scene == SC_SEA || scene == SC_TUNNEL) {
         double mid = _samples > 1 ? fmax(t - y.sceneTime, t - _shutter * 0.5) : t;  // middle of the open shutter
         HXSync ym;
         Uniforms m = [self uniformsAt:mid sync:&ym];
         m.mouseX = mx; m.mouseY = my;
-        [self cones:cb uniforms:m history:hist kind:scene == SC_REEF ? 0 : scene == SC_CELL ? 1 : 2];
+        [self cones:cb uniforms:m history:hist kind:scene == SC_REEF ? 0 : scene == SC_CELL ? 1 : scene == SC_SEA ? 2 : 3];
     }
     if (scene == SC_KNOT) [self traceLines:cb uniforms:u with:_trace];
     if (scene == SC_FERRO || scene == SC_SOLAR) [self boil:cb uniforms:u time:t steps:n star:scene == SC_SOLAR];
@@ -690,7 +690,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     if (scene == SC_INK || scene == SC_SOAP || scene == SC_NORD) tex = _dye[_dyeIndex];
     if (scene == SC_SKIN) tex = _skin[_skinIndex];
     if (scene == SC_PRISM) tex = _caustic[_causticIndex];
-    if (scene == SC_LASER || scene == SC_REEF || scene == SC_CELL || scene == SC_SEA) tex = _hazeTex[0];
+    if (scene == SC_LASER || scene == SC_REEF || scene == SC_CELL || scene == SC_SEA || scene == SC_TUNNEL) tex = _hazeTex[0];
     if (scene == SC_FERRO) tex = _orbTex;
     if (scene == SC_SOLAR) tex = _orb[_orbIndex];
     if (scene == SC_QUANTUM) tex = _psiTex;
@@ -815,6 +815,7 @@ static void selftest(Renderer *r, NSString *dir) {
     NSError *e = nil;
     if (![[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:&e]) die(e.localizedDescription);
     printf("shaders OK on %s\n", r.device.name.UTF8String);
+    int fast = 0;
     for (int i = 0; i < HX_SCENES; i++) @autoreleasepool {
         double t = hx_scene_start(i) + 12.3, lit = 0;
         BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN || i == SC_SAND || i == SC_PRISM || i == SC_SOAP ||
@@ -832,7 +833,9 @@ static void selftest(Renderer *r, NSString *dir) {
         r.samples = 1;
         printf("scene %2d  %6.2f ms GPU at 1080p  (compute %5.2f  scene %5.2f  post %4.2f)  %3.0f%% lit  %s%s%s\n", i + 1, s * 1000.0, best[0] * 1000.0,
                best[1] * 1000.0, best[2] * 1000.0, lit, kNames[i].UTF8String, lit < 2 ? "  <-- SUSPICIOUSLY DARK" : "", s > 0.0167 ? "  <-- OVER 60 FPS BUDGET" : "");
+        fast += s < 0.0083;
     }
+    printf("%d of %d scenes fit 120 fps at 1080p\n", fast, HX_SCENES);
 }
 
 #pragma mark - View
@@ -844,6 +847,8 @@ static void selftest(Renderer *r, NSString *dir) {
     Renderer *_r;
     dispatch_semaphore_t _inFlight;
     double _clock, _last, _simDebt, _gpu, _scaleTime, _statTime, _pollTime, _fps, _floor, _offset;
+    double _late, _room;  // seconds from here to the glass, measured; eased display headroom
+    int _maxFps;          // > 0: switch each scene between 60 and this
     int _level[HX_SCENES], _showing;
     BOOL _hdr;
     float _mx, _my, _gx, _gy;
@@ -853,7 +858,7 @@ static void selftest(Renderer *r, NSString *dir) {
 
 - (instancetype)initWithFrame:(NSRect)f renderer:(Renderer *)r scene:(int)scene fps:(int)fps mute:(BOOL)mute loop:(BOOL)loop {
     if (!(self = [super initWithFrame:f device:r.device])) return nil;
-    _r = r; _fps = fps; _muted = mute; _loop = loop;
+    _r = r; _fps = fps > 0 ? fps : 60; _maxFps = fps > 0 ? 0 : 60; _late = 0.025; _room = 1; _muted = mute; _loop = loop;
     _inFlight = dispatch_semaphore_create(3);
     _last = _statTime = CACurrentMediaTime();
     self.colorPixelFormat = MTLPixelFormatRGBA16Float;
@@ -864,7 +869,7 @@ static void selftest(Renderer *r, NSString *dir) {
     _hdr = YES;
     for (int i = 0; i < HX_SCENES; i++) _level[i] = kFullRes;
     self.framebufferOnly = YES;
-    self.preferredFramesPerSecond = fps;
+    self.preferredFramesPerSecond = (NSInteger)_fps;
     _offset = [[NSUserDefaults standardUserDefaults] doubleForKey:@"avOffset"];
     hx_set_gain(mute ? 0.0f : 0.85f);
     [self seek:hx_scene_start(scene)];
@@ -904,9 +909,28 @@ static void selftest(Renderer *r, NSString *dir) {
     _simDebt = fmin(_simDebt + dt * 120.0, 6.0);
 }
 
+// The instant the frame being drawn will be on the glass.
+- (double)shownTime {
+    double t = _clock + _late, end = hx_length();
+    if (_loop) end = hx_scene_start(sceneAt(_clock) + 1);
+    return _loop ? fmin(t, end - 1e-3) : t < end ? t : t - end;
+}
+
 - (void)adaptQuality {
-    int sc = sceneAt(_clock), *lv = &_level[sc];
+    int sc = sceneAt([self shownTime]), *lv = &_level[sc];
     if (sc != _showing) { _showing = sc; _gpu = 0; _scaleTime = _last; }
+    if (_maxFps > 0) _maxFps = MAX(60, (int)self.window.screen.maximumFramesPerSecond);
+    if (_maxFps >= 100 && _gpu > 0 && _last - _scaleTime > 0.5) {
+        // full resolution with two samples at the fast rate, or stay at 60 and spend the time on more samples
+        double need = _gpu * ladderCost(kFullRes + 1) / ladderCost(*lv) * _maxFps;
+        double want = _fps > 61 ? (need > 0.95 ? 60 : _maxFps) : (need < 0.70 ? _maxFps : 60);
+        if (want != _fps) {
+            _fps = want;
+            self.preferredFramesPerSecond = (NSInteger)want;
+            *lv = MIN(*lv, kFullRes + 1);
+            _scaleTime = _last; _gpu = 0;
+        }
+    }
     double budget = 1.0 / _fps;
     if (_gpu > 0 && _last - _scaleTime > 0.5) {
         int was = *lv;
@@ -920,25 +944,27 @@ static void selftest(Renderer *r, NSString *dir) {
     _r.samples = kLadder[*lv].spp;
     _r.shutter = 0.5 / _fps;  // 180 degrees
     double room = self.window.screen.maximumExtendedDynamicRangeColorComponentValue;
-    _r.headroom = _hdr ? fmin(room, 4.0) : 1.0;
+    if (room < 1) room = 1;
+    _room += (fmin(room, 8.0) - _room) * 0.08;  // macOS moves the headroom in jumps; the picture should not
+    _r.headroom = _hdr ? _room : 1.0;
 }
 
 - (void)mtkView:(MTKView *)view drawableSizeWillChange:(CGSize)size { (void)view; (void)size; }
 
 - (void)drawInMTKView:(MTKView *)view {
     (void)view;
-    [self advance];
-    [self adaptQuality];
     int w = (int)self.drawableSize.width, h = (int)self.drawableSize.height;
-    if (w < 1 || h < 1) return;
-    dispatch_semaphore_wait(_inFlight, DISPATCH_TIME_FOREVER);
+    if (w < 1 || h < 1) { [self advance]; return; }
+    dispatch_semaphore_wait(_inFlight, DISPATCH_TIME_FOREVER);  // all waiting comes first, so the clock is read as late as possible
     MTLRenderPassDescriptor *pass = self.currentRenderPassDescriptor;
     id<CAMetalDrawable> drawable = self.currentDrawable;
     if (!pass || !drawable) { dispatch_semaphore_signal(_inFlight); return; }
+    [self advance];
+    [self adaptQuality];
     id<MTLCommandBuffer> cb = [_r commandBuffer];
     int steps = (int)_simDebt;
     _simDebt -= steps;
-    [_r encode:cb pass:pass outW:w outH:h time:_clock mouseX:_mx mouseY:_my simSteps:steps];
+    [_r encode:cb pass:pass outW:w outH:h time:[self shownTime] mouseX:_mx mouseY:_my simSteps:steps];
     dispatch_semaphore_t sem = _inFlight;
     int shown = _showing, level = _level[_showing];
     __weak DemoView *weak = self;
@@ -950,14 +976,23 @@ static void selftest(Renderer *r, NSString *dir) {
             if (s && s->_showing == shown && s->_level[shown] == level) s->_gpu = s->_gpu == 0 ? g : s->_gpu * 0.9 + g * 0.1;
         });
     }];
+    double drawn = _last;
+    [drawable addPresentedHandler:^(id<MTLDrawable> d) {
+        double late = d.presentedTime - drawn;
+        if (d.presentedTime <= 0 || late < 0 || late > 0.15) return;  // dropped frame, or the app was not visible
+        dispatch_async(dispatch_get_main_queue(), ^{
+            DemoView *s = weak;
+            if (s && !s->_halt) s->_late += (late - s->_late) * 0.03;
+        });
+    }];
     [cb presentDrawable:drawable];
     [cb commit];
 
     _frames++;
     if (_last - _statTime > 0.5) {
-        int i = sceneAt(_clock);
+        int i = _showing;
         self.window.title = [NSString stringWithFormat:@"HEPTALUX  %d %@  %.0f fps  %.1f ms GPU  %dx%d  %d spp%@%@", i + 1, kNames[i],
-                             _frames / (_last - _statTime), _gpu * 1000.0, _r.width, _r.height, _r.samples, _r.headroom > 1.01 ? @"  HDR" : @"", _loop ? @"  LOOP" : @""];
+                             _frames / (_last - _statTime), _gpu * 1000.0, _r.width, _r.height, _r.samples, _r.headroom > 1.01 ? [NSString stringWithFormat:@"  HDR %.1fx", _r.headroom] : @"", _loop ? @"  LOOP" : @""];
         _frames = 0;
         _statTime = _last;
     }
@@ -1026,7 +1061,7 @@ static void selftest(Renderer *r, NSString *dir) {
 
 int main(int argc, const char **argv) {
     @autoreleasepool {
-        int scene = 0, fps = 60;
+        int scene = 0, fps = 0;  // 0 = 60, or the full refresh rate where a scene is quick enough
         BOOL windowed = NO, mute = NO, loop = NO;
         NSString *res = [NSBundle mainBundle].resourcePath, *test = nil, *device = nil;
         for (int i = 1; i < argc; i++) {

@@ -91,13 +91,14 @@ fragment float4 fs_horizon(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
     float tr = 1.0;
     float R = 8.5;
     bool eaten = false;
-    float glow = 0.0;
-    for (int i = 0; i < 200; i++) {
+    float glow = 0.0, last = 0.0;
+    for (int i = 0; i < 130; i++) {
         float r2 = dot(p, p), r = sqrt(r2);
         if (r < 1.0) { eaten = true; break; }
         if ((r > 17.5 && dot(p, v) > 0.0) || tr < 0.02) break;
-        float dt = clamp(0.085 * r, 0.03, 0.8);
-        v += -1.5 * h2 * p / (r2 * r2 * r) * dt;
+        float dt = clamp(0.130 * r, 0.045, 1.2);                          // leapfrog: second order, so the steps can be long
+        v += -1.5 * h2 * p / (r2 * r2 * r) * (0.5 * (dt + last));
+        last = dt;
         float3 q = p + v * dt;
         glow += dt * exp(-abs(r - 1.5) * 5.0);
         float c0 = length(p.xz) - R, c1 = length(q.xz) - R;

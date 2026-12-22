@@ -53,17 +53,19 @@ static float cityHeight(Tile t, constant U& u) {
 fragment float4 fs_city(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 p = centred(in.uv, u.res);
     float3 col = float3(0.0);
-    // 2x2 rotated-grid AA: the tiling has detail at every scale
+    // 2x2 rotated-grid AA: the tiling has detail at every scale. The four samples also are the finite
+    // difference for the slopes, so each fold of the plane is used twice.
+    Tile ts[4];
+    float hs[4];
     for (int s = 0; s < 4; s++) {
-        float2 o = float2(float(s & 1) - 0.5, float(s >> 1) - 0.5);
-        o = rot2(0.46) * o * 1.1 / u.res.y;
-        float2 q = p + o;
-        float e = 2.5 / u.res.y;
-        Tile t = cityFold(cityMap(q, u));
-        float h = cityHeight(t, u);
-        float hx = cityHeight(cityFold(cityMap(q + float2(e, 0.0), u)), u) - h;
-        float hy = cityHeight(cityFold(cityMap(q + float2(0.0, e), u)), u) - h;
-        float3 n = normalize(float3(-hx, -hy, 0.22));
+        float2 o = rot2(0.46) * float2(float(s & 1) - 0.5, float(s >> 1) - 0.5) * 1.3 / u.res.y;
+        ts[s] = cityFold(cityMap(p + o, u));
+        hs[s] = cityHeight(ts[s], u);
+    }
+    float2 gr = rot2(0.46) * float2(hs[1] + hs[3] - hs[0] - hs[2], hs[2] + hs[3] - hs[0] - hs[1]) * (0.5 * 2.5 / 1.3);
+    float3 n = normalize(float3(-gr, 0.22));
+    for (int s = 0; s < 4; s++) {
+        Tile t = ts[s];
         float3 l = normalize(float3(cos(u.time * 0.6), sin(u.time * 0.6), 0.7));
         float dif = max(dot(n, l), 0.0);
         float spc = pow(max(dot(n, normalize(l + float3(0, 0, 1))), 0.0), 40.0);

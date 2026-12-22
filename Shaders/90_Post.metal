@@ -30,6 +30,17 @@ static float3 acesFit(float3 x) {
     return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), float3(0.0), float3(1.0));
 }
 
+// The SDR curve plus what it throws away: above mid grey the light keeps rising at a steady slope and
+// rolls off only at the brightest white the display can show right now. peak = 1 gives the SDR curve.
+static float3 hdrFit(float3 x, float peak) {
+    float room = max(peak - 1.0, 1e-3);
+    return acesFit(x) + room * (1.0 - exp(-0.95 * max(x - 0.6, float3(0.0)) / room)) * smoothstep(1.0, 1.05, peak);
+}
+// Scene colours are read as Display P3 on an HDR screen: greys stay put, saturated light reaches the edge
+// of the panel's gamut. Extended sRGB carries that as components below zero.
+static float3 wideGamut(float3 c) {
+    return float3(1.22494 * c.x - 0.22494 * c.y, -0.04206 * c.x + 1.04206 * c.y, -0.01964 * c.x - 0.07864 * c.y + 1.09828 * c.z);
+}
 fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant uchar* title [[buffer(1)]],
                         texture2d<float> hdr [[texture(0)]], texture2d<float> bloom [[texture(1)]]) {
     constexpr sampler smp(filter::linear, address::clamp_to_edge);
@@ -52,8 +63,8 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     col *= 1.0 - 0.75 * r2;
     col *= mask * (1.0 + u.trans * 5.0);
     col += float3(0.8, 0.9, 1.2) * u.trans * mask * 0.6;
-    float3 raw = col;
-    col = pow(acesFit(col * 1.15), float3(1.0 / 2.2));
+    float peak = max(u.edr, 1.0);
+    col = pow(max(hdrFit(max(col, float3(0.0)) * 1.15, peak), float3(0.0)), float3(1.0 / 2.2));
     // title card, chunky pixels, typed in then wiped
     float cell = 3.0;
     float2 tp = (float2(in.uv.x, in.uv.y) * u.res / (u.res.y / 540.0) - float2(32.0, 486.0)) / cell;
@@ -71,12 +82,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
         if (i == floor(max(shown, 0.0)) && shown < n && gmod(tp.x, 6.0) < 5.0) col = float3(1.0);
     }
     col += (hash21(in.uv * u.res + fract(u.time * 7.13) * 311.0) - 0.5) * 0.028;
-    col = clamp(col, float3(0.0), float3(1.0));
-    if (u.edr > 0.5) {
-        // extended-linear output: SDR white stays 1, whatever the tonemapper squeezed goes into the headroom
-        float peak = max(raw.x, max(raw.y, raw.z));
-        float over = smoothstep(1.2, 7.0, peak);
-        col = pow(col, float3(2.2)) * (1.0 + (u.edr - 1.0) * over);
-    }
-    return float4(col, 1.0);
+    if (u.edr < 0.5) return float4(clamp(col, float3(0.0), float3(1.0)), 1.0);
+    col = pow(max(col, float3(0.0)), float3(2.2));                          // extended linear, 1 = SDR white
+    return float4(mix(col, wideGamut(col), smoothstep(1.0, 1.25, peak)), 1.0);
 }

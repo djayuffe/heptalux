@@ -67,7 +67,8 @@ roll-up with Chapman emission layers over a landscape cut by stream-power erosio
 
 Every frame is rendered 1 to 8 times at different sub-pixel offsets and instants inside a 180 degree shutter, which gives antialiasing
 and motion blur together. The count follows the GPU time of each scene; resolution only drops below 100 % when one sample is too much.
-On an XDR or HDR display highlights go above SDR white.
+On an XDR or HDR display highlights use the whole headroom, up to 8 x SDR white, and colours the whole Display P3 gamut (`H` compares with SDR).
+Without `--fps`, a scene runs at the full refresh rate of a ProMotion display where the GPU allows it, otherwise at 60.
 
 Rays in Glass Reef, 120-Cell and Fivefold Sea start from a 640 x 360 cone-marching pre-pass; the gem in Prism Engine is cut analytically.
 
