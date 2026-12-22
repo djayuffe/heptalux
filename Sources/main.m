@@ -1,9 +1,9 @@
 // HEPTALUX host: window, Metal frame graph, audio, input. Built with -fobjc-arc.
-#import <AVFoundation/AVFoundation.h>
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 #import <QuartzCore/QuartzCore.h>
+#include "AudioOut.h"
 #include "Synth.h"
 
 // Mirrors `struct U` in 00_Common.metal: 24 packed floats.
@@ -389,9 +389,8 @@ static void selftest(Renderer *r, NSString *dir) {
 
 @implementation DemoView {
     Renderer *_r;
-    AVAudioEngine *_engine;
     dispatch_semaphore_t _inFlight;
-    double _clock, _last, _simDebt, _gpu, _scaleTime, _statTime, _audioTry, _fps;
+    double _clock, _last, _simDebt, _gpu, _scaleTime, _statTime, _pollTime, _fps, _floor, _offset;
     float _mx, _my, _gx, _gy;
     int _frames;
     BOOL _halt, _muted, _loop;
@@ -405,29 +404,11 @@ static void selftest(Renderer *r, NSString *dir) {
     self.colorPixelFormat = MTLPixelFormatBGRA8Unorm;
     self.framebufferOnly = YES;
     self.preferredFramesPerSecond = fps;
-    [self startAudio];
+    _offset = [[NSUserDefaults standardUserDefaults] doubleForKey:@"avOffset"];
     hx_set_gain(mute ? 0.0f : 0.85f);
     [self seek:hx_scene_start(scene)];
     self.delegate = self;
     return self;
-}
-
-- (void)startAudio {
-    _engine = [AVAudioEngine new];
-    double rate = [_engine.outputNode outputFormatForBus:0].sampleRate;
-    if (rate < 8000) rate = 48000;
-    hx_start(rate);
-    AVAudioFormat *fmt = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:rate channels:2];
-    AVAudioSourceNode *node = [[AVAudioSourceNode alloc] initWithFormat:fmt
-        renderBlock:^OSStatus(BOOL *silence, const AudioTimeStamp *ts, AVAudioFrameCount n, AudioBufferList *out) {
-            (void)silence; (void)ts;
-            if (out->mNumberBuffers == 2) hx_render((int)n, (float *)out->mBuffers[0].mData, (float *)out->mBuffers[1].mData);
-            return noErr;
-        }];
-    [_engine attachNode:node];
-    [_engine connect:node to:_engine.mainMixerNode format:fmt];
-    NSError *e = nil;
-    if (![_engine startAndReturnError:&e]) fprintf(stderr, "no audio: %s\n", e.localizedDescription.UTF8String);
 }
 
 - (BOOL)acceptsFirstResponder { return YES; }
@@ -435,7 +416,8 @@ static void selftest(Renderer *r, NSString *dir) {
 - (void)seek:(double)t {
     double L = hx_length();
     _clock = t - floor(t / L) * L + 1e-6;
-    hx_seek(_clock);
+    _floor = _clock;  // never show the previous scene while the output latency drains
+    ao_seek(_clock);
 }
 
 - (void)advance {
@@ -447,19 +429,17 @@ static void selftest(Renderer *r, NSString *dir) {
     if (_halt) return;
     int before = sceneAt(_clock);
     _clock += dt;
-    if (_engine.isRunning) {
-        // follow the sound card smoothly, jump only when far off
-        double err = hx_position() - _engine.outputNode.presentationLatency - _clock;
-        if (fabs(err) < 0.25) _clock += err * 0.06;
-        else if (fabs(err) < hx_length() * 0.5) _clock += err;
-    } else if (now - _audioTry > 1.0) {  // output device changed: restart
-        _audioTry = now;
-        hx_seek(_clock);
-        [_engine startAndReturnError:nil];
+    if (now - _pollTime > 1.0) { _pollTime = now; ao_poll(); }
+    double heard = ao_clock(), L = hx_length();
+    if (heard >= 0) {  // follow what the speakers play: slide when close, jump when far off
+        double err = heard + _offset - _clock;
+        err -= L * round(err / L);
+        _clock += fabs(err) < 0.25 ? err * 0.06 : err;
     }
-    if (_clock < 0) _clock = 0;
-    if (_loop && (_clock >= hx_scene_start(before + 1))) [self seek:hx_scene_start(before)];
-    else if (_clock >= hx_length()) _clock -= hx_length();
+    if (_loop && _clock >= hx_scene_start(before + 1)) [self seek:hx_scene_start(before)];
+    else if (_clock >= L) { _clock -= L; _floor = 0; }
+    if (_clock < _floor) _clock = _floor;
+    else if (_clock > _floor + 3.0) _floor = 0;
     _simDebt = fmin(_simDebt + dt * 120.0, 6.0);
 }
 
@@ -542,6 +522,11 @@ static void selftest(Renderer *r, NSString *dir) {
     else if (c == 'f') [self.window toggleFullScreen:nil];
     else if (c == 'l') _loop = !_loop;
     else if (c == 'm') { _muted = !_muted; hx_set_gain(_muted ? 0.0f : 0.85f); }
+    else if (c == ',' || c == '.') {  // picture earlier / later against the sound, 10 ms a press
+        _offset = fmin(0.5, fmax(-0.5, _offset + (c == ',' ? 0.01 : -0.01)));
+        [[NSUserDefaults standardUserDefaults] setDouble:_offset forKey:@"avOffset"];
+        fprintf(stderr, "picture %+.0f ms against the sound\n", -_offset * 1000.0);
+    }
     else if (c == 'r') {
         NSString *err = [_r reload];
         fprintf(stderr, "%s\n", err ? [@"reload failed, keeping the old shaders:\n" stringByAppendingString:err].UTF8String : "shaders reloaded");
@@ -561,7 +546,7 @@ int main(int argc, const char **argv) {
     @autoreleasepool {
         int scene = 0, fps = 60;
         BOOL windowed = NO, mute = NO, loop = NO;
-        NSString *res = [NSBundle mainBundle].resourcePath, *test = nil;
+        NSString *res = [NSBundle mainBundle].resourcePath, *test = nil, *device = nil;
         for (int i = 1; i < argc; i++) {
             NSString *a = @(argv[i]), *v = i + 1 < argc ? @(argv[i + 1]) : nil;
             if ([a isEqualToString:@"--loop"]) loop = YES;
@@ -570,17 +555,21 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--scene"] && v.intValue >= 1 && v.intValue <= HX_SCENES) { scene = v.intValue - 1; i++; }
             else if ([a isEqualToString:@"--fps"] && v.intValue >= 24 && v.intValue <= 240) { fps = v.intValue; i++; }
             else if ([a isEqualToString:@"--resources"] && v) { res = v; i++; }
+            else if ([a isEqualToString:@"--device"] && v) { device = v; i++; }
+            else if ([a isEqualToString:@"--list-devices"]) { ao_list(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
                 printf("heptalux [--scene 1-12] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
+                       "         [--device NAME]      play on this output instead of the system default\n"
+                       "         [--list-devices]     print output devices, then exit\n"
                        "         [--selftest OUTDIR]  render each scene to PNG with GPU timings, then exit\n");
                 return [a isEqualToString:@"--help"] ? 0 : 1;
             }
         }
-        id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-        if (!device) die(@"no Metal device");
-        Renderer *r = [[Renderer alloc] initWithDevice:device resources:res];
+        id<MTLDevice> gpu = MTLCreateSystemDefaultDevice();
+        if (!gpu) die(@"no Metal device");
+        Renderer *r = [[Renderer alloc] initWithDevice:gpu resources:res];
         if (test) { selftest(r, test); return 0; }
 
         NSApplication *app = [NSApplication sharedApplication];
@@ -594,6 +583,7 @@ int main(int argc, const char **argv) {
         w.releasedWhenClosed = NO;
         w.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
         w.title = @"HEPTALUX";
+        ao_start(device.UTF8String);
         DemoView *v = [[DemoView alloc] initWithFrame:f renderer:r scene:scene fps:fps mute:mute loop:loop];
         w.contentView = v;
         [w center];

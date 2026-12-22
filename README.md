@@ -30,11 +30,17 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 F full screen, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Options
-`--scene N --loop --window --mute --fps N --resources DIR --selftest DIR`
+`--scene N --loop --window --mute --fps N --device NAME --list-devices --resources DIR --selftest DIR`
+
+## Sound output
+Follows the system default output, including changes while running. Multi-Output Devices play on every member; on aggregate
+devices the stereo pair is repeated on every channel pair. The picture is timed to the member with the highest reported latency.
+If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.` (later), 10 ms a press. The setting is remembered.
 
 ## Layout
 - `Sources/Synth.c`: the engine and all tunes. A tune is one row in the table `T`; `hx_sync` derives the visual sync from the same row, so changing the music changes the picture.
-- `Sources/main.m`: window, frame graph, audio, input.
+- `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
+- `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
 - `Resources/scroller.txt`: text for scene 1.
 

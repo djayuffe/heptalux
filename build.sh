@@ -10,8 +10,8 @@ APP=build/Heptalux.app
 BIN=$APP/Contents/MacOS/heptalux
 RES=$APP/Contents/Resources
 mkdir -p "$APP/Contents/MacOS" "$RES/Shaders" build/live
-clang -O3 -std=gnu11 -Wall -mmacosx-version-min=12.0 -fobjc-arc -x objective-c Sources/main.m -x c Sources/Synth.c \
-    -framework AppKit -framework Metal -framework MetalKit -framework AVFoundation -framework QuartzCore -o "$BIN"
+clang -O3 -std=gnu11 -Wall -mmacosx-version-min=12.0 -fobjc-arc -x objective-c Sources/main.m -x c Sources/Synth.c Sources/AudioOut.c \
+    -framework AppKit -framework Metal -framework MetalKit -framework AudioToolbox -framework CoreAudio -framework CoreFoundation -framework QuartzCore -o "$BIN"
 cp Shaders/*.metal "$RES/Shaders/"
 cp Resources/scroller.txt "$RES/"
 cat > "$APP/Contents/Info.plist" <<'P'
@@ -22,7 +22,7 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>heptalux</string>
 <key>CFBundleIdentifier</key><string>no.djayuffe.heptalux</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.0</string>
+<key>CFBundleShortVersionString</key><string>2.1</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
