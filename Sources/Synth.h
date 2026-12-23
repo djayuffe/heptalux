@@ -4,7 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define HX_SCENES 35
+#define HX_SCENES 36
 #define HX_HIST 128          /* sync history length */
 #define HX_HIST_RATE 40.0    /* entries per second  */
 

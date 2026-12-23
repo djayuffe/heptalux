@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Thirty-five beat-synced Metal effects, each with its own synthesised tune. 18:45, loops. No assets, no dependencies.
+Thirty-six beat-synced Metal effects, each with its own synthesised tune. 19:26, loops. No assets, no dependencies.
 
-![Scenes 1-35](docs/preview.jpg)
+![Scenes 1-36](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -46,10 +46,11 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 32 | Concrete | A city of cubes blown apart and put back every eight beats, in the farbrausch spirit | 134, G minor, filtered techno |
 | 33 | Operators | A 64k-style operator graph builds its texture live, one operator every two beats | 128, F minor, chip |
 | 34 | Solar Storm | A Sun run by a plasma solver: tubes of twisted field rise, flares and mass ejections follow; seen through nine instruments, a cut every two bars | 126, C sharp minor, slow giant over a fast floor |
-| 35 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 35 | Garden of Hours | Time tied in a knot: every flower lives one year of twelve beats, and what date it is depends on where it stands around the thread | 104 in 3/4, F major, music box |
+| 36 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y pick 25-35. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U pick 25-36. Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
@@ -90,6 +91,9 @@ Beris-Edwards nematodynamics). As far as a web search in December 2026 could tel
 Solar Storm (8.1) is taken from the separate SOLARSTORM simulator. No eruption is scripted: only the times at which flux tubes rise are chosen, so that the solver's answer
 tends to fall on the cut. Tubes are several times larger than real active regions, and penumbra and spicules are drawn detail steered by the solved field.
 
+Garden of Hours (8.2): the date is the phase of a complex polynomial on the 3-sphere whose zero line is a knot. That fibration (Milnor, 1968), its rotating Seifert surfaces and
+per-object time offsets are all known; using the first as the clock of a living scene, with the knot retied on the way, is what three web searches in December 2026 did not find anywhere.
+
 ## Options
 `--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR`
 
@@ -103,5 +107,5 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 35.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 36.
 

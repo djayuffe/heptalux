@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.2.0
+- Garden of Hours (35): a garden where time itself is knotted, with its own tune in 3/4; key Y. Last Raster is now 36, key U
+- Concrete: the city is kept as a distance volume plus a table of cubes, rebuilt on the GPU every frame; half the steps per ray and no trigonometry inside the loop
+
 ## 8.1.0
 - Solar Storm (34): the SOLARSTORM plasma solver as a scene with its own tune; two eruptions, nine instruments, a cut every two bars; key T. Last Raster is now 35, key Y
 - Concrete: tower data is looked up once per block, rays jump over roofs, cubes are tested against a sphere before any trigonometry. Same geometry, checked against a brute-force tracer; far walls that used to go missing are back

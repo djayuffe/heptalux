@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, thirty-five tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, thirty-six tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -285,7 +285,15 @@ static const Tune T[HX_SCENES] = {
  L_SOFT,64,{12,H,H,H,H,H,H,H, 15,H,H,H,19,H,H,H, 20,H,H,H,H,H,19,H, 15,H,H,H,12,H,H,H,
             14,H,H,H,H,H,H,H, 19,H,H,H,22,H,H,H, 24,H,H,H,H,H,22,H, 19,H,H,H,17,H,14,H}, .16f,
  .17f,.055f,.75f,.6f,1.1f,.6f, {0,4,2,2,4,0,2,4}},
-/* 35 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 35 GARDEN OF HOURS: 104 in 3/4, F major, a music box; twelve beats a year, one chord a season */
+{104,3,24,-4,1, {{0,MA7},{5,MA7},{-3,MI7},{-5,SUS}},
+ {S1(0),S1(8),S2(4,8),S1(10),S4(2,5,7,11)}, {.75f,.30f,.45f,.3f,.30f}, 43,6.0f,
+ B_SUB,{0,H,H,R, 7,H,R,R, 12,H,7,R}, 300,0,.6f,.42f,
+ A_BELL,36,EIGHTHS,.13f,
+ L_BELL,48,{16,H,H,H,14,H,11,H,H,H,7,H, 12,H,H,H,H,H,16,H,H,H,19,H,
+            15,H,H,H,12,H,10,H,H,H,7,H, 14,H,H,H,H,H,H,H,12,H,11,H}, .17f,
+ .22f,.045f,.75f,.62f,1.2f,.75f, {4,8,4,8,8,1,0,2}},
+/* 36 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -296,7 +304,7 @@ static const Tune T[HX_SCENES] = {
 };
 /* loudness trims, measured */
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
-    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.84f};
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
