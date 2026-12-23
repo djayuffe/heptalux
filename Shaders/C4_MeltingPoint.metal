@@ -1,8 +1,8 @@
-// 31. MELTING POINT - a corner of a crystal, 72 cubes along each edge. Heat lifts cubes off and sets them
+// 31. MELTING POINT - a corner of a crystal, 96 cubes along each edge. Heat lifts cubes off and sets them
 // down again at random, and still the boundary between frozen and molten settles on one perfect curve: the
 // arctic circle theorem. The state is a table of column heights that never increase along x or y; each
 // step redraws half of them, uniformly between what their neighbours allow.
-constant int MN = 72;
+constant int MN = 96;
 static float meltAt(device const float2* c, int x, int y) {                  // the walls: full behind, empty in front
     if (x < 0 || y < 0) return float(MN);
     if (x >= MN || y >= MN) return 0.0;

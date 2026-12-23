@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Thirty-two beat-synced Metal effects, each with its own synthesised tune. 17:05, loops. No assets, no dependencies.
+Thirty-four beat-synced Metal effects, each with its own synthesised tune. 18:07, loops. No assets, no dependencies.
 
-![Scenes 1-32](docs/preview.jpg)
+![Scenes 1-34](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -42,11 +42,13 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 28 | Time Mirror | Words dissolve into waves in liquid metal, then the wave equation runs backwards and the noise becomes the next word | 100, D dorian, palindromes |
 | 29 | Two Truths | 655 360 sparks that spell one word from the front, another from the side, and nothing from anywhere else | 110, E minor / G major |
 | 30 | Chimera | 147 456 coupled mirrors under one rule: part falls into step, part never does | 132, B minor, on and off the grid |
-| 31 | Melting Point | Random melting of a crystal of 72 cubes a side; the frozen rim settles on the arctic curve | 84, C minor, cracking ice |
-| 32 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 31 | Melting Point | Random melting of a crystal of 96 cubes a side; the frozen rim settles on the arctic curve | 84, C minor, cracking ice |
+| 32 | Concrete | A city of cubes blown apart and put back every eight beats, in the farbrausch spirit | 134, G minor, filtered techno |
+| 33 | Operators | A 64k-style operator graph builds its texture live, one operator every two beats | 128, F minor, chip |
+| 34 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J pick 25-32. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T pick 25-34. Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
@@ -96,5 +98,5 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 32.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 34.
 

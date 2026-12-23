@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, thirty-two tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, thirty-four tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -262,7 +262,22 @@ static const Tune T[HX_SCENES] = {
  A_BELL,36,S4(1,3,6,9)|S2(11,14),.12f,
  L_BELL,32,{19,H,H,H,15,H,H,H, 14,H,H,12,H,H,H,H, 24,H,H,H,22,H,H,H, 19,H,H,H,H,H,17,H}, .16f,
  .22f,.045f,.75f,.55f,1.1f,.8f, {0,3,1,4,0,2,4,2}},
-/* 32 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 32 CONCRETE: 134, G minor, big filtered 64k techno */
+{134,4,18,-2,2, {{0,MIN},{0,MIN},{-4,MAJ},{3,MAJ}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),S2(7,15)}, {1,.8f,.35f,.6f,.35f}, 50,9.0f,
+ B_REESE,{0,H,0,R, 0,H,R,0, 0,H,3,R, 0,R,10,7}, 200,1600,.22f,.46f,
+ A_STAB,24,S4(0,3,6,11),.12f,
+ L_SUPER,64,{12,H,H,H,H,H,15,H, 14,H,H,H,10,H,H,H, 12,H,H,H,H,H,H,H, H,H,H,H,H,H,H,H,
+             20,H,H,H,H,H,19,H, 15,H,H,H,12,H,H,H, 14,H,H,H,H,H,H,H, 17,H,H,H,15,H,14,H}, .085f,
+ .10f,.07f,.75f,.55f,.9f,.4f, {0,2,1,2,4,0,2,6}},
+/* 33 OPERATORS: 128, F minor, one more layer for every operator */
+{128,4,16,-4,1, {{0,MI7},{-4,MA7},{-2,MAJ},{3,MAJ}},
+ {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S4(3,7,10,15)}, {1,.7f,.45f,.5f,.35f}, 49,8.0f,
+ B_PULSE,{0,R,0,12, R,0,R,0, 0,R,12,0, R,7,R,10}, 300,1500,.35f,.42f,
+ A_CHIP,24,ALL16,.085f,
+ L_PULSE,32,{12,H,H,15,H,H,19,H, 17,H,H,15,H,H,14,H, 12,H,H,19,H,H,22,H, 19,H,H,H,17,H,15,H}, .12f,
+ .11f,.06f,.75f,.5f,1.0f,.4f, {0,3,1,4,5,1,2,6}},
+/* 34 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -273,7 +288,7 @@ static const Tune T[HX_SCENES] = {
 };
 /* loudness trims, measured */
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
-    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.84f};
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;

@@ -80,9 +80,16 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float r2 = dot(c, c);
     float ca = (0.004 + 0.012 * u.snare + 0.03 * u.trans) * r2 * 2.0;
     float3 col;
+    // four neighbours, one render pixel away: restores the crispness that scaling and sampling took
+    float2 px = 1.0 / float2(float(hdr.get_width()), float(hdr.get_height()));
+    float3 n0 = hdr.sample(smp, uv + float2(px.x, 0.0)).xyz, n1 = hdr.sample(smp, uv - float2(px.x, 0.0)).xyz;
+    float3 n2 = hdr.sample(smp, uv + float2(0.0, px.y)).xyz, n3 = hdr.sample(smp, uv - float2(0.0, px.y)).xyz;
     col.x = hdr.sample(smp, 0.5 + c * (1.0 - ca)).x;
     col.y = hdr.sample(smp, uv).y;
     col.z = hdr.sample(smp, 0.5 + c * (1.0 + ca)).z;
+    float3 lo = min(col, min(min(n0, n1), min(n2, n3))), hi = max(col, max(max(n0, n1), max(n2, n3)));
+    float3 amount = sqrt(clamp(lo / max(hi, float3(1e-3)), float3(0.0), float3(1.0))) * 0.55;   // adaptive: strong in soft detail, none across hard edges
+    col = clamp(col + (col - 0.25 * (n0 + n1 + n2 + n3)) * amount, lo * 0.85, hi * 1.12);
     float3 bl = bloom.sample(smp, uv).xyz;
     col += bl * (0.16 + 0.05 * u.kick);
     col *= 1.0 - 0.75 * r2;

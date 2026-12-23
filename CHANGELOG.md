@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.0.0
+- Concrete (32) and Operators (33): two original scenes in the spirit of farbrausch, with tunes; Last Raster is now 34; keys K and T
+- Up to native resolution (the limit was 2560 x 1440): pixels come first, extra samples second
+- Contrast-adaptive sharpening after scaling
+- Ink Storm, Soap Opera and Nordlys carry their dye at 1920 x 1080, Melting Point has 96 cubes a side
+- Link-time optimisation and Apple-silicon tuning for the CPU side; the I overlay shows CPU (C) and GPU (G) time per frame
+
 ## 7.0.0
 - Time Mirror (28): words in liquid metal scatter into noise, time reverses, and the noise focuses into the next word
 - Two Truths (29): one cloud of sparks, two words, each readable from a single direction

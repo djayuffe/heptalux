@@ -21,13 +21,13 @@ _Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
        kGrains = 600000, kSilk = 1 << 20, kFire = 480000, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288, kJacobi = 16,
        SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21,
-       kFlakes = 9000, kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 31,
+       kFlakes = 9000, kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 33,
        SC_REEF = 6, SC_CELL = 9, SC_SEA = 15, SC_KNOT = 23, SC_QUANTUM = 24, SC_WINDOW = 25, SC_LIQUID = 26,
        kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, kPaneW = 512, kPaneH = 288, kWallW = 1024, kWallH = 576,
        kWallPhotons = 1 << 21, SC_FERRO = 1, SC_TUNNEL = 11, SC_NORD = 10, SC_BIO = 12, SC_SOLAR = 14,
        kOrb = 512, kLandW = 1024, kLandH = 768, kLandSteps = 1500, kSmokeW = 96, kSmokeH = 40, kSmokeD = 88, kBio = 64,
-       SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29, SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 72 };
-static const double kMaxPixels = 2560.0 * 1440.0;
+       SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29, SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 96, kDyeW = 1920, kDyeH = 1080 };
+static const double kMaxPixels = 3840.0 * 2400.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
                                             @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
                                             @"INK STORM", @"120-CELL", @"NORDLYS", @"BEAT TUNNEL",
@@ -35,13 +35,13 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
                                             @"POLES AND ZEROS", @"TURING SKIN", @"LASER HALL", @"INFINITE CLOCK",
                                             @"OTHER SIDE", @"SOAP OPERA", @"MIDNIGHT", @"KNOTTED LIGHT", @"QUANTUM SCROLLER",
                                             @"MAGIC WINDOW", @"LIVING LIQUID", @"TIME MIRROR", @"TWO TRUTHS",
-                                            @"CHIMERA", @"MELTING POINT", @"LAST RASTER"};
+                                            @"CHIMERA", @"MELTING POINT", @"CONCRETE", @"OPERATORS", @"LAST RASTER"};
 
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
 typedef struct { double scale; int spp; } Quality;
-static const Quality kLadder[] = {{.4, 1}, {.5, 1}, {.6, 1}, {.7, 1}, {.78, 1}, {.85, 1}, {.92, 1}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 6}, {1, 8}};
-enum { kLevels = sizeof kLadder / sizeof kLadder[0], kStart = 5 };
+static const Quality kLadder[] = {{.33, 1}, {.40, 1}, {.47, 1}, {.54, 1}, {.61, 1}, {.68, 1}, {.76, 1}, {.84, 1}, {.92, 1}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 6}, {1, 8}};
+enum { kLevels = sizeof kLadder / sizeof kLadder[0], kStart = 5 };  // scale is relative to the display's own pixels
 static double ladderCost(int i) { return kLadder[i].scale * kLadder[i].scale * kLadder[i].spp; }
 
 static int sceneAt(double t) {
@@ -120,7 +120,7 @@ static void die(NSString *s) {
     for (int i = 0; i < 2; i++) {
         _vel[i] = [self textureW:kInkW h:kInkH usage:rw];
         _prs[i] = [self textureW:kInkW h:kInkH usage:rw];
-        _dye[i] = [self textureW:kTrailW h:kTrailH usage:rw];
+        _dye[i] = [self textureW:kDyeW h:kDyeH usage:rw];
         _skin[i] = [self textureW:kSkinW h:kSkinH usage:rw];
         _wallTex[i] = [self textureW:kWallW h:kWallH usage:rw];
         _order[i] = [self textureW:kInkW h:kInkH usage:rw];
@@ -231,7 +231,7 @@ static void die(NSString *s) {
                                       @"fs_sandbg", @"fs_ink", @"fs_cell", @"fs_nordlys", @"fs_tunnel",
                                       @"fs_biolume", @"fs_loombg", @"fs_solar", @"fs_sea",
                                       @"fs_poles", @"fs_turing", @"fs_laser", @"fs_clock", @"fs_wormhole", @"fs_soap", @"fs_night",
-                                      @"fs_loombg", @"fs_quantum", @"fs_window", @"fs_liquid", @"fs_echo", @"fs_loombg", @"fs_chimera", @"fs_melt", @"fs_last"};
+                                      @"fs_loombg", @"fs_quantum", @"fs_window", @"fs_liquid", @"fs_echo", @"fs_loombg", @"fs_chimera", @"fs_melt", @"fs_concrete", @"fs_operators", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
@@ -643,7 +643,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     // even heat until bar 5, then the chill comes and goes: the frozen region breathes
     double bars = y.beat / 4.0;
     u.trans = bars < 4.0 ? 0.0f : (float)(5.0 * sin(2.0 * M_PI * (bars - 4.0) / 6.0));
-    for (int i = 0; i < steps * 12; i++) {
+    for (int i = 0; i < steps * 20; i++) {
         u.frame = (float)_simFrame++;
         [e setBytes:&u length:sizeof u atIndex:0];
         dispatchGrid(e, _melt, kMelt, kMelt);
@@ -733,7 +733,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         [e setTexture:_dye[_dyeIndex] atIndex:0];
         [e setTexture:_dye[1 - _dyeIndex] atIndex:1];
         [e setTexture:_vel[_velIndex] atIndex:2];
-        dispatchGrid(e, dye, kTrailW, kTrailH);
+        dispatchGrid(e, dye, kDyeW, kDyeH);
         _dyeIndex = 1 - _dyeIndex;
     }
     [e endEncoding];
@@ -977,7 +977,7 @@ static void selftest(Renderer *r, NSString *dir) {
     Renderer *_r;
     dispatch_semaphore_t _inFlight;
     double _clock, _last, _simDebt, _gpu, _scaleTime, _statTime, _pollTime, _fps, _floor, _offset;
-    double _late, _room;  // seconds from here to the glass, measured; eased display headroom
+    double _late, _room, _cpu;  // seconds from here to the glass, measured; eased display headroom
     int _fixedFps;        // from --fps; 0 = whatever the display can do, up to 120
     int _level[HX_SCENES], _cap, _showing;
     id _link;             // CADisplayLink on macOS 14 and later
@@ -1119,9 +1119,11 @@ static void selftest(Renderer *r, NSString *dir) {
     int w = (int)self.drawableSize.width, h = (int)self.drawableSize.height;
     if (w < 1 || h < 1) { [self advance]; return; }
     dispatch_semaphore_wait(_inFlight, DISPATCH_TIME_FOREVER);  // all waiting comes first, so the clock is read as late as possible
+    double cpu0;
     MTLRenderPassDescriptor *pass = self.currentRenderPassDescriptor;
     id<CAMetalDrawable> drawable = self.currentDrawable;
     if (!pass || !drawable) { dispatch_semaphore_signal(_inFlight); return; }
+    cpu0 = CACurrentMediaTime();  // CPU cost of a frame, without the wait for the display
     [self advance];
     [self adaptQuality];
     id<MTLCommandBuffer> cb = [_r commandBuffer];
@@ -1151,13 +1153,14 @@ static void selftest(Renderer *r, NSString *dir) {
     }];
     [cb presentDrawable:drawable];
     [cb commit];
+    _cpu += (CACurrentMediaTime() - cpu0 - _cpu) * 0.05;
 
     _frames++;
     if (_last - _statTime > 0.5) {
         int i = _showing;
         self.window.title = [NSString stringWithFormat:@"HEPTALUX  %d %@  %.0f fps  %.1f ms GPU  %dx%d  %d spp%@%@", i + 1, kNames[i],
                              _frames / (_last - _statTime), _gpu * 1000.0, _r.width, _r.height, _r.samples, _r.headroom > 1.01 ? [NSString stringWithFormat:@"  HDR %.1fx", _r.headroom] : @"", _loop ? @"  LOOP" : @""];
-        _r.info = _stats ? [NSString stringWithFormat:@"%.0f FPS %dP %dX %.1fMS HDR%.1f", _frames / (_last - _statTime), _r.height, _r.samples, _gpu * 1000.0, _r.headroom] : nil;
+        _r.info = _stats ? [NSString stringWithFormat:@"%.0fFPS %dP %dX G%.1f C%.1f H%.1f", _frames / (_last - _statTime), _r.height, _r.samples, _gpu * 1000.0, _cpu * 1000.0, _r.headroom] : nil;
         _frames = 0;
         _statTime = _last;
     }
@@ -1200,6 +1203,8 @@ static void selftest(Renderer *r, NSString *dir) {
     if (c == 'b') go = 29;
     if (c == 'n') go = 30;
     if (c == 'j') go = 31;
+    if (c == 'k') go = 32;
+    if (c == 't') go = 33;
     if (e.modifierFlags & NSEventModifierFlagShift)
         for (int i = 0; i < 9; i++) if (e.keyCode == row[i]) go = 15 + i;
     if (go >= 0) [self seek:hx_scene_start(go)];
