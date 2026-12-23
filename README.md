@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Twenty-eight beat-synced Metal effects, each with its own synthesised tune. 14:44, loops. No assets, no dependencies.
+Thirty-two beat-synced Metal effects, each with its own synthesised tune. 17:05, loops. No assets, no dependencies.
 
-![Scenes 1-28](docs/preview.jpg)
+![Scenes 1-32](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -39,10 +39,14 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 25 | Quantum Scroller | The scroll text is a potential wall in a live Schroedinger equation; drums fire electron packets at it | 118, D minor, glitch |
 | 26 | Magic Window | Words written only by light refracted through a clear pane that is re-ground every bar | 92, A flat, one word a bar |
 | 27 | Living Liquid | Active nematic turbulence with half-turn defects that are born, race and annihilate | 136, F# minor, broken techno |
-| 28 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 28 | Time Mirror | Words dissolve into waves in liquid metal, then the wave equation runs backwards and the noise becomes the next word | 100, D dorian, palindromes |
+| 29 | Two Truths | 655 360 sparks that spell one word from the front, another from the side, and nothing from anywhere else | 110, E minor / G major |
+| 30 | Chimera | 147 456 coupled mirrors under one rule: part falls into step, part never does | 132, B minor, on and off the grid |
+| 31 | Melting Point | Random melting of a crystal of 72 cubes a side; the frozen rim settles on the arctic curve | 84, C minor, cracking ice |
+| 32 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G pick 25-28. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J pick 25-32. Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
@@ -51,6 +55,8 @@ Nothing is pre-rendered: no textures, meshes, samples or video.
 | Technique | Scenes |
 |---|---|
 | Persistent compute simulation | Mycelium (agents), Singing Sand (grains), Ink Storm (fluid with pressure solve), Turing Skin (Gray-Scott), Quantum Scroller (2D Schroedinger, 1 440 steps/s), Living Liquid (Q-tensor + incompressible flow), Magic Window (Poisson solver) |
+| Reversible simulation | Time Mirror (leapfrog waves; swapping two buffers turns time round. Two seas run at once and are cross-faded while both are noise) |
+| Statistical physics | Melting Point (lozenge tilings, heat-bath Glauber dynamics; found by bisection, 17 looks per pixel), Chimera (non-locally coupled phase oscillators with a small spread of speeds) |
 | Fluid simulation as input | Soap Opera (film thickness) |
 | GPU photon mapping | Prism Engine (1 million spectral photons per frame), Magic Window (2 million, Snell's law on the solved surface) |
 | Integrated light paths | Raster Horizon (Schwarzschild, Doppler and gravitational shift), Other Side (Ellis wormhole) |
@@ -74,7 +80,8 @@ Low Power Mode limits macOS to 60 Hz. `--display` prints refresh rate and HDR he
 Rays in Glass Reef, 120-Cell and Fivefold Sea start from a 640 x 360 cone-marching pre-pass; the gem in Prism Engine is cut analytically.
 
 Scenes 24-27 rest on published science (Kedia et al. 2013 for the light knots, Visscher's leapfrog, caustic design by Poisson equation,
-Beris-Edwards nematodynamics). As far as a web search in December 2026 could tell, none of them had been used this way in a demo.
+Beris-Edwards nematodynamics). As far as a web search in December 2026 could tell, none of them had been used this way in a demo. The same goes for the four scenes new in 7.0: their mathematics is published
+(time-reversed waves, anamorphosis, chimera states, the arctic circle theorem), and no demo, shader or visualiser doing this with it turned up.
 
 ## Options
 `--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR`
@@ -89,5 +96,5 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 28.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 32.
 

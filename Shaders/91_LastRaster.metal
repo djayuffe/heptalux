@@ -1,4 +1,4 @@
-// 28. LAST RASTER - the sign-off. A sine scroller in solid cubes over a mirror floor,
+// 32. LAST RASTER - the sign-off. A sine scroller in solid cubes over a mirror floor,
 // with raster bars that move in whole scanlines, as they should.
 static float3 rasterSky(float3 rd, constant U& u, constant float4* hist) {
     const int ramps[24] = { 9, 2, 8, 10, 7, 1, 7, 10,   6, 11, 4, 14, 3, 1, 3, 14,   0, 9, 5, 13, 1, 13, 5, 9 };

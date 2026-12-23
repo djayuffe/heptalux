@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.0.0
+- Time Mirror (28): words in liquid metal scatter into noise, time reverses, and the noise focuses into the next word
+- Two Truths (29): one cloud of sparks, two words, each readable from a single direction
+- Chimera (30): a wall of coupled mirrors where order and chaos coexist
+- Melting Point (31): a melting crystal whose frozen rim obeys the arctic circle theorem
+- Four new tunes; Last Raster is now scene 32; keys V B N J pick 29-32
+
 ## 6.2.1
 - 120 Hz on every scene: frames are paced by the display itself (CADisplayLink, macOS 14+) and the rate is never lowered; resolution and samples adapt instead. 6.2.0 left most scenes at 60
 - At 100 Hz and up, neighbouring frames sample different points of each pixel, so the eye sees twice the anti-aliasing
