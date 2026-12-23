@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Thirty-four beat-synced Metal effects, each with its own synthesised tune. 18:07, loops. No assets, no dependencies.
+Thirty-five beat-synced Metal effects, each with its own synthesised tune. 18:45, loops. No assets, no dependencies.
 
-![Scenes 1-34](docs/preview.jpg)
+![Scenes 1-35](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -45,10 +45,11 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 31 | Melting Point | Random melting of a crystal of 96 cubes a side; the frozen rim settles on the arctic curve | 84, C minor, cracking ice |
 | 32 | Concrete | A city of cubes blown apart and put back every eight beats, in the farbrausch spirit | 134, G minor, filtered techno |
 | 33 | Operators | A 64k-style operator graph builds its texture live, one operator every two beats | 128, F minor, chip |
-| 34 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 34 | Solar Storm | A Sun run by a plasma solver: tubes of twisted field rise, flares and mass ejections follow; seen through nine instruments, a cut every two bars | 126, C sharp minor, slow giant over a fast floor |
+| 35 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T pick 25-34. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y pick 25-35. Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
@@ -59,6 +60,7 @@ Nothing is pre-rendered: no textures, meshes, samples or video.
 | Persistent compute simulation | Mycelium (agents), Singing Sand (grains), Ink Storm (fluid with pressure solve), Turing Skin (Gray-Scott), Quantum Scroller (2D Schroedinger, 1 440 steps/s), Living Liquid (Q-tensor + incompressible flow), Magic Window (Poisson solver) |
 | Reversible simulation | Time Mirror (leapfrog waves; swapping two buffers turns time round. Two seas run at once and are cross-faded while both are noise) |
 | Statistical physics | Melting Point (lozenge tilings, heat-bath Glauber dynamics; found by bisection, 17 looks per pixel), Chimera (non-locally coupled phase oscillators with a small spread of speeds) |
+| Magnetohydrodynamics | Solar Storm (resistive MHD on 96^3 cells, 60 steps/s, B from a vector potential; 393 216 plasma tracers that cool, condense and rain back; granules that stop where the field is strong) |
 | Fluid simulation as input | Soap Opera (film thickness) |
 | GPU photon mapping | Prism Engine (1 million spectral photons per frame), Magic Window (2 million, Snell's law on the solved surface) |
 | Integrated light paths | Raster Horizon (Schwarzschild, Doppler and gravitational shift), Other Side (Ellis wormhole) |
@@ -71,7 +73,7 @@ Nothing is pre-rendered: no textures, meshes, samples or video.
 Since 6.1 the scenes that used to be modelled for looks run their own equations too: Rosensweig spikes as a Swift-Hohenberg equation under a
 dipole field (Ferro Heart), Kuramoto-Sivashinsky granules, traced magnetic field lines and a field-rooted corona (Solar Forge), E x B charge-sheet
 roll-up with Chapman emission layers over a landscape cut by stream-power erosion (Nordlys), 3D smoke (Laser Hall) and light diffusion in a
-64^3 grid (Biolume). They are reduced models, not full MHD: colours, gains and time scales are still set by eye.
+64^3 grid (Biolume). These older ones are reduced models, not full MHD: colours, gains and time scales are still set by eye.
 
 Every frame is rendered 1 to 8 times at different sub-pixel offsets and instants inside a 180 degree shutter, which gives antialiasing
 and motion blur together. The count follows the GPU time of each scene; resolution only drops below 100 % when one sample is too much.
@@ -84,6 +86,9 @@ Rays in Glass Reef, 120-Cell and Fivefold Sea start from a 640 x 360 cone-marchi
 Scenes 24-27 rest on published science (Kedia et al. 2013 for the light knots, Visscher's leapfrog, caustic design by Poisson equation,
 Beris-Edwards nematodynamics). As far as a web search in December 2026 could tell, none of them had been used this way in a demo. The same goes for the four scenes new in 7.0: their mathematics is published
 (time-reversed waves, anamorphosis, chimera states, the arctic circle theorem), and no demo, shader or visualiser doing this with it turned up.
+
+Solar Storm (8.1) is taken from the separate SOLARSTORM simulator. No eruption is scripted: only the times at which flux tubes rise are chosen, so that the solver's answer
+tends to fall on the cut. Tubes are several times larger than real active regions, and penumbra and spicules are drawn detail steered by the solved field.
 
 ## Options
 `--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR`
@@ -98,5 +103,5 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 34.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 35.
 

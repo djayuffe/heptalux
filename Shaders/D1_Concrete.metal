@@ -7,16 +7,16 @@ static float concTower(float2 b) {                                          // s
     if (gmod(b.y, 5.0) < 1.5) return 0.0;                                      // the avenue
     return h < 0.12 ? 0.0 : floor(5.0 + 24.0 * h * h + 6.0 * hash21(b * 1.7 + 9.0));
 }
-static bool concSolid(float3 c) {
-    if (c.y < 0.0) return false;
-    float2 b = floor(c.xz / 8.0), l = c.xz - b * 8.0;
-    if (l.x > 5.5 || l.y > 5.5) return false;
-    float h = concTower(b);
-    if (c.y >= h) return false;
-    float k = hash21(b + 21.0);
+static bool concFilled(float3 c, float2 b, float h, float k) {               // h, k: height and style of the tower on block b
+    float2 l = c.xz - b * 8.0;
+    if (c.y < 0.0 || c.y >= h || l.x > 5.5 || l.y > 5.5) return false;
     if (k > 0.55 && gmod(c.y, 6.0) > 4.5 && min(min(l.x, l.y), min(5.0 - l.x, 5.0 - l.y)) < 0.5) return false;   // open storeys
     if (k < 0.35 && c.y > h * 0.6 && l.x > 2.5) return false;                 // set-back
     return true;
+}
+static bool concSolid(float3 c) {
+    float2 b = floor(c.xz / 8.0);
+    return concFilled(c, b, concTower(b), hash21(b + 21.0));
 }
 static Blast concBlast(constant U& u) {
     float n = floor(u.beat / 8.0), p = u.beat - n * 8.0;
@@ -26,12 +26,13 @@ static Blast concBlast(constant U& u) {
     b.r = 13.0 * smoothstep(0.0, 1.0, 1.0 - exp(-p * 1.1)) * (1.0 - smoothstep(6.6, 8.0, p));
     return b;
 }
-// The cube of one cell: half size (0 = empty), offset and turn.
-static float concCube(float3 c, Blast b, constant U& u, thread float3& off, thread float2& turn) {
-    float r = length(c + 0.5 - b.at), w = clamp((b.r - r) * 0.45 + 0.6, 0.0, 1.0), h = hash31(c + 0.5);
-    off = float3(0.0); turn = float2(0.0);
-    if (concSolid(c)) {
-        if (w <= 0.0) return 0.5;
+// The cube of one cell: half size (0 = empty), phase of its drift (0 = none) and turn. No trigonometry here: most rays miss.
+static float concCube(float3 c, bool solid, Blast b, constant U& u, thread float& drift, thread float2& turn) {
+    float r = length(c + 0.5 - b.at), w = clamp((b.r - r) * 0.45 + 0.6, 0.0, 1.0);
+    if (solid && w <= 0.0) return 0.5;
+    if (!solid && (c.y < 0.0 || r >= b.r * 1.35)) return 0.0;
+    float h = hash31(c + 0.5);
+    if (solid) {
         float s = 0.5 * (1.0 - w) + 0.30 * w * step(0.45, h) * (1.0 - smoothstep(0.55, 1.0, w) * 0.55);
         if (w > 0.95 && h < 0.45) return 0.0;
         turn = w * (h - 0.5) * float2(5.0, 7.0);
@@ -41,7 +42,7 @@ static float concCube(float3 c, Blast b, constant U& u, thread float3& off, thre
     if (e <= 0.0 || c.y < 0.0 || h > 0.16 * e * (1.0 - r / 20.0)) return 0.0;     // rubble in flight
     float a = u.time * (0.6 + h * 9.0) + h * 90.0;
     turn = float2(a, a * 0.7);
-    off = 0.2 * float3(sin(a * 0.7), cos(a * 0.5), sin(a * 0.9));
+    drift = a;
     return 0.07 + 1.1 * h;
 }
 struct ConcHit { float t; float3 n; float3 c; float half1; };
@@ -52,12 +53,39 @@ static ConcHit concTrace(float3 ro, float3 rd, float tmax, int steps, Blast b, c
     float t = 0.0;
     if (ro.y > 37.0) { if (rd.y >= 0.0) return o; t = (ro.y - 37.0) * inv.y; }     // nothing is higher
     float3 p = ro + rd * t, c = floor(p), side = t + (sg * (c - p) + sg * 0.5 + 0.5) * inv;
+    float2 blk = float2(1e6);
+    float high = 0.0, style = 0.0, reach = max(b.r * 1.35, b.r + 1.4);
+    bool busy = false;
     for (int i = 0; i < steps; i++) {
-        float3 off;
-        float2 turn;
-        float s = concCube(c, b, u, off, turn);
+        float2 now = floor(c.xz / 8.0);
+        if (now.x != blk.x || now.y != blk.y) {                              // a new block: look its tower up once
+            blk = now;
+            high = concTower(blk); style = hash21(blk + 21.0);
+            busy = length(max(abs(blk * 8.0 + 4.0 - b.at.xz) - 4.0, 0.0)) < reach;
+        }
+        if (!busy && c.y >= high) {                                          // over the roofs and out of the blast: straight to the next block or down to the roof
+            float2 bx = ((blk + 0.5 + 0.5 * sg.xz) * 8.0 - ro.xz) * sg.xz * inv.xz;
+            float ty = rd.y < 0.0 ? (ro.y - high) * inv.y : 1e9, tj = min(ty, min(bx.x, bx.y));
+            if (tj > tmax) break;
+            float3 q = floor(ro + rd * tj);
+            c = float3(clamp(q.x, blk.x * 8.0, blk.x * 8.0 + 7.0), rd.y < 0.0 ? clamp(q.y, high, c.y) : max(q.y, c.y), clamp(q.z, blk.y * 8.0, blk.y * 8.0 + 7.0));
+            if (tj == ty) c.y = high - 1.0;
+            else if (tj == bx.x) c.x = sg.x > 0.0 ? blk.x * 8.0 + 8.0 : blk.x * 8.0 - 1.0;
+            else c.z = sg.z > 0.0 ? blk.y * 8.0 + 8.0 : blk.y * 8.0 - 1.0;
+            side = (sg * (c - ro) + sg * 0.5 + 0.5) * inv;
+            if ((c.y > 37.0 && rd.y > 0.0) || (c.y < 0.0 && rd.y < 0.0)) break;
+            continue;
+        }
+        float drift = 0.0;
+        float2 turn = float2(0.0);
+        bool solid = concFilled(c, blk, high, style);
+        float s = !busy ? (solid ? 0.5 : 0.0) : concCube(c, solid, b, u, drift, turn);
         if (s > 0.01) {
-            float3 q = ro - c - 0.5 - off, d = rd;
+            float3 q = ro - c - 0.5, d = rd;
+            if (drift != 0.0) q -= 0.2 * float3(sin(drift * 0.7), cos(drift * 0.5), sin(drift * 0.9));
+            float along = dot(q, rd);
+            bool near1 = dot(q, q) - along * along < 3.01 * s * s;             // does the ray pass the cube's bounding sphere at all?
+            if (near1) {
             if (abs(turn.x) + abs(turn.y) > 1e-4) {
                 float2x2 m1 = rot2(turn.x), m2 = rot2(turn.y);
                 q.xz = m1 * q.xz; d.xz = m1 * d.xz; q.yz = m2 * q.yz; d.yz = m2 * d.yz;
@@ -70,6 +98,7 @@ static ConcHit concTrace(float3 ro, float3 rd, float tmax, int steps, Blast b, c
                 if (abs(turn.x) + abs(turn.y) > 1e-4) { nn.yz = rot2(-turn.y) * nn.yz; nn.xz = rot2(-turn.x) * nn.xz; }
                 o.t = n; o.n = nn; o.c = c; o.half1 = s;
                 return o;
+            }
             }
         }
         float m = min(side.x, min(side.y, side.z));
@@ -97,7 +126,7 @@ fragment float4 fs_concrete(VOut in [[stage_in]], constant U& u [[buffer(0)]], c
     float3 col = concSky(rd, sun);
     if (t < 95.0) {
         float3 x = ro + rd * t, nn = t == tg ? float3(0.0, 1.0, 0.0) : h.n, alb;
-        float grain = fbm3(x * 1.3) * 0.7 + 0.35 * vnoise(x * 11.0), glow = 0.0;
+        float grain = fbm3(x * 1.3) * 0.7 + 0.35 * (t < 45.0 ? vnoise(x * 11.0) : 0.5), glow = 0.0;
         if (t == tg) {
             float2 l = float2(gmod(x.x, 8.0), gmod(x.z, 8.0));
             float road = max(step(6.0, l.x), step(6.0, l.y));

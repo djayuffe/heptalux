@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, thirty-four tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, thirty-five tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -277,7 +277,15 @@ static const Tune T[HX_SCENES] = {
  A_CHIP,24,ALL16,.085f,
  L_PULSE,32,{12,H,H,15,H,H,19,H, 17,H,H,15,H,H,14,H, 12,H,H,19,H,H,22,H, 19,H,H,H,17,H,15,H}, .12f,
  .11f,.06f,.75f,.5f,1.0f,.4f, {0,3,1,4,5,1,2,6}},
-/* 34 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 34 SOLAR STORM: 126, C sharp minor, a slow giant over a fast floor */
+{126,4,20,4,2, {{0,MIN},{-4,MA7},{3,MAJ},{-2,SUS}},
+ {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S4(3,6,11,14)}, {1,.75f,.45f,.6f,.35f}, 46,7.5f,
+ B_REESE,{0,H,H,R, 0,H,R,12, 0,H,H,R, 7,H,10,R}, 170,1100,.30f,.46f,
+ A_PLUCK,24,ALL16,.085f,
+ L_SOFT,64,{12,H,H,H,H,H,H,H, 15,H,H,H,19,H,H,H, 20,H,H,H,H,H,19,H, 15,H,H,H,12,H,H,H,
+            14,H,H,H,H,H,H,H, 19,H,H,H,22,H,H,H, 24,H,H,H,H,H,22,H, 19,H,H,H,17,H,14,H}, .16f,
+ .17f,.055f,.75f,.6f,1.1f,.6f, {0,4,2,2,4,0,2,4}},
+/* 35 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -288,7 +296,7 @@ static const Tune T[HX_SCENES] = {
 };
 /* loudness trims, measured */
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
-    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.84f};
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;

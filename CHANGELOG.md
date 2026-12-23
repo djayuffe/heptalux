@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.1.0
+- Solar Storm (34): the SOLARSTORM plasma solver as a scene with its own tune; two eruptions, nine instruments, a cut every two bars; key T. Last Raster is now 35, key Y
+- Concrete: tower data is looked up once per block, rays jump over roofs, cubes are tested against a sphere before any trigonometry. Same geometry, checked against a brute-force tracer; far walls that used to go missing are back
+
 ## 8.0.0
 - Concrete (32) and Operators (33): two original scenes in the spirit of farbrausch, with tunes; Last Raster is now 34; keys K and T
 - Up to native resolution (the limit was 2560 x 1440): pixels come first, extra samples second

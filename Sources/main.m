@@ -21,12 +21,13 @@ _Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
        kGrains = 600000, kSilk = 1 << 20, kFire = 480000, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288, kJacobi = 16,
        SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21,
-       kFlakes = 9000, kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 33,
+       kFlakes = 9000, kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = 34,
        SC_REEF = 6, SC_CELL = 9, SC_SEA = 15, SC_KNOT = 23, SC_QUANTUM = 24, SC_WINDOW = 25, SC_LIQUID = 26,
        kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, kPaneW = 512, kPaneH = 288, kWallW = 1024, kWallH = 576,
        kWallPhotons = 1 << 21, SC_FERRO = 1, SC_TUNNEL = 11, SC_NORD = 10, SC_BIO = 12, SC_SOLAR = 14,
        kOrb = 512, kLandW = 1024, kLandH = 768, kLandSteps = 1500, kSmokeW = 96, kSmokeH = 40, kSmokeD = 88, kBio = 64,
-       SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29, SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 96, kDyeW = 1920, kDyeH = 1080 };
+       SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29, SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 96, kDyeW = 1920, kDyeH = 1080,
+       SC_STORM2 = 33, kSun = 96, kSunCells = 1024, kSunPlasma = 384 * 1024, kSunLines = 192 };
 static const double kMaxPixels = 3840.0 * 2400.0;
 static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @"HOPF LOOM", @"MYCELIUM",
                                             @"PRISM ENGINE", @"CURVED CITY", @"GLASS REEF", @"SINGING SAND",
@@ -35,7 +36,7 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
                                             @"POLES AND ZEROS", @"TURING SKIN", @"LASER HALL", @"INFINITE CLOCK",
                                             @"OTHER SIDE", @"SOAP OPERA", @"MIDNIGHT", @"KNOTTED LIGHT", @"QUANTUM SCROLLER",
                                             @"MAGIC WINDOW", @"LIVING LIQUID", @"TIME MIRROR", @"TWO TRUTHS",
-                                            @"CHIMERA", @"MELTING POINT", @"CONCRETE", @"OPERATORS", @"LAST RASTER"};
+                                            @"CHIMERA", @"MELTING POINT", @"CONCRETE", @"OPERATORS", @"SOLAR STORM", @"LAST RASTER"};
 
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
@@ -74,9 +75,13 @@ static void die(NSString *s) {
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _knot, _loops, _truths, _post, _postEDR;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _knot, _loops, _truths, _streak, _field, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
     id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _cone[4], _meter[2], _echo[4], _cast, _chimera[3], _melt, _trace, _quantum[4], _window[4], _nematic[2], _orbStep[2][2], _orbShow, _sunTrace, _erode, _landShow, _sky[2], _smoke[4], _bio[2], _ink[5];  // velocity, divergence, jacobi, project, dye
+    id<MTLComputePipelineState> _sun[11];
+    id<MTLBuffer> _sunV, _sunW, _sunA[2], _sunB, _sunSet;
+    id<MTLTexture> _sunFlow, _sunMag, _sunCells[2];
+    int _sunA0, _sunC0;
     id<MTLBuffer> _bins, _meterBuf, _sea[2], _postBuf, _crystal;
     int _echoCycle, _echoStep, _echoDir, _echoNow;
     unsigned _tick;
@@ -107,6 +112,13 @@ static void die(NSString *s) {
     _postBuf = [_device newBufferWithLength:kEchoW * kEchoH * 4 options:MTLResourceStorageModePrivate];
     _crystal = [_device newBufferWithLength:kMelt * kMelt * 8 options:MTLResourceStorageModePrivate];
     if (!_sea[0] || !_sea[1] || !_postBuf || !_crystal || !_bins || !_meterBuf) die(@"out of GPU memory");
+    NSUInteger cube = kSun * kSun * kSun * 16;
+    _sunV = [_device newBufferWithLength:cube options:MTLResourceStorageModePrivate];
+    _sunW = [_device newBufferWithLength:cube options:MTLResourceStorageModePrivate];
+    _sunB = [_device newBufferWithLength:cube options:MTLResourceStorageModePrivate];
+    for (int i = 0; i < 2; i++) _sunA[i] = [_device newBufferWithLength:cube options:MTLResourceStorageModePrivate];
+    _sunSet = [_device newBufferWithLength:1536 options:MTLResourceStorageModePrivate];  // parameters at 0, tubes at 256, view at 1024
+    if (!_sunV || !_sunW || !_sunB || !_sunA[0] || !_sunA[1] || !_sunSet) die(@"out of GPU memory");
     memset(_bins.contents, 0, 64 * 4);
     memset(_meterBuf.contents, 0, 16);
     _lineBuf = [device newBufferWithLength:kLines * kLineLen * 16 options:MTLResourceStorageModePrivate];
@@ -136,6 +148,9 @@ static void die(NSString *s) {
     }
     _orbTex = [self textureW:kOrb h:kOrb usage:rw];
     _land = [self textureW:kLandW h:kLandH usage:rw];
+    _sunFlow = [self volumeW:kSun h:kSun d:kSun];
+    _sunMag = [self volumeW:kSun h:kSun d:kSun];
+    for (int i = 0; i < 2; i++) _sunCells[i] = [self textureW:kSunCells h:kSunCells usage:rw];
     _airDiv = [self volumeW:kSmokeW h:kSmokeH d:kSmokeD];
     _flesh = [self volumeW:kBio h:kBio d:kBio];
     _psiTex = [self textureW:kQW h:kQH usage:rw];
@@ -231,7 +246,7 @@ static void die(NSString *s) {
                                       @"fs_sandbg", @"fs_ink", @"fs_cell", @"fs_nordlys", @"fs_tunnel",
                                       @"fs_biolume", @"fs_loombg", @"fs_solar", @"fs_sea",
                                       @"fs_poles", @"fs_turing", @"fs_laser", @"fs_clock", @"fs_wormhole", @"fs_soap", @"fs_night",
-                                      @"fs_loombg", @"fs_quantum", @"fs_window", @"fs_liquid", @"fs_echo", @"fs_loombg", @"fs_chimera", @"fs_melt", @"fs_concrete", @"fs_operators", @"fs_last"};
+                                      @"fs_loombg", @"fs_quantum", @"fs_window", @"fs_liquid", @"fs_echo", @"fs_loombg", @"fs_chimera", @"fs_melt", @"fs_concrete", @"fs_operators", @"fs_storm", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
@@ -257,6 +272,12 @@ static void die(NSString *s) {
     for (int i = 0; i < 28; i++) nk[i] = [self kernel:lib name:ns[i] error:&err];
     id<MTLRenderPipelineState> lp = [self pipe:lib vs:@"vs_sun" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> tp = [self pipe:lib vs:@"vs_truth" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    id<MTLRenderPipelineState> sk = [self pipe:lib vs:@"vs_plasma" fs:@"fs_streak" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    id<MTLRenderPipelineState> fl = [self pipe:lib vs:@"vs_field" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
+    NSString *const us[11] = {@"storm_setup", @"storm_init", @"storm_field", @"storm_publish", @"storm_momentum", @"storm_induction",
+                              @"storm_plasma", @"storm_cells_a", @"storm_cells_b", @"storm_haze", @"storm_lines"};
+    id<MTLComputePipelineState> uk[11];
+    for (int i = 0; i < 11; i++) uk[i] = [self kernel:lib name:us[i] error:&err];
     NSString *const ks[5] = {@"ink_velocity", @"ink_divergence", @"ink_jacobi", @"ink_project", @"ink_dye"};
     id<MTLComputePipelineState> ik[5];
     for (int i = 0; i < 5; i++) ik[i] = [self kernel:lib name:ks[i] error:&err];
@@ -289,6 +310,8 @@ static void die(NSString *s) {
     _orbShow = nk[4]; _sunTrace = nk[5]; _erode = nk[6]; _landShow = nk[7]; _loops = lp; _cone[3] = nk[16]; _meter[0] = nk[17]; _meter[1] = nk[18];
     for (int i = 0; i < 4; i++) _echo[i] = nk[19 + i];
     for (int i = 0; i < 3; i++) _chimera[i] = nk[24 + i];
+    for (int i = 0; i < 11; i++) _sun[i] = uk[i];
+    _streak = sk; _field = fl;
     _cast = nk[23]; _melt = nk[27]; _truths = tp;
     _points = pt; _sand = sa; _storm = st; _fire = fw; _react = re;
     _snow = sn; _postEDR = pe; _sandStep = ss; _photon = ph; _resolve = rs; _beam = bm; _haze = hz; _ribbon = rb; _knot = kn; _trace = xk[3];
@@ -629,6 +652,56 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [e endEncoding];
 }
 
+// Solar Storm: the whole Sun lives in GPU memory. One solver step per 1/60 s, wherever the frame rate is.
+- (void)convect:(id<MTLComputeCommandEncoder>)e {
+    for (int j = 0; j < 2; j++) {
+        [e setTexture:_sunCells[_sunC0] atIndex:0];
+        [e setTexture:_sunCells[1 - _sunC0] atIndex:1];
+        [e setTexture:_sunMag atIndex:2];
+        dispatchGrid(e, _sun[7 + j], kSunCells, kSunCells);
+        _sunC0 = 1 - _sunC0;
+    }
+}
+
+- (void)storm:(id<MTLCommandBuffer>)cb time:(double)t mouseX:(float)mx mouseY:(float)my steps:(int)steps {
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    for (int i = 0; i <= steps; i++) {
+        BOOL last = i == steps, fresh = _simFrame == 0;                      // the last round only aims the camera
+        if (!last && (_simFrame++ & 1)) continue;
+        HXSync y;
+        Uniforms u = [self uniformsAt:last ? t : t - (steps - 1 - i) / 120.0 sync:&y];
+        u.mouseX = mx; u.mouseY = my;
+        u.frame = (float)(MAX(_simFrame - 1, 0) / 2);
+        [e setBytes:&u length:sizeof u atIndex:0];
+        [e setBuffer:_sunSet offset:0 atIndex:1];
+        [e setBuffer:_sunSet offset:256 atIndex:2];
+        [e setBuffer:_sunSet offset:1024 atIndex:3];
+        dispatchGrid(e, _sun[0], 1, 1);
+        [e setBuffer:_sunSet offset:0 atIndex:0];
+        [e setBuffer:_sunSet offset:256 atIndex:6];
+        [e setTexture:_sunFlow atIndex:0];
+        [e setTexture:_sunMag atIndex:1];
+        if (last) break;
+        [e setBuffer:_sunV offset:0 atIndex:1];
+        [e setBuffer:_sunA[_sunA0] offset:0 atIndex:2];
+        [e setBuffer:_sunB offset:0 atIndex:3];
+        [e setBuffer:_sunW offset:0 atIndex:4];
+        [e setBuffer:_sunA[1 - _sunA0] offset:0 atIndex:5];
+        if (fresh) dispatchVolume(e, _sun[1], _sunMag);
+        for (int k = 2; k < 6; k++) dispatchVolume(e, _sun[k], _sunMag);
+        _sunA0 = 1 - _sunA0;
+        [e setBuffer:_agentBuf offset:0 atIndex:1];
+        dispatchGrid(e, _sun[6], kSunPlasma, 1);
+        if ((_simFrame / 2) % 2 == 0) for (int k = 0; k < (fresh ? 60 : 1); k++) [self convect:e];
+    }
+    [e setBuffer:_sunSet offset:1024 atIndex:1];
+    [e setTexture:_hazeTex[0] atIndex:2];
+    dispatchGrid(e, _sun[9], kHazeW, kHazeH);
+    [e setBuffer:_lineBuf offset:0 atIndex:1];
+    dispatchGrid(e, _sun[10], kSunLines, 1);
+    [e endEncoding];
+}
+
 - (void)melt:(id<MTLCommandBuffer>)cb time:(double)t steps:(int)steps {
     id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
     [e setBuffer:_crystal offset:0 atIndex:1];
@@ -779,6 +852,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         [e endEncoding];
     }
     if (scene == SC_CHIMERA) [self chimera:cb time:t steps:n];
+    if (scene == SC_STORM2) [self storm:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? MAX(steps, 2) : steps];
     if (scene == SC_MELT) [self melt:cb time:t steps:steps];
     if (scene == SC_LIQUID) [self nematic:cb time:t mouseX:mx mouseY:my steps:n];
     if (scene == SC_LASER) [self beams:cb uniforms:u history:hist];
@@ -813,6 +887,17 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [r setFragmentTexture:tex atIndex:0];
     [r setFragmentTexture:scene == SC_LASER ? _hazeTex[1] : scene == SC_WINDOW ? _paneTex : scene == SC_NORD ? _land : _vel[_velIndex] atIndex:1];
     [r setFragmentTexture:_light[_lightIndex] atIndex:2];
+    if (scene == SC_STORM2) {
+        [r setFragmentBuffer:_sunSet offset:0 atIndex:5];
+        [r setFragmentBuffer:_sunSet offset:1024 atIndex:6];
+        [r setFragmentTexture:_hazeTex[0] atIndex:0];
+        [r setFragmentTexture:_sunCells[_sunC0] atIndex:1];
+        [r setFragmentTexture:_sunMag atIndex:2];
+        [r setVertexBuffer:_sunSet offset:0 atIndex:4];
+        [r setVertexBuffer:_sunSet offset:1024 atIndex:5];
+        [r setVertexBuffer:_agentBuf offset:0 atIndex:6];
+        [r setVertexTexture:_sunMag atIndex:1];
+    }
     id<MTLRenderPipelineState> pts = nil;
     NSUInteger count = 0;
     switch (scene) {
@@ -823,6 +908,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         case SC_KNOT: pts = _knot; count = kLines * kLineLen; break;
         case SC_TRUTH: pts = _truths; count = kLines * kLineLen; break;
         case SC_SOLAR: pts = _loops; count = kLines * kLineLen; break;
+        case SC_STORM2: pts = _field; count = kSunLines * 1024; break;
         case SC_SNOW: pts = _snow; count = kFlakes; break;
         default: break;
     }
@@ -845,6 +931,10 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         if (pts) {
             [r setRenderPipelineState:pts];
             [r drawPrimitives:MTLPrimitiveTypePoint vertexStart:0 vertexCount:count];
+        }
+        if (scene == SC_STORM2) {
+            [r setRenderPipelineState:_streak];
+            [r drawPrimitives:MTLPrimitiveTypeLine vertexStart:0 vertexCount:kSunPlasma * 2];
         }
         if (scene == SC_LASER) {
             [r setRenderPipelineState:_ribbon];
@@ -949,8 +1039,8 @@ static void selftest(Renderer *r, NSString *dir) {
         double t = hx_scene_start(i) + 12.3, lit = 0;
         BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN || i == SC_SAND || i == SC_PRISM || i == SC_SOAP ||
                    i == SC_QUANTUM || i == SC_WINDOW || i == SC_LIQUID || i == SC_FERRO || i == SC_SOLAR || i == SC_NORD || i == SC_LASER || i == SC_BIO ||
-                   i == SC_CHIMERA || i == SC_MELT;
-        for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? 30 : 0, nil, &lit);  // warm up / grow
+                   i == SC_CHIMERA || i == SC_MELT || i == SC_STORM2;
+        for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? (i == SC_STORM2 ? 61 : 30) : 0, nil, &lit);  // warm up / grow
         double s = 1e9, lap[2] = {0, 0}, best[3] = {0, 0, 0};               // timing: one sample, best of five
         r.laps = lap;
         for (int k = 0; k < 5; k++) {
@@ -1205,6 +1295,7 @@ static void selftest(Renderer *r, NSString *dir) {
     if (c == 'j') go = 31;
     if (c == 'k') go = 32;
     if (c == 't') go = 33;
+    if (c == 'y') go = 34;
     if (e.modifierFlags & NSEventModifierFlagShift)
         for (int i = 0; i < 9; i++) if (e.keyCode == row[i]) go = 15 + i;
     if (go >= 0) [self seek:hx_scene_start(go)];
