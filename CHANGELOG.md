@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.3.0
+- Do Not Look (36), key U: grows only where nobody is looking
+- One Bit (37), key O: a bit-reversible collision of 62 216 atoms, run back to its start exactly, and then with one bit changed
+- Garden of Hours: flowers are laid out once per frame and rays search before they shade; same picture
+- Last Raster is now 38, key P
+
 ## 8.2.0
 - Garden of Hours (35): a garden where time itself is knotted, with its own tune in 3/4; key Y. Last Raster is now 36, key U
 - Concrete: the city is kept as a distance volume plus a table of cubes, rebuilt on the GPU every frame; half the steps per ray and no trigonometry inside the loop

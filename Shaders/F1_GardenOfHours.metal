@@ -73,7 +73,8 @@ static float3 gardenSky(float3 rd, float date) {                               /
     float3 c = f < 1.0 ? mix(sp, su, f) : f < 2.0 ? mix(su, au, f - 1.0) : f < 3.0 ? mix(au, wi, f - 2.0) : mix(wi, sp, f - 3.0);
     return c * (0.10 + 0.42 * pow(0.5 + 0.5 * rd.y, 2.0));
 }
-fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
+struct GardenEye { float3 ro, ta, k; float clock, bar, dist; };
+static GardenEye gardenEye(constant U& u) {
     // the clock ticks: most of a month passes on the beat itself
     float bt = floor(u.beat), clock = (bt + 0.55 * smoothstep(0.0, 0.45, u.beat - bt) + 0.45 * (u.beat - bt)) / 12.0;
     float bar = u.beat / 3.0, s = bar < 5.5 ? 0.0 : bar < 9.5 ? 1.0 : bar < 17.5 ? 2.0 : 3.0;      // one bar to retie the thread
@@ -84,6 +85,32 @@ fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     float a = 0.5 + 0.17 * u.st + u.mouse.x * 2.5, el = 0.55 + 0.45 * sin(u.st * 0.21) + u.mouse.y * 1.2;
     float dist = 4.7 - 1.5 * smoothstep(0.0, 9.0, bar) + 1.3 * smoothstep(9.0, 12.0, bar) - 2.6 * smoothstep(13.0, 21.0, bar) + 3.2 * smoothstep(21.5, 24.0, bar);
     float3 ro = dist * float3(cos(el) * cos(a), cos(el) * sin(a), sin(el)), ta = float3(0.35 * sin(u.st * 0.3), 0.3 * cos(u.st * 0.23), 0.0) * smoothstep(5.0, 2.0, dist);
+    GardenEye o;
+    o.ro = ro; o.ta = ta; o.k = k; o.clock = clock; o.bar = bar; o.dist = dist;
+    return o;
+}
+// Once a frame: which cells hold a flower, where, how big, which way it faces and what date it has there.
+constant int GN = 28;
+kernel void garden_plant(constant U& u [[buffer(0)]], device float4* bed [[buffer(1)]], uint2 g [[thread_position_in_grid]]) {
+    GardenEye e = gardenEye(u);
+    float3 c = float3(float(int(g.x) % GN), float(int(g.x) / GN), float(g.y)) - float(GN / 2);
+    int at = (int(g.y) * GN * GN + int(g.x)) * 3;
+    float h = hash31(c + 0.5);
+    bed[at] = float4(0.0);
+    if (h >= 0.42) return;
+    float3 ce = (c + 0.5 + 0.26 * (float3(fract(h * 91.7), fract(h * 317.3), fract(h * 713.9)) - 0.5)) * GPITCH;
+    float2 f = gardenField(ce, e.k);
+    if (dot(ce, ce) > GEDGE * GEDGE || gardenThread(ce, f) < 0.10) return;     // nothing can grow where there is no date
+    float R = GPITCH * (0.30 + 0.13 * fract(h * 57.3)) * smoothstep(0.25, 0.7, length(e.ro - ce)), da = fract(gardenDate(f, e.clock) + 0.05 * (fract(h * 1931.0) - 0.5)), sp = h * 40.0;
+    float3 n = normalize(gardenTomorrow(ce, f, e.k)), e1 = normalize(cross(n, abs(n.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0))), e2 = cross(n, e1);
+    bed[at] = float4(ce, R * gardenLife(da).size);
+    bed[at + 1] = float4(n, da);
+    bed[at + 2] = float4(e1 * cos(sp) + e2 * sin(sp), h);
+}
+fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], const device float4* bed [[buffer(5)]]) {
+    GardenEye eye = gardenEye(u);
+    float3 ro = eye.ro, ta = eye.ta, k = eye.k;
+    float clock = eye.clock, dist = eye.dist;
     float3 rd = camRay(centred(in.uv, u.res), ro, ta, 0.25 * sin(u.st * 0.13), 1.45);
     float3 col = gardenSky(rd, clock + 0.25);
     float qb = dot(ro, rd), disc = qb * qb - dot(ro, ro) + GEDGE * GEDGE;
@@ -98,35 +125,34 @@ fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     Bloom life;
     life.up = 0.0; life.up2 = 0.0; life.ice = 0.0; life.size = 1.0;
     float3 A = float3(1.0, 0.0, 0.0), B = float3(0.0, 1.0, 0.0), N = float3(0.0, 0.0, 1.0);
-    for (int i = 0; i < 72; i++) {
-        float m = min(side.x, min(side.y, side.z)), h = hash31(c + 0.5);
-        if (h < 0.42) {
-            float3 ce = (c + 0.5 + 0.26 * (float3(fract(h * 91.7), fract(h * 317.3), fract(h * 713.9)) - 0.5)) * GPITCH, w = ro - ce;
-            float R = GPITCH * (0.30 + 0.13 * fract(h * 57.3)) * smoothstep(0.25, 0.7, length(w)), b = dot(w, rd), q = b * b - dot(w, w) + R * R;
-            if (q > 0.0 && dot(ce, ce) < GEDGE * GEDGE) {
-                float2 f = gardenField(ce, k);
-                float dk = gardenThread(ce, f);
-                if (dk > 0.10) {                                          // nothing can grow where there is no date
-                    float3 n = normalize(gardenTomorrow(ce, f, k)), e1 = normalize(cross(n, abs(n.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0))), e2 = cross(n, e1);
-                    float da = fract(gardenDate(f, clock) + 0.05 * (fract(h * 1931.0) - 0.5)), sp = h * 40.0;
-                    Bloom bl = gardenLife(da);
-                    float3 x1 = e1 * cos(sp) + e2 * sin(sp), x2 = cross(n, x1);
-                    float sz = R * bl.size, b0 = b / sz, q0 = b0 * b0 - dot(w, w) / (sz * sz) + 1.05;
-                    if (q0 > 0.0) {
-                        float3 lo = float3(dot(w, x1), dot(w, x2), dot(w, n)) / sz, ld = float3(dot(rd, x1), dot(rd, x2), dot(rd, n));
-                        float tt = max(-b0 - sqrt(q0), 0.0), te = -b0 + sqrt(q0);
-                        for (int j = 0; j < 16 && tt < te; j++) {
-                            float2 d = gardenFlower(lo + ld * tt, bl);
-                            if (d.x < 0.012) { th = tt * sz; id = d.y; hp = lo + ld * tt; break; }
-                            tt += max(d.x * 0.75, 0.02);
-                        }
-                        if (th < 1e8) { life = bl; date = da; hid = h; A = x1; B = x2; N = n; r0 = length(ce); break; }
-                    }
-                }
+    int left = 72;
+    for (int tries = 0; tries < 10 && th > 1e8 && left > 0; tries++) {
+        // neighbouring rays run in lockstep: first let all of them find a flower they may hit, then look at the flowers
+        int at = -1;
+        for (; left > 0 && at < 0; left--) {
+            float m = min(side.x, min(side.y, side.z));
+            float3 g = c + float(GN / 2);
+            if (g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x < float(GN) && g.y < float(GN) && g.z < float(GN)) {
+                int q = ((int(g.z) * GN + int(g.y)) * GN + int(g.x)) * 3;
+                float4 f = bed[q];
+                float3 w = ro - f.xyz;
+                float b = dot(w, rd);
+                if (f.w > 0.0 && b * b - dot(w, w) + 1.05 * f.w * f.w > 0.0) at = q;
             }
+            if (m > t1) left = 1;
+            if (side.x == m) { c.x += sg.x; side.x += inv.x; } else if (side.y == m) { c.y += sg.y; side.y += inv.y; } else { c.z += sg.z; side.z += inv.z; }
         }
-        if (m > t1) break;
-        if (side.x == m) { c.x += sg.x; side.x += inv.x; } else if (side.y == m) { c.y += sg.y; side.y += inv.y; } else { c.z += sg.z; side.z += inv.z; }
+        if (at < 0) break;
+        float4 f0 = bed[at], f1 = bed[at + 1], f2 = bed[at + 2];
+        float3 w = (ro - f0.xyz) / f0.w, y = cross(f1.xyz, f2.xyz), lo = float3(dot(w, f2.xyz), dot(w, y), dot(w, f1.xyz)), ld = float3(dot(rd, f2.xyz), dot(rd, y), dot(rd, f1.xyz));
+        float b = dot(w, rd), q = sqrt(max(b * b - dot(w, w) + 1.05, 0.0)), tt = max(-b - q, 0.0), te = -b + q;
+        Bloom bl = gardenLife(f1.w);
+        for (int j = 0; j < 14 && tt < te; j++) {
+            float2 d = gardenFlower(lo + ld * tt, bl);
+            if (d.x < 0.014) { th = tt * f0.w; id = d.y; hp = lo + ld * tt; break; }
+            tt += max(d.x * 0.8, 0.025);
+        }
+        if (th < 1e8) { life = bl; date = f1.w; hid = f2.w; A = f2.xyz; B = y; N = f1.xyz; r0 = length(f0.xyz); }
     }
     if (th < 1e8) {
         float e = 0.02, d0 = gardenFlower(hp, life).x;
@@ -159,10 +185,10 @@ fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     // the thread and the page of midnight, marched with steps that shrink towards the knot
     float t = t0, end = min(t1, th), tl = t0, clear = 1.0, last = 0.0, cc = cos(clock * TAU), cs = sin(clock * TAU);
     float3 light = float3(0.0);
-    for (int i = 0; i < 64 && t < end; i++) {
+    for (int i = 0; i < 52 && t < end; i++) {
         float3 x = ro + rd * t;
         float2 f = gardenField(x, k);
-        float d = gardenThread(x, f), st = clamp(d * 0.45, 0.012, 0.15), g = f.y * cc - f.x * cs;      // the field turned back by the clock: midnight is its positive real axis
+        float d = gardenThread(x, f), st = clamp(d * 0.55, 0.014, 0.20), g = f.y * cc - f.x * cs;      // the field turned back by the clock: midnight is its positive real axis
         light += (float3(1.0, 0.55, 0.16) * 0.00075 / (d * d + 0.00030) + float3(0.9, 0.15, 0.5) * 0.0022 / (d + 0.05) * smoothstep(0.7, 0.0, d)) * min(st, end - t) * (3.2 + 4.0 * u.kick);
         if (i > 0 && (g > 0.0) != (last > 0.0) && f.x * cc + f.y * cs > 0.0) {   // a page lies between the two samples
             float tc = mix(tl, t, last / (last - g));

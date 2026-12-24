@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Thirty-six beat-synced Metal effects, each with its own synthesised tune. 19:26, loops. No assets, no dependencies.
+Thirty-eight beat-synced Metal effects, each with its own synthesised tune. 20:57, loops. No assets, no dependencies.
 
-![Scenes 1-36](docs/preview.jpg)
+![Scenes 1-38](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -47,10 +47,12 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 33 | Operators | A 64k-style operator graph builds its texture live, one operator every two beats | 128, F minor, chip |
 | 34 | Solar Storm | A Sun run by a plasma solver: tubes of twisted field rise, flares and mass ejections follow; seen through nine instruments, a cut every two bars | 126, C sharp minor, slow giant over a fast floor |
 | 35 | Garden of Hours | Time tied in a knot: every flower lives one year of twelve beats, and what date it is depends on where it stands around the thread | 104 in 3/4, F major, music box |
-| 36 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 36 | Do Not Look | A coral that grows only where no camera ray reaches it; what is seen turns to stone and crumbles, and the eye blinks every eight beats | 112, E minor, a held breath |
+| 37 | One Bit | 62 216 atoms explode and fall back into an hourglass, exactly; then one atom is moved by one unit in the last place | 120, A minor, turns with time |
+| 38 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U pick 25-36. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P pick 25-38. Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
@@ -94,6 +96,13 @@ tends to fall on the cut. Tubes are several times larger than real active region
 Garden of Hours (8.2): the date is the phase of a complex polynomial on the 3-sphere whose zero line is a knot. That fibration (Milnor, 1968), its rotating Seifert surfaces and
 per-object time offsets are all known; using the first as the clock of a living scene, with the knot retied on the way, is what three web searches in December 2026 did not find anywhere.
 
+One Bit (8.3): positions are 32-bit integers, forces are rounded to integers before they are added, and the room wraps where the integers overflow, so the sum does not depend on the order
+in which the GPU meets the atoms and every step can be undone exactly (Levesque and Verlet, 1993). Nothing is recorded: after 1920 steps out and 1919 back the counter on screen compares every
+position with the first. With one coordinate of one atom changed by 1 of 4 294 967 296, 5467 of 62 216 atoms return after 960 steps each way. The method is known from physics; no artwork using it turned up.
+
+Do Not Look (8.3): 256 x 144 rays mark the visible cells of a 96^3 volume 30 times a second. Unseen cells follow a short-range activation, long-range inhibition rule; seen cells age and dissolve.
+Two web searches in December 2026 found nothing in which being looked at drives growth this way.
+
 ## Options
 `--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR`
 
@@ -107,5 +116,5 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 36.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 38.
 

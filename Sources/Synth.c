@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, thirty-six tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, thirty-eight tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -293,7 +293,23 @@ static const Tune T[HX_SCENES] = {
  L_BELL,48,{16,H,H,H,14,H,11,H,H,H,7,H, 12,H,H,H,H,H,16,H,H,H,19,H,
             15,H,H,H,12,H,10,H,H,H,7,H, 14,H,H,H,H,H,H,H,12,H,11,H}, .17f,
  .22f,.045f,.75f,.62f,1.2f,.75f, {4,8,4,8,8,1,0,2}},
-/* 36 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 36 DO NOT LOOK: 112, E minor, a held breath, a blink on every eighth beat */
+{112,4,20,-5,1, {{0,MIN},{1,MA7},{0,MIN},{-4,MA7}},
+ {S2(0,10),S1(12),S4(2,6,10,14),S1(14),S2(3,11)}, {.95f,.55f,.28f,.35f,.40f}, 41,6.5f,
+ B_FM,{0,H,R,R, R,R,0,H, R,R,1,H, H,R,R,R}, 420,0,.42f,.44f,
+ A_PLUCK,24,(S4(1,4,7,9)|S2(12,15)),.10f,
+ L_SOFT,64,{24,H,H,H,H,H,R,R, 23,H,H,H,19,H,H,H, H,H,R,R,20,H,H,H, 19,H,H,H,H,H,H,H,
+            24,H,H,H,H,H,R,R, 27,H,H,H,25,H,H,H, H,H,R,R,24,H,H,H, 23,H,H,H,H,H,H,H}, .15f,
+ .22f,.03f,.80f,.65f,1.2f,.75f, {1,2,2,6,4,0,1,3}},
+/* 37 ONE BIT: 120, A minor; bars 2, 6, 10, 12, 14, 16, 19 are where time starts, turns and stops */
+{120,4,24,0,2, {{0,MIN},{-4,MA7},{3,MA7},{-2,SUS}},
+ {S4(0,4,8,12),S2(4,12),EIGHTHS,S2(2,10),S4(1,6,9,14)}, {1,.65f,.35f,.45f,.30f}, 45,7.0f,
+ B_PULSE,{0,R,12,R, 0,R,R,12, 0,R,12,R, 7,R,10,R}, 380,700,.40f,.42f,
+ A_CHIP,24,ALL16,.060f,
+ L_SUPER,64,{12,H,H,H,H,H,15,H, 19,H,H,H,17,H,15,H, 15,H,H,H,H,H,12,H, 8,H,H,H,H,H,H,H,
+             15,H,H,H,H,H,19,H, 22,H,H,H,19,H,15,H, 17,H,H,H,H,H,14,H, 10,H,H,H,12,H,14,H}, .085f,
+ .16f,.06f,.70f,.60f,1.1f,.65f, {2,4,2,4,6,2,0,6}},
+/* 38 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -304,7 +320,7 @@ static const Tune T[HX_SCENES] = {
 };
 /* loudness trims, measured */
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
-    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.84f};
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
