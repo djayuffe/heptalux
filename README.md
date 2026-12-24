@@ -1,11 +1,15 @@
 # HEPTALUX
 
-Forty-two beat-synced Metal effects, each with its own synthesised tune. 23:41, loops. No assets, no dependencies.
+Fifty-two beat-synced Metal effects, each with its own synthesised tune. The 30:22 show loops. All music and graphics are generated live.
 
-![Scenes 1-42](docs/preview.jpg)
+[Ten new MP3 tracks](Soundtrack/) · [Scene math and music](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
+
+![Scenes 1-52](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
+    ./build.sh run --scene 42 --window   # start the ten new scenes
+    ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 
 Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so full Xcode is not required.
@@ -53,11 +57,31 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 39 | Light in the Wind | Light that is carried by the air, and a drain it cannot climb out of | 108, F sharp minor, wide and slow |
 | 40 | Tails of Tomorrow | Comets that drag their future ahead of them; every beat makes all of it wrong | 124, D minor, the kick rewrites the picture |
 | 41 | One Way Light | A sign whose light runs one way round every letter, past corners, holes and bites | 122, G minor, a round |
-| 42 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 42 | Missing Drum | The rests in a five-beat rhythm become brass membranes | 105 in 5/4, D minor, displaced kicks |
+| 43 | Borrowed North | Wings return from a lap of the globe with a new heading | 114 in 3/4, A major, bell waltz |
+| 44 | Third Shore | Two tides disagree about which land exists | 80, B minor, tidal dub |
+| 45 | After the Undo | Four opposed shears leave a folded silk print | 168, E minor, breakbeat |
+| 46 | Wild Type | The negative space of each letter contains another alphabet | 136, C sharp minor, seven-note chip phrase |
+| 47 | Second Rain | Drops leave at different instants to land together on a beat | 111, G minor, glides over plucks |
+| 48 | Quorum | The fourth arrival from seven transmitters owns each pixel | 147 in 7/4, F sharp minor, acid in 3+2+2 |
+| 49 | Near Miss | A string turns ninety degrees as two discs touch | 118 in 6/4, D major, harp and bells |
+| 50 | Buried Bells | Three instruments send pulses through 23 stacked plates | 87, E flat minor, low bells |
+| 51 | Three Endings | Three cube roots trade places with every revolution | 129, A minor, three variations in 24 beats |
+| 52 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E [ pick 25-42. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51. The [ key jumps to Last Raster (52). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
+
+## Soundtrack
+
+The [ten new tracks](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
+
+    ./tools/export.sh                    # regenerate 42-51 in Soundtrack/
+    ./tools/export.sh build/album 1 52   # all scenes, one file each
+    ./tools/export.sh build/album 49 49  # Near Miss only
+
+Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
 
 ## What the GPU really does
 Nothing is pre-rendered: no textures, meshes, samples or video.
@@ -84,8 +108,8 @@ roll-up with Chapman emission layers over a landscape cut by stream-power erosio
 
 Every frame is rendered 1 to 8 times at different sub-pixel offsets and instants inside a 180 degree shutter, which gives antialiasing
 and motion blur together. The count follows the GPU time of each scene; resolution only drops below 100 % when one sample is too much.
-On an XDR or HDR display highlights use the whole headroom, up to 8 x SDR white, and colours the whole Display P3 gamut (`H` compares with SDR).
-Every scene runs at the refresh rate of the display, up to 120 Hz; resolution and samples follow the GPU. `--fps N` fixes another rate.
+On an HDR display the renderer follows the current macOS headroom, using Display P3 colours in an extended linear sRGB layer. Press H to compare with SDR. A GPU histogram tracks the 99.5th percentile. Highlights roll off along their original colour direction.
+The renderer targets the display refresh rate up to 120 Hz. Resolution and samples follow GPU time. `--fps N` fixes another rate.
 Low Power Mode limits macOS to 60 Hz. `--display` prints refresh rate and HDR headroom of each display.
 
 Rays in Glass Reef, 120-Cell and Fivefold Sea start from a 640 x 360 cone-marching pre-pass; the gem in Prism Engine is cut analytically.
@@ -112,7 +136,7 @@ Three Lamps is a three-species cyclic competition on 1024^2 cells whose growth i
 Tails of Tomorrow integrates 3072 comets 128 steps ahead every frame. One Way Light is Haldane's honeycomb model (1988) stepped 960 times a second; energy 0.3 in a gap that reaches to 1.0.
 
 ## Options
-`--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR`
+`--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR --test-hdr`
 
 ## Sound output
 Follows the system default output, including changes while running. Multi-Output Devices play on every member; on aggregate
@@ -123,6 +147,6 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/Synth.c`: the engine and all tunes. A tune is one row in the table `T`; `hx_sync` derives the visual sync from the same row, so changing the music changes the picture.
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
-- `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 42.
+- `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 52.
 

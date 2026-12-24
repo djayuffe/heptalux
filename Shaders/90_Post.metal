@@ -31,10 +31,24 @@ static float3 acesFit(float3 x) {
 }
 
 // Light meter: a histogram of the quarter-size picture in quarter stops, from 2^-6 up.
-kernel void meter_count(texture2d<float, access::read> src [[texture(0)]], device atomic_uint* bins [[buffer(1)]], uint2 g [[thread_position_in_grid]]) {
+// Merge local histograms to avoid thousands of contending device atomics
+// on black backgrounds. Edge groups can have fewer than 64 threads.
+kernel void meter_count(texture2d<float, access::read> src [[texture(0)]], device atomic_uint* bins [[buffer(1)]],
+                        uint2 g [[thread_position_in_grid]], uint tid [[thread_index_in_threadgroup]],
+                        uint2 size [[threads_per_threadgroup]]) {
+    threadgroup atomic_uint localBins[64];
+    uint stride = size.x * size.y;
+    for (uint i = tid; i < 64; i += stride) atomic_store_explicit(&localBins[i], 0u, memory_order_relaxed);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     float3 c = src.read(g).xyz;
-    float v = max(max(c.x, max(c.y, c.z)), 0.0156);
-    atomic_fetch_add_explicit(&bins[uint(clamp(log2(v) * 4.0 + 24.0, 0.0, 63.0))], 1u, memory_order_relaxed);
+    float v = max(max(c.x, max(c.y, c.z)), 0.015625);
+    uint bin = uint(clamp(log2(v) * 4.0 + 24.0, 0.0, 63.0));
+    atomic_fetch_add_explicit(&localBins[bin], 1u, memory_order_relaxed);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint i = tid; i < 64; i += stride) {
+        uint n = atomic_load_explicit(&localBins[i], memory_order_relaxed);
+        if (n) atomic_fetch_add_explicit(&bins[i], n, memory_order_relaxed);
+    }
 }
 // The level only half a percent of the picture exceeds, eased over time. u.frame = share of the way to go.
 kernel void meter_read(constant U& u [[buffer(0)]], device uint* bins [[buffer(1)]], device float* level [[buffer(2)]], uint id [[thread_position_in_grid]]) {
@@ -51,15 +65,20 @@ kernel void meter_read(constant U& u [[buffer(0)]], device uint* bins [[buffer(1
     float old = level[id];
     level[id] = old <= 0.0 || u.st < 0.1 ? exp2(at) : exp2(mix(log2(old), at, u.frame));
 }
-// The SDR curve plus what it throws away: above mid grey the light keeps rising and rolls off only at the
-// brightest white the display can show right now. The slope is set so that the picture's own highlights
-// (the metered level) use about 80 % of that headroom. peak = 1 gives the SDR curve.
+// Add highlights along the incident colour vector. A single shoulder on
+// the brightest channel preserves saturated glints. Protect dim backgrounds
+// with a floor on the white reference and reserve the final stops for spikes.
 static float3 hdrFit(float3 x, float peak, float bright) {
-    float room = max(peak - 1.0, 1e-3), knee = clamp(0.5 * bright, 0.15, 0.45), b = max(bright - knee, 0.05);
-    float slope = clamp(1.6 * room * (b + knee) / (b * b), 0.95, 3.6);
-    float3 over = max(x - knee, float3(0.0));
-    over = over * over / (over + knee);                                      // eases in, no kink in the midtones
-    return acesFit(x) + room * (1.0 - exp(-slope * over / room)) * smoothstep(1.0, 1.05, peak);
+    x = min(x, float3(65504.0));
+    float3 base = acesFit(x);
+    if (peak <= 1.0) return base;
+    float white = max(bright, 0.85);
+    float knee = clamp(0.32 * white, 0.30, 0.55);
+    float v = max(x.x, max(x.y, x.z));
+    float d = max(0.0, v - knee);
+    float q = d / (white - knee);
+    float gain = 1.0 - exp2(-3.25 * q * q / (0.26 + 0.74*q));
+    return base + (peak - 1.0) * gain * (x / max(v, 1e-5));
 }
 // Scene colours are read as Display P3 on an HDR screen: greys stay put, saturated light reaches the edge
 // of the panel's gamut. Extended sRGB carries that as components below zero.
@@ -113,8 +132,11 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
         }
         if (i == floor(max(shown, 0.0)) && shown < n && gmod(tp.x, 6.0) < 5.0) col = float3(1.0);
     }
-    col += (hash21(in.uv * u.res + fract(u.time * 7.13) * 311.0) - 0.5) * 0.028;
-    if (u.edr < 0.5) return float4(clamp(col, float3(0.0), float3(1.0)), 1.0);
-    col = pow(max(col, float3(0.0)), float3(2.2));                          // extended linear, 1 = SDR white
+    float noise = hash21(in.uv * u.res + fract(u.time * 7.13) * 311.0) - 0.5;
+    if (u.edr < 0.5) return float4(saturate(col + noise * 0.028), 1.0);
+    // Half-float EDR needs less dither. Roll it off at black, then bound
+    // in display primaries before encoding P3 as extended linear sRGB.
+    col += noise * 0.004 * smoothstep(0.0, 0.08, col);
+    col = min(float3(peak), pow(max(col, float3(0.0)), float3(2.2)));                          // extended linear, 1 = SDR white
     return float4(mix(col, wideGamut(col), smoothstep(1.0, 1.25, peak)), 1.0);
 }

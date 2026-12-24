@@ -1,5 +1,12 @@
 # Changelog
 
+## 9.0.0
+- Ten studies join the show at 42–51. Each has a new score. Last Raster closes the loop at 52.
+- Added ten full-length MP3s and an offline renderer for any range of scenes.
+- Moved Near Miss geometry to a Metal compute pass. Fixed the undefined phase of unlit One Way Light sites.
+- Added a local histogram per threadgroup, colour-preserving HDR highlights and a half-float output test.
+- Fixed bass and lead rests, aligned scene boundaries and reduced repeated score lookups. Added transport and sync tests.
+
 ## 8.4.0
 - Three Lamps (38, key P), Light in the Wind (39, Q), Tails of Tomorrow (40, W), One Way Light (41, E). Last Raster is now 42, key [
 - docs/IDEAS.md: the twenty ideas they were chosen from, and what was found about each

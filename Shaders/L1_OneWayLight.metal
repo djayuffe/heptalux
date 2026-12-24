@@ -60,14 +60,15 @@ fragment float4 fs_way(VOut in [[stage_in]], constant U& u [[buffer(0)]], const 
         int j = j0 + dj, i = int(floor(q.x / 1.7320508 - 0.5 * float(j & 1))) + di;
         if (i < 0 || j < 0 || i >= OWX || j >= OWY) continue;
         bool solid = owSolid(i, j, u.beat);
+        if (!solid) continue;  // outside the sign, way_step always writes zero
         float4 v = w[j * OWX + i];
         for (int k = 0; k < 2; k++) {
             float2 d = q - owSite(i, j) - float2(0.0, float(k)), a = k == 0 ? v.xy : v.zw;
             float r2 = dot(d, d), e = dot(a, a), lamp = smoothstep(0.42 + pix, 0.42 - pix, sqrt(r2));
-            float3 hue = cosPal(atan2(a.y, a.x) / TAU + 0.02 * u.time, float3(0.0, 0.36, 0.62));
+            float3 hue = cosPal((e > 1e-18 ? atan2(a.y, a.x) : 0.0) / TAU + 0.02 * u.time, float3(0.0, 0.36, 0.62));
             hue = mix(hue * hue, float3(1.0, 0.45, 0.12), 0.25);
             glow += hue * min(e * 160.0, 7.0) * exp(-r2 * 0.40) * 0.24;
-            if (solid) site += lamp * (float3(0.014, 0.018, 0.028) + hue * min(e * 400.0, 15.0));
+            site += lamp * (float3(0.014, 0.018, 0.028) + hue * min(e * 400.0, 15.0));
         }
     }
     col += (glow + site) * exp(-max(t - 500.0, 0.0) * 0.001);

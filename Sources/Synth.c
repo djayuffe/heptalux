@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, forty-two tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, fifty-two tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -339,7 +339,88 @@ static const Tune T[HX_SCENES] = {
  A_PLUCK,24,ALL16,.075f,
  L_BELL,32,{12,H,15,H,19,H,22,H, 24,H,22,H,19,H,15,H, 12,H,14,H,17,H,20,H, 22,H,20,H,17,H,14,H}, .12f,
  .17f,.055f,.72f,.6f,1.1f,.65f, {0,4,2,4,4,2,0,4}},
-/* 42 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 42 MISSING DRUM · D minor, five slots, alternating gaps after the first phrase */
+{105,5,16,5,1, {{0,MI7},{-2,SUS},{-4,MA7},{-5,MIN}},
+ {S2(0,12),S2(8,16),S4(2,6,10,14)|S1(18),S1(15),S4(3,7,11,17)}, {1,.56f,.35f,.45f,.72f}, 49,8,
+ B_FM,{0,R,7,R, 12,H,R,7, R,0,3,R, 0,R,7,R, 10,H,7,R}, 660,2100,.37f,.42f,
+ A_PLUCK,24,S4(4,7,8,16)|S2(10,19),.15f,
+ L_BELL,40,{R,7,12,H,15,14,R,7,10,H, R,5,10,12,14,H,10,H,5,R,
+            8,H,12,15,19,H,R,17,15,12, 7,R,10,H,14,12,R,5,7,H},.16f,
+ .13f,.05f,.60f,.49f,.95f,.46f,{0,2,1,4,0,1,0,3}},
+/* 43 BORROWED NORTH · A major, a descending answer on the fourth waltz bar */
+{114,3,24,0,1, {{0,MA7},{-3,MI7},{5,MA7},{7,SUS}},
+ {S1(0),S1(8),S2(3,7),S1(10),S2(5,11)}, {.64f,.36f,.24f,.38f,.34f}, 42,5,
+ B_SUB,{0,H,H,H, 7,H,R,12, H,R,7,H}, 320,0,.58f,.4f,
+ A_BELL,24,S4(0,3,6,8)|S1(10),.12f,
+ L_SOFT,48,{16,H,19,21,H,23, 21,H,19,16,H,12, 17,H,21,16,H,14, 11,H,9,H,7,H,
+            12,H,16,H,19,H, 21,23,24,H,21,H, 17,H,16,H,14,12, 14,H,H,11,H,H},.21f,
+ .24f,.041f,1.0f,.57f,1.25f,.85f,{4,8,2,6,2,0,0,0}},
+/* 44 THIRD SHORE · B minor, slow dub with the lead answering the downbeat */
+{80,4,16,2,1, {{0,MI7},{5,MI7},{3,MA7},{-2,SUS}},
+ {S2(0,11),S1(8),S4(1,5,9,13),S1(14),S2(6,15)}, {.88f,.57f,.3f,.37f,.38f}, 38,5.5f,
+ B_SUB,{0,H,H,R, R,7,H,R, R,12,H,0, H,H,R,R}, 260,0,.55f,.54f,
+ A_STAB,24,S2(2,10),.084f,
+ L_SOFT,32,{R,R,14,H,15,H,19,17, R,12,H,10,12,H,H,R,
+            R,15,H,19,22,H,19,H, 17,H,R,14,10,H,7,H},.22f,
+ .21f,.037f,.75f,.70f,1.5f,.8f,{0,2,1,4,2,0,1,0}},
+/* 45 AFTER THE UNDO · E minor, breakbeat, answer swaps the first two groups */
+{168,4,24,-5,1, {{0,MIN},{3,MAJ},{-2,MAJ},{5,MIN}},
+ {S4(0,6,10,15),S2(4,12),ALL16,S2(2,11),S4(3,7,9,14)}, {.94f,.94f,.34f,.53f,.34f}, 54,10,
+ B_REESE,{0,H,R,7, R,R,0,H, 10,R,12,H, R,7,H,R}, 270,1750,.28f,.39f,
+ A_PLUCK,36,S4(1,6,8,13),.13f,
+ L_SUPER,32,{12,14,15,H,19,14,10,H, 7,H,10,12,15,H,14,10,
+             19,14,10,H,12,14,15,H, 15,H,12,10,7,5,7,H},.099f,
+ .115f,.085f,.375f,.44f,.77f,.38f,{1,1,0,3,4,0,0,4}},
+/* 46 WILD TYPE · C sharp minor, seven-note phrase cutting across the grid */
+{136,4,20,4,1, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14),S2(7,15),S2(3,11)}, {1,.70f,.31f,.48f,.32f}, 51,9,
+ B_PULSE,{0,R,12,7, R,0,R,12, 0,R,7,R, 12,R,7,0}, 350,1900,.34f,.4f,
+ A_CHIP,24,S4(0,3,6,9)|S2(12,14),.103f,
+ L_PULSE,28,{12,19,15,14,12,R,7, 10,17,14,12,10,R,5,
+             15,22,19,17,15,R,10, 14,17,15,12,10,7,R},.129f,
+ .104f,.073f,.5f,.39f,.86f,.26f,{0,2,1,4,3,0,0,2}},
+/* 47 SECOND RAIN · G minor, clipped sixteenths giving way to long glides */
+{111,4,16,-2,1, {{0,MI7},{-5,MI7},{-4,MA7},{-2,SUS}},
+ {S4(0,4,8,12),S1(12),S4(3,6,11,14),S1(7),S2(5,13)}, {.83f,.54f,.28f,.5f,.35f}, 43,6,
+ B_FM,{0,R,R,12, R,R,7,H, 0,R,3,R, R,7,R,10}, 610,1430,.43f,.43f,
+ A_PLUCK,24,S4(1,3,5,7)|S4(9,11,13,15),.135f,
+ L_SOFT,32,{19,H,H,17,15,H,14,H, 12,H,H,H,7,10,12,H,
+            20,H,19,17,15,H,H,12, 10,H,14,H,17,H,H,H},.20f,
+ .18f,.046f,.625f,.64f,1.25f,.73f,{0,4,1,2,3,2,0,2}},
+/* 48 QUORUM · F sharp minor, seven beats grouped 3 + 2 + 2 */
+{147,7,14,-3,1, {{0,MIN},{1,MAJ},{-2,MAJ},{-5,MIN}},
+ {S4(0,12,20,26),S2(8,16)|S1(24),EIGHTHS,S2(10,22),S4(3,7,15,19)}, {1,.7f,.31f,.57f,.41f}, 48,8,
+ B_ACID,{0,R,0,12, R,7,0,R, 12,H,7,R, 0,R,12,R, 0,7,H,R, 0,R,12,7, 0,R,7,12}, 350,1250,.31f,.43f,
+ A_STAB,24,S4(2,6,14,18)|S1(23),.074f,
+ L_PULSE,56,{12,H,13,12,7,H, 10,12,13,H, 19,H,17,13, 13,H,17,20,17,13, 12,H,10,7, 8,10,12,H,
+             10,H,14,17,14,H, 10,7,5,H, 10,H,14,17, 15,H,12,10,7,H, 8,H,7,5, 7,H,10,12},.115f,
+ .12f,.06f,.75f,.45f,.7f,.3f,{0,2,0,4,3,0,1,2}},
+/* 49 NEAR MISS · D major, harp answered by tremulous bells in 6/4 */
+{118,6,12,5,1, {{0,MA7},{-3,MI7},{2,MI7},{7,SUS}},
+ {S2(0,12),S2(8,20),S4(2,6,14,18),S1(22),S2(11,23)}, {.77f,.41f,.32f,.4f,.21f}, 44,7,
+ B_SUB,{0,H,H,H, 7,H,R,R, 12,H,7,R, 0,H,H,R, 7,H,12,R, 7,H,R,R}, 300,0,.55f,.41f,
+ A_PLUCK,24,S4(0,3,6,9)|S4(12,15,18,21),.17f,
+ L_BELL,48,{16,H,14,12,7,H, 11,H,12,14,16,H, 9,H,12,16,19,H, 21,H,H,19,16,H,
+            14,H,17,H,21,19, 17,H,16,14,12,H, 7,9,11,H,14,H, 19,H,14,H,11,H},.151f,
+ .19f,.049f,.5f,.59f,1.21f,.68f,{0,3,1,2,2,1,0,1}},
+/* 50 BURIED BELLS · E flat minor, three sources on separate subdivisions */
+{87,4,16,6,2, {{0,MI7},{-2,SUS},{-4,MA7},{-5,MI7}},
+ {S1(0),S1(8),S2(6,14),S1(15),S2(3,11)}, {1,.65f,.25f,.33f,.44f}, 39,4.9f,
+ B_SUB,{0,H,H,H, H,H,R,R, 7,H,H,R, 12,H,R,R}, 300,0,.56f,.45f,
+ A_BELL,24,S2(2,10)|S1(13),.105f,
+ L_BELL,32,{R,R,7,H,H,H,15,H, R,R,14,H,H,H,12,H,
+            R,R,10,H,H,H,17,H, R,R,19,H,H,H,14,H},.24f,
+ .24f,.034f,1.25f,.64f,1.24f,.98f,{0,1,4,8,2,2,0,0}},
+/* 51 THREE ENDINGS · A minor, three eight-beat variations per orbit */
+{129,4,24,0,2, {{0,MIN},{-4,MA7},{3,MAJ},{-2,SUS}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),S4(1,5,11,15)}, {.98f,.72f,.28f,.55f,.29f}, 47,7.4f,
+ B_REESE,{0,R,0,H, R,7,12,R, 0,H,R,7, 12,R,10,7}, 290,1600,.33f,.41f,
+ A_BELL,36,S4(0,3,6,9)|S2(12,15),.091f,
+ L_SUPER,48,{12,H,15,19,H,17,15,H, 10,H,12,15,H,14,12,H,
+             15,H,19,22,H,20,19,H, 12,H,15,17,H,15,14,H,
+             19,H,22,24,H,22,19,H, 17,H,15,14,H,10,12,H},.104f,
+ .17f,.076f,.75f,.54f,.95f,.49f,{0,2,0,4,4,0,0,0}},
+/* 52 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -350,7 +431,8 @@ static const Tune T[HX_SCENES] = {
 };
 /* loudness trims, measured */
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
-    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.78f, 0.78f, 0.89f, 0.86f, 0.84f};
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.78f, 0.78f, 0.89f, 0.86f,
+    0.94f, 0.62f, 0.65f, 0.85f, 0.87f, 0.80f, 0.93f, 0.71f, 0.65f, 0.74f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
@@ -367,19 +449,33 @@ double hx_length(void) { return hx_scene_start(HX_SCENES); }
 
 static int locate(double t, double *in) {
     int k = 0;
-    while (k < HX_SCENES - 1 && t >= tune_seconds(&T[k])) t -= tune_seconds(&T[k++]);
-    *in = t;
+    double start = 0;
+    while (k < HX_SCENES - 1 && t >= start + tune_seconds(&T[k])) start += tune_seconds(&T[k++]);
+    *in = t - start;
     return k;
 }
 /* the last two beats drop out before the cut */
 static int in_break(const Tune *s, double beat) { return beat >= s->bars * s->beats - 2.0; }
+
+/* The same pattern changes drive audio, history and picture. Evaluate the
+   bar of each candidate hit, including when its decay crosses a bar line. */
+static uint32_t phrase_mask(const Tune *s, uint32_t mask, int part, int bar) {
+    if (s < T + HX_STUDIES || s == T + HX_SCENES - 1) return mask;
+    if (part == KICK && s == T + HX_STUDIES) {
+        const uint32_t gaps[] = {S2(0,12), S2(4,16), S2(0,8)|S1(16), S2(4,12)};
+        return gaps[(bar / 4) & 3];
+    }
+    if (bar == s->bars - 5 && (part == KICK || part == HAT)) return 0;
+    if (part == SNARE && (bar & 7) == 7) mask |= S2(s->beats * 4 - 3, s->beats * 4 - 1);
+    return mask;
+}
 
 /* beats since `mask` last fired, or 1e9 */
 static double since(const Tune *s, uint32_t mask, int part, double beat) {
     if (!mask) return 1e9;
     int spb = s->beats * 4, n = (int)floor(beat * 4.0), first = s->enter[part] * spb;
     for (int i = n; i >= first && i > n - 33 && i >= 0; i--)
-        if ((mask >> (i % spb)) & 1u && !in_break(s, i * 0.25)) return beat - i * 0.25;
+        if ((phrase_mask(s, mask, part, i / spb) >> (i % spb)) & 1u && !in_break(s, i * 0.25)) return beat - i * 0.25;
     return 1e9;
 }
 static double bass_note(const Tune *s, double beat, int *note) {
@@ -388,7 +484,7 @@ static double bass_note(const Tune *s, double beat, int *note) {
     if (i < first || in_break(s, beat)) return 1e9;
     while (i > first && s->bassPat[i % spb] == H) i--;
     *note = s->bassPat[i % spb];
-    return *note <= H ? 1e9 : beat - i * 0.25;
+    return *note <= R ? 1e9 : beat - i * 0.25;
 }
 static double lead_note(const Tune *s, double beat, int *note) {
     int i = (int)floor(beat * 2.0), first = s->enter[7] * s->beats * 2;
@@ -396,13 +492,10 @@ static double lead_note(const Tune *s, double beat, int *note) {
     if (s->lead == L_NONE || i < first || beat >= s->bars * s->beats - 0.5) return 1e9;
     while (i > first && s->leadPat[i % s->leadLen] == H) i--;
     *note = s->leadPat[i % s->leadLen];
-    return *note <= H ? 1e9 : beat - i * 0.5;
+    return *note <= R ? 1e9 : beat - i * 0.5;
 }
 
-void hx_sync(double t, HXSync *o) {
-    double L = hx_length(), in;
-    t = fmod(t, L); if (t < 0) t += L;
-    int k = locate(t, &in);
+static void sync_at(int k, double in, HXSync *o) {
     const Tune *s = &T[k];
     double spb = 60.0 / s->bpm, b = in / spb, total = tune_seconds(s);
     memset(o, 0, sizeof *o);
@@ -416,7 +509,7 @@ void hx_sync(double t, HXSync *o) {
     o->bass = (float)exp(-bass_note(s, b, &n) * spb * 5.0);
     double a = lead_note(s, b, &n);
     o->lead = (float)exp(-a * spb * 3.0);
-    int ln = n > H ? n : 12;
+    int ln = n > R ? n : 12;
     o->note = (float)fmin(fmax(ln / 24.0, 0.0), 1.0);
     int bar = (int)(b / s->beats);
     o->bar = (float)bar;
@@ -431,12 +524,25 @@ void hx_sync(double t, HXSync *o) {
     o->trans = (float)(c * c * (3.0 - 2.0 * c));
 }
 
+static int scene_time(double t, double *in) {
+    double length = hx_length();
+    t = fmod(t, length);
+    return locate(t < 0 ? t + length : t, in);
+}
+
+void hx_sync(double t, HXSync *o) {
+    double in;
+    int k = scene_time(t, &in);
+    sync_at(k, in, o);
+}
+
 void hx_history(double t, float *out) {
-    double in; int k = locate(fmod(t, hx_length()), &in); (void)k;
+    double in;
+    int k = scene_time(t, &in);
     for (int i = 0; i < HX_HIST; i++) {
         HXSync y; double ago = i / HX_HIST_RATE;
         memset(&y, 0, sizeof y);
-        if (ago < in) hx_sync(t - ago, &y);
+        if (ago <= in) sync_at(k, in - ago, &y);
         out[i * 4] = y.kick; out[i * 4 + 1] = y.snare; out[i * 4 + 2] = y.lead; out[i * 4 + 3] = y.hat;
     }
 }
@@ -503,9 +609,17 @@ void hx_render(int frames, float *Lo, float *Ro) {
     float target = atomic_load(&g_gain);
     double nyq = SR * 0.12;
 
+    // Locate once per block. Rebase on score boundaries without accumulating drift.
+    int k = 0;
+    double start = 0, end = tune_seconds(T);
     for (int n = 0; n < frames; n++) {
-        if (pos >= total) pos -= total;
-        double in; int k = locate((double)pos / SR, &in);
+        if (pos >= total) { pos %= total; k = 0; start = 0; end = tune_seconds(T); }
+        double now = (double)pos / SR;
+        while (now >= end && k < HX_SCENES - 1) {
+            start = end;
+            end += tune_seconds(&T[++k]);
+        }
+        double in = now - start;
         const Tune *s = &T[k];
         double spb = 60.0 / s->bpm, b = in / spb, t = in;
         int bar = (int)(b / s->beats), spbar = s->beats * 4;
@@ -530,7 +644,9 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         if ((q = since(s, s->drum[OPEN], OPEN, b) * spb) < 0.4) drums += hpn * (float)exp(-q * 16.0) * 0.10f * s->drumLv[OPEN];
         if ((q = since(s, s->drum[PERC], PERC, b) * spb) < 0.5) {   /* struck metal / wood */
-            double f = k == 1 || k == 14 ? 411.0 : k == 7 ? 830.0 : 620.0;
+            static const float strike[] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659};
+            double f = k >= HX_STUDIES && k < HX_SCENES-1 ? strike[k-HX_STUDIES] :
+                       k == 1 || k == 14 ? 411.0 : k == 7 ? 830.0 : 620.0;
             float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 || k == 14 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
             drums += v; verb += v * 0.6f;
         }
@@ -546,7 +662,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
         {
             int bn; double age = bass_note(s, b, &bn), sec = age * spb;
             float env = 0;
-            if (bn > H) {
+            if (bn > R) {
                 double f = hz(root + bn);
                 S.bassHz += (float)((f - S.bassHz) * (s->bass == B_ACID ? 0.0012 : s->bass == B_SUB ? 0.004 : 0.05));
                 env = (float)(gate(sec, 0.003));
@@ -594,10 +710,11 @@ void hx_render(int frames, float *Lo, float *Ro) {
             float o = (float)v * s->arpLv;
             music += o; wet += o * s->wet; verb += o * 0.7f;
         }
+        float side = 0;
         /* lead */
         {
             int nt; double a = lead_note(s, b, &nt), sec = a * spb;
-            if (nt > H) {
+            if (nt > R) {
                 double tgt = hz(24.0 + s->key + nt), vib = 1.0 + 0.0065 * sin(t * 33.0) * fmin(sec * 2.0, 1.0);
                 S.leadHz += (float)((tgt - S.leadHz) * (s->lead == L_SOFT ? 0.0012 : 0.004));
                 double f = S.leadHz * vib, v = 0;
@@ -608,6 +725,17 @@ void hx_render(int frames, float *Lo, float *Ro) {
                     default:
                         for (int i = 0; i < 5; i++) { double g = f * (1.0 + 0.0045 * (i - 2)); v += saw(adv(&S.lead[i], g), g); }
                         v *= 0.42 * exp(-sec * 1.6);
+                }
+                if (k >= HX_STUDIES && k < HX_SCENES - 1) {
+                    // Each study has a distinct overtone and stereo answer.
+                    // In the middle phrase it steps out from behind the melody.
+                    static const float ratios[] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f};
+                    double partial = ratios[k-HX_STUDIES];
+                    double phase = TAU * adv(&S.leadM, tgt * partial);
+                    double arc = sin(0.5 * TAU * b / (s->bars * s->beats));
+                    double bell = sin(phase + 0.38 * sin(phase * 0.5)) * exp(-sec * 4);
+                    v += (0.1 + 0.38 * arc * arc) * bell;
+                    side = (float)(0.23 * s->leadLv * gate(sec, .008) * bell * sin(TAU * b / (s->beats * 2)));
                 }
                 float o = (float)(v * gate(sec, 0.003)) * s->leadLv;
                 music += o; wet += o * s->wet; verb += o * 0.8f;
@@ -635,7 +763,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
         S.w++;
         float d = (float)duck;
         S.trim += (kTrim[k] - S.trim) * 0.001f;
-        float l = drums + (music + padL + dl * 0.8f + vl) * d, rr = drums + (music + padR + dr * 0.8f + vr) * d;
+        float l = drums + (music + side + padL + dl * 0.8f + vl) * d, rr = drums + (music - side + padR + dr * 0.8f + vr) * d;
         S.gain += (target - S.gain) * 0.0005f;
         Lo[n] = tanhf(l * S.trim) * S.gain; Ro[n] = tanhf(rr * S.trim) * S.gain;
         pos++;

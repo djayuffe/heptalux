@@ -24,7 +24,7 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>heptalux</string>
 <key>CFBundleIdentifier</key><string>no.djayuffe.heptalux</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>8.4</string>
+<key>CFBundleShortVersionString</key><string>9.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -35,7 +35,10 @@ MODE=${1:-}
 if [ $# -gt 0 ]; then shift; fi
 case "$MODE" in
     run)  exec "$BIN" "$@" ;;
-    test) exec "$BIN" --selftest selftest "$@" ;;
+    test) clang -O2 -std=c11 -Wall -ISources tools/check-score.c Sources/Synth.c -o build/check-score
+          build/check-score
+          exec "$BIN" --selftest selftest "$@" ;;
+    hdr)  exec "$BIN" --test-hdr "$@" ;;
     dev)  ln -sfn ../../Shaders build/live/Shaders
           ln -sf ../../Resources/*.txt build/live/
           exec "$BIN" --window --resources build/live "$@" ;;
