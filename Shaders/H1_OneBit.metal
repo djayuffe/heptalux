@@ -117,7 +117,7 @@ fragment float4 fs_onebit(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
         if (d > 0.0 && -b - sqrt(d) < best) { best = -b - sqrt(d); id = seen; bp = p; R = s; }
     }
     if (best < 1e8) {
-        float3 x = e.ro + rd * best, n = (x - bp) / R, L = normalize(float3(0.55, 0.75, 0.35)), s = bitLight(x + n * 0.5);
+        float3 x = e.ro + rd * best, n = normalize(x - bp), L = normalize(float3(0.55, 0.75, 0.35)), s = bitLight(x + n * 0.5);
         uint4 at = now[id], hm = home[id];
         float dep = s.z * 4e9 - 1.1e7, lit = 0.0;
         int2 sc = int2(floor(s.xy * float(BITL) - 0.5));

@@ -1,8 +1,8 @@
 # HEPTALUX
 
-Thirty-eight beat-synced Metal effects, each with its own synthesised tune. 20:57, loops. No assets, no dependencies.
+Forty-two beat-synced Metal effects, each with its own synthesised tune. 23:41, loops. No assets, no dependencies.
 
-![Scenes 1-38](docs/preview.jpg)
+![Scenes 1-42](docs/preview.jpg)
 
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
@@ -49,10 +49,14 @@ Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so f
 | 35 | Garden of Hours | Time tied in a knot: every flower lives one year of twelve beats, and what date it is depends on where it stands around the thread | 104 in 3/4, F major, music box |
 | 36 | Do Not Look | A coral that grows only where no camera ray reaches it; what is seen turns to stone and crumbles, and the eye blinks every eight beats | 112, E minor, a held breath |
 | 37 | One Bit | 62 216 atoms explode and fall back into an hourglass, exactly; then one atom is moved by one unit in the last place | 120, A minor, turns with time |
-| 38 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 38 | Three Lamps | Red gives way to blue, blue to green, green to red: where all three lamps reach, the light can never agree | 116, C minor, three voices |
+| 39 | Light in the Wind | Light that is carried by the air, and a drain it cannot climb out of | 108, F sharp minor, wide and slow |
+| 40 | Tails of Tomorrow | Comets that drag their future ahead of them; every beat makes all of it wrong | 124, D minor, the kick rewrites the picture |
+| 41 | One Way Light | A sign whose light runs one way round every letter, past corners, holes and bites | 122, G minor, a round |
+| 42 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P pick 25-38. Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E [ pick 25-42. Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## What the GPU really does
@@ -103,6 +107,10 @@ position with the first. With one coordinate of one atom changed by 1 of 4 294 9
 Do Not Look (8.3): 256 x 144 rays mark the visible cells of a 96^3 volume 30 times a second. Unseen cells follow a short-range activation, long-range inhibition rule; seen cells age and dissolve.
 Two web searches in December 2026 found nothing in which being looked at drives growth this way.
 
+The four scenes of 8.4 were picked from twenty ideas; [docs/IDEAS.md](docs/IDEAS.md) says what was found about each and why the others were dropped.
+Three Lamps is a three-species cyclic competition on 1024^2 cells whose growth is masked by traced shadows. Light in the Wind integrates Hamilton's equations for H = |k| + W.k backwards from the eye.
+Tails of Tomorrow integrates 3072 comets 128 steps ahead every frame. One Way Light is Haldane's honeycomb model (1988) stepped 960 times a second; energy 0.3 in a gap that reaches to 1.0.
+
 ## Options
 `--scene N --loop --window --mute --fps N --device NAME --list-devices --display --resources DIR --selftest DIR`
 
@@ -116,5 +124,5 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: one file per scene. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.2 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 38.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 42.
 

@@ -125,8 +125,8 @@ fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     Bloom life;
     life.up = 0.0; life.up2 = 0.0; life.ice = 0.0; life.size = 1.0;
     float3 A = float3(1.0, 0.0, 0.0), B = float3(0.0, 1.0, 0.0), N = float3(0.0, 0.0, 1.0);
-    int left = 72;
-    for (int tries = 0; tries < 10 && th > 1e8 && left > 0; tries++) {
+    int left = 60;
+    for (int tries = 0; tries < 6 && th > 1e8 && left > 0; tries++) {
         // neighbouring rays run in lockstep: first let all of them find a flower they may hit, then look at the flowers
         int at = -1;
         for (; left > 0 && at < 0; left--) {
@@ -183,18 +183,18 @@ fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     }
 
     // the thread and the page of midnight, marched with steps that shrink towards the knot
-    float t = t0, end = min(t1, th), tl = t0, clear = 1.0, last = 0.0, cc = cos(clock * TAU), cs = sin(clock * TAU);
+    float dk = qb * qb - dot(ro, ro) + 2.7 * 2.7, t = dk > 0.0 ? max(-qb - sqrt(dk), 0.0) : 1.0, end = dk > 0.0 ? min(-qb + sqrt(dk), th) : 0.0, tl = t, clear = 1.0, last = 0.0, cc = cos(clock * TAU), cs = sin(clock * TAU);
     float3 light = float3(0.0);
-    for (int i = 0; i < 52 && t < end; i++) {
+    for (int i = 0; i < 40 && t < end; i++) {
         float3 x = ro + rd * t;
         float2 f = gardenField(x, k);
-        float d = gardenThread(x, f), st = clamp(d * 0.55, 0.014, 0.20), g = f.y * cc - f.x * cs;      // the field turned back by the clock: midnight is its positive real axis
+        float d = gardenThread(x, f), st = clamp(d * 0.60, 0.016, 0.26), g = f.y * cc - f.x * cs;      // the field turned back by the clock: midnight is its positive real axis
         light += (float3(1.0, 0.55, 0.16) * 0.00075 / (d * d + 0.00030) + float3(0.9, 0.15, 0.5) * 0.0022 / (d + 0.05) * smoothstep(0.7, 0.0, d)) * min(st, end - t) * (3.2 + 4.0 * u.kick);
         if (i > 0 && (g > 0.0) != (last > 0.0) && f.x * cc + f.y * cs > 0.0) {   // a page lies between the two samples
             float tc = mix(tl, t, last / (last - g));
             float3 y = ro + rd * tc;
             float2 fy = gardenField(y, k);
-            float dy = gardenThread(y, fy), edge = smoothstep(GEDGE * 0.92, GEDGE * 0.45, length(y));
+            float dy = gardenThread(y, fy), edge = smoothstep(2.65, 1.5, length(y));
             float3 n = normalize(gardenTomorrow(y, fy, k));
             float gl = 1.0 - abs(dot(n, rd)), ripple = 0.5 + 0.5 * cos(dy * 42.0 - u.time * 5.0);
             float3 film = 0.5 + 0.5 * cos(TAU * (gl * 1.4 + dy * 0.5 + float3(0.0, 0.33, 0.62)));

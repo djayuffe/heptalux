@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.4.0
+- Three Lamps (38, key P), Light in the Wind (39, Q), Tails of Tomorrow (40, W), One Way Light (41, E). Last Raster is now 42, key [
+- docs/IDEAS.md: the twenty ideas they were chosen from, and what was found about each
+- One Bit: no more white flares on atoms near the wall
+- Garden of Hours: shorter and fewer steps through the page and the thread
+- The self-test photographs Do Not Look with its eye open
+
 ## 8.3.0
 - Do Not Look (36), key U: grows only where nobody is looking
 - One Bit (37), key O: a bit-reversible collision of 62 216 atoms, run back to its start exactly, and then with one bit changed

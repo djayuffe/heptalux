@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, thirty-eight tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, forty-two tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -309,7 +309,37 @@ static const Tune T[HX_SCENES] = {
  L_SUPER,64,{12,H,H,H,H,H,15,H, 19,H,H,H,17,H,15,H, 15,H,H,H,H,H,12,H, 8,H,H,H,H,H,H,H,
              15,H,H,H,H,H,19,H, 22,H,H,H,19,H,15,H, 17,H,H,H,H,H,14,H, 10,H,H,H,12,H,14,H}, .085f,
  .16f,.06f,.70f,.60f,1.1f,.65f, {2,4,2,4,6,2,0,6}},
-/* 38 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 38 THREE LAMPS: 116, C minor, three voices that never land together */
+{116,4,20,3,2, {{0,MIN},{5,MIN},{-4,MAJ},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14),S2(6,14),S4(3,6,9,12)}, {1,.65f,.35f,.4f,.35f}, 45,7.0f,
+ B_REESE,{0,H,R,0, R,R,0,H, R,0,R,R, 7,H,R,R}, 260,500,.35f,.44f,
+ A_PLUCK,24,(S4(0,3,6,9)|S1(12)),.11f,
+ L_SOFT,48,{12,H,H,H,H,H, 15,H,H,H,H,H, 19,H,H,H,H,H, 14,H,H,H,H,H, 17,H,H,H,H,H, 20,H,H,H,H,H, 10,H,H,H,H,H, 14,H,H,H,H,H}, .16f,
+ .20f,.05f,.75f,.6f,1.1f,.65f, {2,4,2,4,2,0,0,8}},
+/* 39 LIGHT IN THE WIND: 108, F sharp minor, wide and slow */
+{108,4,20,-3,2, {{0,MIN},{-4,MA7},{3,MA7},{-2,SUS}},
+ {S2(0,8),S1(12),EIGHTHS,S1(10),S2(3,11)}, {.95f,.5f,.30f,.4f,.30f}, 42,6.5f,
+ B_SUB,{0,H,H,H, H,H,R,0, H,H,H,H, 7,H,10,H}, 280,0,.55f,.42f,
+ A_BELL,24,S4(2,5,9,14),.11f,
+ L_SOFT,64,{19,H,H,H,H,H,H,H, H,H,17,H,15,H,H,H, 12,H,H,H,H,H,H,H, H,H,H,H,10,H,12,H,
+            15,H,H,H,H,H,H,H, H,H,17,H,19,H,H,H, 22,H,H,H,H,H,19,H, 17,H,H,H,14,H,H,H}, .17f,
+ .24f,.03f,.82f,.65f,1.3f,.8f, {3,8,4,8,6,2,0,4}},
+/* 40 TAILS OF TOMORROW: 124, D minor; from bar 2 every kick rewrites the picture */
+{124,4,20,5,1, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14),S2(7,15),ALL16}, {1.05f,.65f,.4f,.35f,.16f}, 46,7.5f,
+ B_ACID,{0,R,0,0, R,0,R,0, 0,R,0,0, R,0,12,R}, 420,900,.30f,.38f,
+ A_CHIP,24,ALL16,.055f,
+ L_SUPER,64,{12,H,H,H,15,H,H,H, 17,H,19,H,H,H,H,H, 20,H,H,H,19,H,15,H, 12,H,H,H,H,H,H,H,
+             15,H,H,H,19,H,H,H, 22,H,24,H,H,H,H,H, 22,H,H,H,17,H,14,H, 10,H,H,H,H,H,H,H}, .085f,
+ .15f,.06f,.70f,.6f,1.1f,.6f, {2,4,2,6,4,2,0,6}},
+/* 41 ONE WAY LIGHT: 122, G minor, a round that only goes one way */
+{122,4,20,-2,1, {{0,MIN},{3,MAJ},{-2,MAJ},{-4,MA7}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14),S2(6,14),S4(1,5,9,13)}, {1,.65f,.38f,.4f,.28f}, 46,7.0f,
+ B_PULSE,{0,R,R,0, R,R,0,R, 0,R,R,0, R,12,R,R}, 400,800,.32f,.40f,
+ A_PLUCK,24,ALL16,.075f,
+ L_BELL,32,{12,H,15,H,19,H,22,H, 24,H,22,H,19,H,15,H, 12,H,14,H,17,H,20,H, 22,H,20,H,17,H,14,H}, .12f,
+ .17f,.055f,.72f,.6f,1.1f,.65f, {0,4,2,4,4,2,0,4}},
+/* 42 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -320,7 +350,7 @@ static const Tune T[HX_SCENES] = {
 };
 /* loudness trims, measured */
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
-    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.84f};
+    0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.78f, 0.78f, 0.89f, 0.86f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
