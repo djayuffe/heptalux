@@ -239,7 +239,7 @@ fragment float4 fs_sheet(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
     float3 ta = float3(0.0), ro = dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el)), rd = camRay(uv, ro, ta, 0.25 * (h - 0.5), 1.8);
     float3 back = float3(0.96, 0.18, 0.015), col = back;
     if (rd.y < -0.02) {
-        float t = (1.0 * s.H - ro.y) / rd.y, tp = t, te = -ro.y / rd.y;
+        float t = (1.0 * s.H - ro.y) / rd.y, te = -ro.y / rd.y;
         float d = 0.0;
         for (int i = 0; i < 44; i++) { d = s.map(ro + rd * t); if (d < 0.0006 * t) break; t += d; }
         t = min(t, te);

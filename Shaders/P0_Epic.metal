@@ -303,7 +303,7 @@ static float ikRidge(float x, float k) {
     for (int i = 0; i < 5; i++) { float n = 1.0 - abs(2.0 * vnoise2(float2(x * f + 13.7 * k, 5.3 * k)) - 1.0); a += w * n * (i == 0 ? n : 0.6); f *= 2.1; w *= 0.48; }
     return a;
 }
-fragment float4 fs_ink(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
+fragment float4 fs_ink_mountain(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     float2 uv = centred(in.uv, u.res) - 0.15 * u.mouse;
     float grain = epFbm(uv * float2(60.0, 9.0)), fibre = vnoise2(uv * float2(7.0, 260.0));
     float3 col = float3(0.80, 0.735, 0.60) * (0.90 + 0.10 * grain + 0.05 * fibre);

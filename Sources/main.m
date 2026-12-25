@@ -275,7 +275,7 @@ static void die(NSString *s) {
                                       @"fs_loombg", @"fs_quantum", @"fs_window", @"fs_liquid", @"fs_echo", @"fs_loombg", @"fs_chimera", @"fs_melt", @"fs_concrete", @"fs_operators", @"fs_storm", @"fs_garden", @"fs_shy", @"fs_onebit", @"fs_lamps", @"fs_wind", @"fs_tails", @"fs_way",
     @"fs_missing_drum", @"fs_borrowed_north", @"fs_third_shore", @"fs_after_the_undo", @"fs_wild_type", @"fs_second_rain", @"fs_quorum", @"fs_near_miss", @"fs_buried_bells", @"fs_three_endings",
     @"fs_type", @"fs_speakers", @"fs_trench", @"fs_gears", @"fs_domino", @"fs_cables", @"fs_robots", @"fs_rubber", @"fs_sheet", @"fs_seed",
-    @"fs_nave", @"fs_monoliths", @"fs_leviathan", @"fs_babel", @"fs_ink", @"fs_world", @"fs_silk", @"fs_astrolabe", @"fs_manifesto", @"fs_lanterns", @"fs_last"};
+    @"fs_nave", @"fs_monoliths", @"fs_leviathan", @"fs_babel", @"fs_ink_mountain", @"fs_world", @"fs_silk", @"fs_astrolabe", @"fs_manifesto", @"fs_lanterns", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];

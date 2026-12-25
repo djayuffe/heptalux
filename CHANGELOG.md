@@ -2,6 +2,7 @@
 
 ## 9.2.0
 - Ten monumental scenes, 62-71: Nave, Monoliths, Leviathan, Babel, Ink Mountain, Worldbreak, Silk, Astrolabe, Manifesto, Ten Thousand Lanterns. Each with its own tune and MP3. Keys Option+Control+1 to 0. Last Raster is now 72
+- tools/check-shaders.py: `build.sh test` now stops on duplicate or missing shader entry points
 - Lighter marches in Garden of Hours, Light in the Wind, Speaker Wall and In Mesh, the four scenes that missed 120 fps in the 9.1 test
 
 ## 9.1.0

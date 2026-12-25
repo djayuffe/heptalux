@@ -35,7 +35,8 @@ MODE=${1:-}
 if [ $# -gt 0 ]; then shift; fi
 case "$MODE" in
     run)  exec "$BIN" "$@" ;;
-    test) clang -O2 -std=c11 -Wall -ISources tools/check-score.c Sources/Synth.c -o build/check-score
+    test) if command -v python3 >/dev/null; then python3 tools/check-shaders.py; fi
+          clang -O2 -std=c11 -Wall -ISources tools/check-score.c Sources/Synth.c -o build/check-score
           build/check-score
           exec "$BIN" --selftest selftest "$@" ;;
     hdr)  exec "$BIN" --test-hdr "$@" ;;
