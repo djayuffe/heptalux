@@ -12,7 +12,7 @@ RES=$APP/Contents/Resources
 mkdir -p "$APP/Contents/MacOS" "$RES/Shaders" build/live
 TUNE=""
 [ "$(uname -m)" = arm64 ] && TUNE="-mcpu=apple-m1"
-clang -O3 -flto $TUNE -std=gnu11 -Wall -mmacosx-version-min=12.0 -fobjc-arc -x objective-c Sources/main.m -x c Sources/Synth.c Sources/AudioOut.c \
+clang -O3 -flto $TUNE -std=gnu11 -Wall -mmacosx-version-min=12.0 -fobjc-arc -x objective-c Sources/main.m -x c Sources/Synth.c Sources/Modules.c Sources/AudioOut.c third_party/hivelytracker/hvl_replay.c third_party/hivelytracker/hvl_tables.c \
     -framework AppKit -framework Metal -framework MetalKit -framework AudioToolbox -framework CoreAudio -framework CoreFoundation -framework QuartzCore -o "$BIN"
 cp Shaders/*.metal "$RES/Shaders/"
 cp Resources/*.txt "$RES/"
@@ -24,7 +24,7 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>heptalux</string>
 <key>CFBundleIdentifier</key><string>no.djayuffe.heptalux</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>9.2</string>
+<key>CFBundleShortVersionString</key><string>10.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -36,7 +36,7 @@ if [ $# -gt 0 ]; then shift; fi
 case "$MODE" in
     run)  exec "$BIN" "$@" ;;
     test) if command -v python3 >/dev/null; then python3 tools/check-shaders.py; fi
-          clang -O2 -std=c11 -Wall -ISources tools/check-score.c Sources/Synth.c -o build/check-score
+          clang -O2 -std=gnu11 -ISources tools/check-score.c Sources/Synth.c Sources/Modules.c third_party/hivelytracker/*.c -o build/check-score
           build/check-score
           exec "$BIN" --selftest selftest "$@" ;;
     hdr)  exec "$BIN" --test-hdr "$@" ;;

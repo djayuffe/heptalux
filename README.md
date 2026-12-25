@@ -4,7 +4,7 @@ Fifty-two beat-synced Metal effects, each with its own synthesised tune. The 30:
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-72](docs/preview.jpg)
+![Scenes 1-80](docs/preview.jpg)
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Alternatively, the build script can launch the app directly:
 ```sh
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
-    ./build.sh run --scene 62 --window   # start the ten monumental scenes
+    ./build.sh run --scene 72 --window   # start the eight AHX scenes
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 ```
@@ -105,20 +105,34 @@ The show contains flashing imagery and rapidly changing scenes.
 | 67 | Worldbreak | A planet splits along Voronoi cells, pushed out by the kick, lit by its core | 140, F minor, half-time |
 | 68 | Silk | A desert under one red cloth, with something under it | 104, G minor, warm |
 | 69 | Astrolabe | Seven geared rings tick on seven axes and align every 24 beats | 108 in 6/4, B minor, clockwork and choir |
-| 70 | Manifesto | Sixteen boards take up a new abstract composition every bar | 126, B flat minor, hard techno |
+| 70 | Manifesto | Thirteen boards take up a new abstract composition every bar | 126, B flat minor, hard techno |
 | 71 | Ten Thousand Lanterns | Paper lanterns rise over a mountain lake, flames breathe with the kick | 112, D major, anthem |
-| 72 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 72 | Lathe | Four columns turned on the sound: the cross-section at any height is the waveform that voice played then | AHX, 107, A minor |
+| 73 | Glenz | Four nested glass solids cut exactly by 26 planes each, bouncing, with the shadow of the light that came through | AHX, 150, E minor |
+| 74 | Kefrens Silk | Kefrens bars laid scan line by scan line, moved by all four waveforms | AHX, 125, C minor |
+| 75 | Snake Charmer | Mirror-ball bobs; size is each voice's volume, height its note | AHX, 136, F major |
+| 76 | Six Planes | A picture as six sheets of single bits that line up from exactly one place in the room | AHX, 115, G minor |
+| 77 | Minterms | All 256 blitter logic functions on one wall, and the wall again inside each of them | AHX, 132, A phrygian |
+| 78 | Tracker | The module's own pattern as a road: real notes, instruments and commands | AHX, 125, A minor |
+| 79 | Slow Sound | The four voices spread their true waveforms as rings on a lake of gold | AHX, 94, D major |
+| 80 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+
+## AHX modules
+Scenes 72-79 play real AHX (THX) modules, `Modules/*.ahx`: four channels, no samples, no effects added. They open in AHX or
+HivelyTracker. `tools/make-ahx.py` writes them and `Sources/ModuleData.h`. The replayer is HivelyTracker's by Pete Gordon and
+contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's waveforms, pitches and volumes, and the pattern
+data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71. The [ key jumps to Last Raster (72). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, and Option+Control+Shift+1 to 8 72-79. The [ key jumps to Last Raster (80). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
 The [ten new tracks](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-71 in Soundtrack/
-    ./tools/export.sh build/album 1 72   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-79 in Soundtrack/
+    ./tools/export.sh build/album 1 80   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -188,7 +202,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 72.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 80.
 
 ## Copyright and permissions
 

@@ -206,7 +206,7 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     float3 col = asSky(rd), star = float3(1.0, 0.74, 0.42);
     float bb = dot(ro, rd), dd = bb * bb - dot(ro, ro) + 5.35 * 5.35;
     float t = -1.0;
-    if (dd > 0.0) t = hzMarch(s, ro, rd, max(-bb - sqrt(dd), 0.05), -bb + sqrt(dd), 64, 0.95);
+    if (dd > 0.0) t = hzMarch(s, ro, rd, max(-bb - sqrt(dd), 0.05), -bb + sqrt(dd), 52, 0.98);
     if (t > 0.0) {
         float3 x = ro + rd * t;
         float r = length(x);
@@ -218,7 +218,7 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
             bool world = best > 0.02;
             float3 q = s.m[id] * x;
             float a = atan2(q.z, q.x) / TAU + 0.5, k = float(id);
-            float sh = hzShadow(s, x + n * 0.02, l, 0.05, r - 0.55, 14, 14.0), ao = hzOcc(s, x, n, 0.12);
+            float sh = hzShadow(s, x + n * 0.02, l, 0.05, r - 0.55, 9, 14.0), ao = hzOcc(s, x, n, 0.12);
             float3 gold = gmod(k, 3.0) < 0.5 ? float3(1.0, 0.66, 0.25) : gmod(k, 3.0) < 1.5 ? float3(0.95, 0.82, 0.62) : float3(0.88, 0.42, 0.22);
             float tick = 72.0 + 24.0 * k, f = abs(fract(a * tick) - 0.5), five = abs(fract(a * tick / 6.0) - 0.5);        // graduation
             float mark = max(smoothstep(0.40, 0.46, f) * smoothstep(0.10, 0.12, abs(q.y)), smoothstep(0.46, 0.485, five) * smoothstep(0.03, 0.05, abs(q.y)));
@@ -236,7 +236,7 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     return epOut(col);
 }
 
-// 70. MANIFESTO - a painting that argues with the drums. Sixteen boards hang in front of the canvas; every bar they
+// 70. MANIFESTO - a painting that argues with the drums. Thirteen boards hang in front of the canvas; every bar they
 // take up a new composition, all solved exactly: boxes, bevels and the soft shadow each throws on everything behind it.
 struct Board { float2 c, r, s; float z, d; int k; };                                               // centre, cos/sin, half size, height, thickness, colour
 static float3 mfInk(int k) { return k == 0 ? float3(0.70, 0.022, 0.012) : k == 1 ? float3(0.014, 0.014, 0.018) : k == 2 ? float3(0.86, 0.52, 0.03) : k == 3 ? float3(0.016, 0.085, 0.33) : k == 4 ? float3(0.40, 0.40, 0.38) : float3(0.76, 0.72, 0.62); }
@@ -249,8 +249,8 @@ static Board mfBoard(int i, float bar) {
     b.r = float2(cos(ang), sin(ang));
     if (i == 0) { b.s = float2(0.62, 0.62) * (0.7 + 0.5 * h2); b.c *= 0.55; }
     else if (i == 1) { b.s = float2(0.95 + 0.4 * h2, 0.24); b.c *= 0.6; }
-    else if (i < 6) b.s = float2(0.28 + 0.5 * h2, 0.05 + 0.13 * h0);
-    else if (i < 11) b.s = float2(0.5 + 0.9 * h2, 0.012 + 0.010 * h0);
+    else if (i < 5) b.s = float2(0.28 + 0.5 * h2, 0.05 + 0.13 * h0);
+    else if (i < 9) b.s = float2(0.5 + 0.9 * h2, 0.012 + 0.010 * h0);
     else b.s = float2(0.05 + 0.08 * h2, 0.05 + 0.05 * h0);
     b.z = 0.10 + 0.062 * k + 0.04 * h1; b.d = i < 2 ? 0.045 : 0.028;
     b.k = 0;
@@ -259,15 +259,16 @@ static Board mfBoard(int i, float bar) {
 fragment float4 fs_manifesto(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
     float bar = floor(u.beat / 4.0), b = u.beat - 4.0 * bar;
-    Board B[16];
-    for (int i = 0; i < 16; i++) {
+    Board B[13];
+    for (int i = 0; i < 13; i++) {
         float e = hzEase((b - 0.045 * float(i)) * 0.75);
-        Board p = mfBoard(i, bar - 1.0), q = mfBoard(i, bar);
-        B[i].c = mix(p.c, q.c, e) + 0.05 * u.snare * (i > 10 ? normalize(q.c + 0.01) : float2(0.0));
+        Board q = mfBoard(i, bar), p = q;
+        if (b < 2.1) p = mfBoard(i, bar - 1.0); else e = 1.0;
+        B[i].c = mix(p.c, q.c, e) + 0.05 * u.snare * (i > 8 ? normalize(q.c + 0.01) : float2(0.0));
         B[i].r = normalize(mix(p.r, q.r, e) + float2(1e-4, 0.0)); B[i].s = mix(p.s, q.s, e) * (i == 0 ? 1.0 + 0.07 * u.kick : 1.0);
         B[i].z = q.z + 0.55 * max(sin(PI * clamp((b - 0.045 * float(i)) * 1.6, 0.0, 1.0)), 0.0); B[i].d = q.d;
         int c = int(hash11(float(i) * 5.17 + 0.2) * 5.99);
-        B[i].k = i == 0 ? 1 : i == 1 ? 0 : i == 2 ? 2 : i == 3 ? 3 : i < 11 ? (c == 5 ? 1 : c) : (gmod(float(i), 2.0) < 0.5 ? 0 : 1);
+        B[i].k = i == 0 ? 1 : i == 1 ? 0 : i == 2 ? 2 : i == 3 ? 3 : i < 9 ? (c == 5 ? 1 : c) : (gmod(float(i), 2.0) < 0.5 ? 0 : 1);
     }
     float sw = u.beat * TAU / 32.0, tilt = 0.55 * sin(sw) + 1.4 * u.mouse.x, el = 0.30 * sin(sw * 1.5 + 1.0) + u.mouse.y;
     float zoom = 1.0 + 0.32 * sin(sw * 0.5 + 0.4);
@@ -279,7 +280,7 @@ fragment float4 fs_manifesto(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     float best = -ro.z / min(rd.z, -1e-3), dz = 0.86;
     float3 n = float3(0.0, 0.0, 1.0), base = float3(0.76, 0.715, 0.61);
     int who = -1;
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 13; i++) {
         float2 r = B[i].r;
         float3 o = float3(r.x * (ro.x - B[i].c.x) + r.y * (ro.y - B[i].c.y), -r.y * (ro.x - B[i].c.x) + r.x * (ro.y - B[i].c.y), ro.z - B[i].z), d = float3(r.x * rd.x + r.y * rd.y, -r.y * rd.x + r.x * rd.y, rd.z);
         d += step(abs(d), float3(1e-5)) * 2e-5;
@@ -295,7 +296,7 @@ fragment float4 fs_manifesto(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     if (td > 0.0 && td < best) { float2 q = (ro + rd * td).xy - dc; if (dot(q, q) < dr * dr) { best = td; who = 16; n = float3(0, 0, 1); base = mfInk(gmod(dbar, 2.0) < 0.5 ? 0 : 2); } }
     float3 x = ro + rd * best, l = normalize(float3(-0.52, 0.62, 0.95));
     float lit = 1.0, ao = 1.0;
-    for (int i = 0; i < 16; i++) {                                                             // penumbra grows with the gap
+    for (int i = 0; i < 13; i++) {                                                             // penumbra grows with the gap
         float gap = B[i].z - x.z;
         if (i == who || gap < 0.01) continue;
         float2 y = x.xy + l.xy / l.z * gap - B[i].c, q = abs(float2(B[i].r.x * y.x + B[i].r.y * y.y, -B[i].r.y * y.x + B[i].r.x * y.y)) - B[i].s;
@@ -306,7 +307,7 @@ fragment float4 fs_manifesto(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     }
     if (who != 16 && dz > x.z) { float gap = dz - x.z, w = 0.012 + 0.13 * gap; lit *= 1.0 - 0.92 * smoothstep(w, -w, length(x.xy + l.xy / l.z * gap - dc) - dr); }
     float brush = vnoise2(x.xy * float2(26.0, 210.0) + 9.0 * float(who)), crack = 0.0;
-    if (who >= 0 && who < 16) { float2 y = x.xy - B[who].c; y = float2(B[who].r.x * y.x + B[who].r.y * y.y, -B[who].r.y * y.x + B[who].r.x * y.y); brush = vnoise2(y * float2(22.0, 190.0) + 9.0 * float(who)); }
+    if (who >= 0 && who < 13) { float2 y = x.xy - B[who].c; y = float2(B[who].r.x * y.x + B[who].r.y * y.y, -B[who].r.y * y.x + B[who].r.x * y.y); brush = vnoise2(y * float2(22.0, 190.0) + 9.0 * float(who)); }
     else { float2 w = x.xy * 150.0; crack = 0.10 * sin(w.x) * sin(w.y); }                                            // canvas weave
     base *= 0.84 + 0.26 * brush + crack;
     float nl = max(dot(n, l), 0.0), sp = pow(max(dot(n, normalize(l - rd)), 0.0), 40.0);

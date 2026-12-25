@@ -5,6 +5,7 @@
 #import <QuartzCore/QuartzCore.h>
 #include "AudioOut.h"
 #include "Synth.h"
+#include "Modules.h"
 #include "Atoms.h"
 
 // Mirrors `struct U` in 00_Common.metal: 26 packed floats.
@@ -43,7 +44,8 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
                                             @"CHIMERA", @"MELTING POINT", @"CONCRETE", @"OPERATORS", @"SOLAR STORM", @"GARDEN OF HOURS", @"DO NOT LOOK", @"ONE BIT", @"THREE LAMPS", @"LIGHT IN THE WIND", @"TAILS OF TOMORROW", @"ONE WAY LIGHT",
     @"MISSING DRUM", @"BORROWED NORTH", @"THIRD SHORE", @"AFTER THE UNDO", @"WILD TYPE", @"SECOND RAIN", @"QUORUM", @"NEAR MISS", @"BURIED BELLS", @"THREE ENDINGS",
     @"TYPE FOUNDRY", @"SPEAKER WALL", @"TRENCH RUN", @"IN MESH", @"DOMINO DAY", @"CABLE SALAD", @"ROBOT CHORUS", @"RUBBER", @"ONE SHEET", @"ONE SEED",
-    @"NAVE", @"MONOLITHS", @"LEVIATHAN", @"BABEL", @"INK MOUNTAIN", @"WORLDBREAK", @"SILK", @"ASTROLABE", @"MANIFESTO", @"TEN THOUSAND LANTERNS", @"LAST RASTER"};
+    @"NAVE", @"MONOLITHS", @"LEVIATHAN", @"BABEL", @"INK MOUNTAIN", @"WORLDBREAK", @"SILK", @"ASTROLABE", @"MANIFESTO", @"TEN THOUSAND LANTERNS",
+    @"LATHE", @"GLENZ", @"KEFRENS SILK", @"SNAKE CHARMER", @"SIX PLANES", @"MINTERMS", @"TRACKER", @"SLOW SOUND", @"LAST RASTER"};
 
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
@@ -88,7 +90,7 @@ static void die(NSString *s) {
     id<MTLComputePipelineState> _sun[11], _city[2], _plant, _shy[3], _bit[7], _lampK[2], _tailK[2], _way;
     id<MTLRenderPipelineState> _tails, _dust;
     id<MTLComputePipelineState> _harpSetup;
-    id<MTLBuffer> _harp;
+    id<MTLBuffer> _harp, _chip[HX_SCENES - 1 - HX_CHIP][3];   // the voices of each AHX module: waveforms, state, pattern
     id<MTLBuffer> _cells[2], _cubes, _atoms[2], _home, _bitHead, _bitNext, _bitImg, _bitSh, _bitCount;
     int _bitNow, _atomCount;
     id<MTLBuffer> _sunV, _sunW, _sunA[2], _sunB, _sunSet;
@@ -116,6 +118,15 @@ static void die(NSString *s) {
     // Eight shutter instants, each with nine circles and 36 chord records.
     _harp = [device newBufferWithLength:8 * 2048 options:MTLResourceStorageModePrivate];
     if (!_harp) die(@"cannot allocate harp buffer");
+    mod_load();
+    for (int i = 0; i < HX_SCENES - 1 - HX_CHIP; i++) {
+        const Module *m = mod_get(i);
+        if (!m) die(@"an AHX module could not be loaded");
+        _chip[i][0] = [device newBufferWithBytes:m->wave length:(NSUInteger)m->ticks * 4 * MOD_WAVE options:MTLResourceStorageModeShared];
+        _chip[i][1] = [device newBufferWithBytes:m->info length:((NSUInteger)m->ticks * 4 + 1) * 16 options:MTLResourceStorageModeShared];
+        _chip[i][2] = [device newBufferWithBytes:m->notes length:(NSUInteger)m->rows * 16 options:MTLResourceStorageModeShared];
+        if (!_chip[i][0] || !_chip[i][1] || !_chip[i][2]) die(@"cannot allocate module buffers");
+    }
     _agentBuf = [device newBufferWithLength:kAgents * 16 options:MTLResourceStorageModePrivate];
     _depositBuf = [device newBufferWithLength:kTrailW * kTrailH * 12 options:MTLResourceStorageModePrivate];
     _grainBuf = [device newBufferWithLength:kGrains * 16 options:MTLResourceStorageModePrivate];
@@ -275,7 +286,8 @@ static void die(NSString *s) {
                                       @"fs_loombg", @"fs_quantum", @"fs_window", @"fs_liquid", @"fs_echo", @"fs_loombg", @"fs_chimera", @"fs_melt", @"fs_concrete", @"fs_operators", @"fs_storm", @"fs_garden", @"fs_shy", @"fs_onebit", @"fs_lamps", @"fs_wind", @"fs_tails", @"fs_way",
     @"fs_missing_drum", @"fs_borrowed_north", @"fs_third_shore", @"fs_after_the_undo", @"fs_wild_type", @"fs_second_rain", @"fs_quorum", @"fs_near_miss", @"fs_buried_bells", @"fs_three_endings",
     @"fs_type", @"fs_speakers", @"fs_trench", @"fs_gears", @"fs_domino", @"fs_cables", @"fs_robots", @"fs_rubber", @"fs_sheet", @"fs_seed",
-    @"fs_nave", @"fs_monoliths", @"fs_leviathan", @"fs_babel", @"fs_ink_mountain", @"fs_world", @"fs_silk", @"fs_astrolabe", @"fs_manifesto", @"fs_lanterns", @"fs_last"};
+    @"fs_nave", @"fs_monoliths", @"fs_leviathan", @"fs_babel", @"fs_ink_mountain", @"fs_world", @"fs_silk", @"fs_astrolabe", @"fs_manifesto", @"fs_lanterns",
+    @"fs_lathe", @"fs_glenz", @"fs_kefrens", @"fs_snakes", @"fs_planes", @"fs_minterms", @"fs_tracker", @"fs_slowsound", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
@@ -1092,6 +1104,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [r setFragmentTexture:tex atIndex:0];
     [r setFragmentTexture:scene == SC_LASER ? _hazeTex[1] : scene == SC_WINDOW ? _paneTex : scene == SC_NORD ? _land : _vel[_velIndex] atIndex:1];
     [r setFragmentTexture:_light[_lightIndex] atIndex:2];
+    if (scene >= HX_CHIP && scene < SC_LAST) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_chip[scene - HX_CHIP][i] offset:0 atIndex:5 + i];
     if (scene == SC_GARDEN) [r setFragmentBuffer:_cubes offset:0 atIndex:5];
     if (scene == SC_LAMPS) [r setFragmentTexture:_sunCells[_sunC0] atIndex:2];
     if (scene == SC_WAY) [r setFragmentBuffer:_sunA[_sunA0] offset:0 atIndex:5];
@@ -1570,7 +1583,8 @@ static void selftest(Renderer *r, NSString *dir, int only) {
     if (c == '[') go = SC_LAST;
     if (e.modifierFlags & NSEventModifierFlagOption) {
         static const unsigned short studies[10] = {18,19,20,21,23,22,26,28,25,29};
-        for (int i = 0; i < 10; i++) if (e.keyCode == studies[i]) go = (e.modifierFlags & NSEventModifierFlagControl ? HX_EPIC : e.modifierFlags & NSEventModifierFlagShift ? HX_HOUSE : HX_STUDIES) + i;
+        NSEventModifierFlags both = NSEventModifierFlagControl | NSEventModifierFlagShift;
+        for (int i = 0; i < 10; i++) if (e.keyCode == studies[i]) go = (e.modifierFlags & both) == both ? (i < SC_LAST - HX_CHIP ? HX_CHIP + i : go) : (e.modifierFlags & NSEventModifierFlagControl ? HX_EPIC : e.modifierFlags & NSEventModifierFlagShift ? HX_HOUSE : HX_STUDIES) + i;
     } else if (e.modifierFlags & NSEventModifierFlagShift)
         for (int i = 0; i < 9; i++) if (e.keyCode == row[i]) go = 15 + i;
     if (go >= 0) [self seek:hx_scene_start(go)];
@@ -1629,12 +1643,12 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-72] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-80] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"
-                       "         [--test-hdr]  check scenes 42-71 at 1x, 2x, 4x and 8x headroom\n"
+                       "         [--test-hdr]  check scenes 42-79 at 1x, 2x, 4x and 8x headroom\n"
                        "         [--selftest OUTDIR]  render scenes to PNG with GPU timings, then exit\n");
                 return [a isEqualToString:@"--help"] ? 0 : 1;
             }
@@ -1644,7 +1658,7 @@ int main(int argc, const char **argv) {
         Renderer *r = [[Renderer alloc] initWithDevice:gpu resources:res];
         if (hdrTest) {
             if (selected && (scene < HX_STUDIES || scene == SC_LAST))
-                die(@"--test-hdr accepts study scenes 42 through 71");
+                die(@"--test-hdr accepts study scenes 42 through 79");
             for (int i = 0; i < HX_SCENES; ++i) {
                 if (selected ? i != scene : i < HX_STUDIES || i == SC_LAST) continue;
                 for (int peak = 1; peak <= 8; peak *= 2) @autoreleasepool {

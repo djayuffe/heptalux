@@ -1,6 +1,7 @@
-/* HEPTALUX synth: one engine, seventy-two tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, seventy-two tunes and eight AHX modules. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
+#include "Modules.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -562,7 +563,23 @@ static const Tune T[HX_SCENES] = {
  L_SUPER,64,{16,H,H,H,14,H,16,H, 19,H,H,H,14,H,H,H, 16,H,H,H,12,H,16,H, 21,H,H,19,16,H,H,H,
              16,H,H,H,19,H,24,H, 23,H,H,H,19,H,14,H, 21,H,H,H,24,H,21,H, 19,H,17,H,16,H,14,H},.13f,
  .24f,.055f,.75f,.60f,1.2f,.85f,{4,6,4,8,8,2,0,2}},
-/* 72 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 72 LATHE: AHX module, A minor. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*1/7,4,16,0,1},
+/* 73 GLENZ: AHX module, E minor. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*1/5,4,20,0,1},
+/* 74 KEFRENS SILK: AHX module, C minor. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*1/6,4,16,0,1},
+/* 75 SNAKE CHARMER: AHX module, F major. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*2/11,4,16,0,1},
+/* 76 SIX PLANES: AHX module, G minor. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*2/13,4,16,0,1},
+/* 77 MINTERMS: AHX module, A phrygian. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*3/17,4,16,0,1},
+/* 78 TRACKER: AHX module, A minor. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*1/6,4,16,0,1},
+/* 79 SLOW SOUND: AHX module, D major. Only the clock is used here, the notes are in tools/make-ahx.py */
+{750.0*1/8,4,12,0,1},
+/* 80 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -576,7 +593,8 @@ static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f,
     0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.78f, 0.78f, 0.89f, 0.86f,
     0.94f, 0.62f, 0.65f, 0.85f, 0.87f, 0.80f, 0.93f, 0.71f, 0.65f, 0.74f,
     0.89f, 0.86f, 0.81f, 0.96f, 0.84f, 0.79f, 0.94f, 0.98f, 0.77f, 0.78f,
-    0.58f, 0.74f, 0.63f, 0.87f, 0.68f, 0.79f, 0.71f, 0.81f, 0.93f, 0.69f, 0.84f};
+    0.58f, 0.74f, 0.63f, 0.87f, 0.68f, 0.79f, 0.71f, 0.81f, 0.93f, 0.69f,
+    1.00f, 0.92f, 0.86f, 0.88f, 1.02f, 1.06f, 0.84f, 1.21f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
@@ -655,6 +673,17 @@ static void sync_at(int k, double in, HXSync *o) {
     o->lead = (float)exp(-a * spb * 3.0);
     int ln = n > R ? n : 12;
     o->note = (float)fmin(fmax(ln / 24.0, 0.0), 1.0);
+    const Module *m = k >= HX_CHIP && k < HX_SCENES - 1 ? mod_get(k - HX_CHIP) : 0;
+    if (m) {                                                  /* the picture hears the module's own pattern data */
+        int note = 0;
+        o->kick = (float)exp(-mod_since(m, in, MI_KICK, MI_KICK, 0) * 9.0);
+        o->snare = (float)exp(-mod_since(m, in, MI_SNARE, MI_SNARE, 0) * 11.0);
+        o->hat = (float)fmax(exp(-mod_since(m, in, MI_HAT, MI_HAT, 0) * 28.0) * 0.5, exp(-mod_since(m, in, MI_OPEN, MI_OPEN, 0) * 12.0));
+        o->bass = (float)exp(-mod_since(m, in, MI_BASS, MI_BASS, 0) * 5.0);
+        o->arp = (float)exp(-mod_since(m, in, MI_ARP, MI_ARP3, 0) * 9.0);
+        o->lead = (float)exp(-mod_since(m, in, MI_LEAD, MI_LEAD2, &note) * 3.0);
+        o->note = (float)fmin(fmax((note - 24) / 24.0, 0.0), 1.0);
+    }
     int bar = (int)(b / s->beats);
     o->bar = (float)bar;
     o->chord = (float)((bar / s->chordBars) & 3);
@@ -696,12 +725,12 @@ void hx_history(double t, float *out) {
 static const int kComb[4] = {1557, 1617, 1491, 1422}, kAll[2] = {556, 441};
 static struct {
     double bass, bass2, sub, mod, arp, arpM, lead[5], leadM, pad[4], stab[4];
-    float lp, bp, plp[4], hp, vlp, leadHz, bassHz, gain, trim, slp;
+    float lp, bp, plp[4], hp, vlp, leadHz, bassHz, gain, trim, slp; int chip;
     float eL[ECHO], eR[ECHO], cb[2][4][2048], cs[2][4], ap[2][2][1024];
     uint32_t w, rng;
 } S;
 
-void hx_start(double sr) { SR = sr; memset(&S, 0, sizeof S); S.rng = 0x1234567u; S.leadHz = 440; S.bassHz = 55; S.trim = 1; }
+void hx_start(double sr) { mod_load(); SR = sr; memset(&S, 0, sizeof S); S.rng = 0x1234567u; S.leadHz = 440; S.bassHz = 55; S.trim = 1; }
 void hx_seek(double t) { atomic_store(&g_seek, (int64_t)(t * SR)); atomic_store(&g_pos, (int64_t)(t * SR)); }
 void hx_set_paused(int p) { atomic_store(&g_paused, p); }
 void hx_set_gain(float g) { atomic_store(&g_gain, g); }
@@ -765,6 +794,24 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         double in = now - start;
         const Tune *s = &T[k];
+        if (k >= HX_CHIP && k < HX_SCENES - 1) {              /* four voices of AHX and nothing else: no reverb, no echo */
+            if (S.chip != k) {
+                S.chip = k;
+                memset(S.eL, 0, sizeof S.eL); memset(S.eR, 0, sizeof S.eR); memset(S.cb, 0, sizeof S.cb); memset(S.ap, 0, sizeof S.ap);
+            }
+            const Module *m = mod_get(k - HX_CHIP);
+            float l = 0, rr = 0;
+            double at = in * MOD_RATE; int64_t i0 = (int64_t)at;
+            if (m && i0 >= 0 && i0 + 1 < m->frames) {
+                const int16_t *p = m->pcm + i0 * 2; float f = (float)(at - (double)i0), g = kTrim[k] / 32768.0f;
+                g *= (float)fmin(fmin(in, m->frames / (double)MOD_RATE - in) * 200.0, 1.0);
+                l = (p[0] + (p[2] - p[0]) * f) * g; rr = (p[1] + (p[3] - p[1]) * f) * g;
+            }
+            S.gain += (target - S.gain) * 0.0005f;
+            Lo[n] = l * S.gain; Ro[n] = rr * S.gain; pos++;
+            continue;
+        }
+        S.chip = 0;
         double spb = 60.0 / s->bpm, b = in / spb, t = in;
         int bar = (int)(b / s->beats), spbar = s->beats * 4;
         const int *ch = s->prog[(bar / s->chordBars) & 3], *iv = kChord[ch[1]];
@@ -788,7 +835,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         if ((q = since(s, s->drum[OPEN], OPEN, b) * spb) < 0.4) drums += hpn * (float)exp(-q * 16.0) * 0.10f * s->drumLv[OPEN];
         if ((q = since(s, s->drum[PERC], PERC, b) * spb) < 0.5) {   /* struck metal / wood */
-            static const float strike[HX_SCENES-1-HX_STUDIES] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
+            static const float strike[HX_CHIP-HX_STUDIES] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
                                                                   440, 698, 587, 523, 784, 494, 659, 1047, 622, 740,
                                                                   294, 196, 185, 659, 880, 175, 392, 494, 466, 587};
             double f = k >= HX_STUDIES && k < HX_SCENES-1 ? strike[k-HX_STUDIES] :
@@ -875,7 +922,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
                 if (k >= HX_STUDIES && k < HX_SCENES - 1) {
                     // Each study has a distinct overtone and stereo answer.
                     // In the middle phrase it steps out from behind the melody.
-                    static const float ratios[HX_SCENES-1-HX_STUDIES] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
+                    static const float ratios[HX_CHIP-HX_STUDIES] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
                                                                        2, 3, 2, 4, 3.01f, 2, 3, 4, 2.01f, 2,
                                                                        2, 2, 3, 2, 3.01f, 2, 2.01f, 4, 3, 2};
                     double partial = ratios[k-HX_STUDIES];

@@ -133,7 +133,7 @@ fragment float4 fs_monoliths(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     s.rise = 1.5 + 0.30 * u.beat;
     float ang = 0.30 * sin(u.beat * TAU / 64.0) + 1.5 * u.mouse.x, dist = 62.0 - 0.28 * u.beat;
     float3 ta = float3(0.0, 14.5, 0.0), ro = float3(-dist * sin(ang), 2.4 + 0.04 * u.beat + 12.0 * max(u.mouse.y, 0.0), -dist * cos(ang)), rd = camRay(uv, ro, ta, 0.0, 1.55);
-    float tf = rd.y < 0.0 ? -ro.y / rd.y : 1e5, t = hzMarch(s, ro, rd, 0.1, min(tf, 170.0), 64, 1.0);
+    float tf = rd.y < 0.0 ? -ro.y / rd.y : 1e5, t = hzMarch(s, ro, rd, 0.1, min(tf, 150.0), 50, 1.0);
     float3 col = stSky(rd, u), fog = float3(0.24, 0.070, 0.060);
     float far = 1e5;
     if (t > 0.0 && t < tf) {
@@ -149,7 +149,7 @@ fragment float4 fs_monoliths(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
         float3 q = reflect(rd, n);
         q.y = abs(q.y);
         float3 m = stSky(q, u);
-        float t2 = hzMarch(s, x, q, 0.2, 110.0, 34, 1.0);
+        float t2 = hzMarch(s, x, q, 0.3, 90.0, 20, 1.0);
         if (t2 > 0.0) m = mix(fog, stShade(x + q * t2, float3(0.0, 0.0, -1.0), q, u, hist), exp(-(t2 + tf) * 0.0075));
         float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
         col = float3(0.010, 0.010, 0.020) + m * fr * 0.95; far = tf;

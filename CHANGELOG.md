@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.0.0
+- Real AHX/THX music: eight original four-channel modules in Modules/, played by the HivelyTracker replayer (BSD) and heard dry
+- Eight new scenes, 72-79, drawn from the modules' own voices: Lathe, Glenz, Kefrens Silk, Snake Charmer, Six Planes, Minterms, Tracker, Slow Sound. Keys Option+Control+Shift+1 to 8. Last Raster is now 80
+- Kick, snare, hat, bass and lead sync in those scenes comes from the module's pattern data
+- Lighter: Garden of Hours, Monoliths, Astrolabe and Manifesto, the four that missed 120 fps in the 9.2 test
+
 ## 9.2.0
 - Ten monumental scenes, 62-71: Nave, Monoliths, Leviathan, Babel, Ink Mountain, Worldbreak, Silk, Astrolabe, Manifesto, Ten Thousand Lanterns. Each with its own tune and MP3. Keys Option+Control+1 to 0. Last Raster is now 72
 - tools/check-shaders.py: `build.sh test` now stops on duplicate or missing shader entry points
