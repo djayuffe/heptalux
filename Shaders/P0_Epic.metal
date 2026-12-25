@@ -34,9 +34,9 @@ struct NaveScene {
         g.x += 0.5 * gmod(floor(g.y), 2.0);
         float2 c = floor(g), f = abs(fract(g) - 0.5);
         float lead = smoothstep(0.49, 0.43, max(f.x, f.y)), h = hash21(c + bay * 3.7);
-        float3 k = h < 0.30 ? float3(0.05, 0.16, 1.0) : h < 0.52 ? float3(1.0, 0.07, 0.03) : h < 0.72 ? float3(1.0, 0.55, 0.06) : h < 0.86 ? float3(0.05, 0.75, 0.38) : float3(0.65, 0.10, 0.85);
+        float3 k = h < 0.34 ? float3(0.80, 0.030, 0.012) : h < 0.52 ? float3(0.035, 0.070, 0.26) : h < 0.80 ? float3(0.80, 0.70, 0.52) : float3(0.30, 0.29, 0.27);
         float rose = length(float2(q, zy.y - 11.35));
-        k = mix(k, float3(1.0, 0.80, 0.42), smoothstep(0.42, 0.36, rose));
+        k = mix(k, float3(0.95, 0.88, 0.74), smoothstep(0.42, 0.36, rose));
         float4 a = ago(hist, abs(zy.x - z0) * 0.030);
         return k * m * lead * (0.42 + 1.7 * a.x + 0.8 * a.z);
     }
@@ -48,15 +48,15 @@ fragment float4 fs_nave(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float3 ro = float3(1.5 * sin(sw), cut < 0.5 ? 1.7 + 0.03 * u.beat : 7.5 + 2.0 * sin(sw), z);
     float3 rd = camRay(uv, ro, ro + float3(-1.6 * sin(sw + 0.4) + 3.0 * u.mouse.x, (cut < 0.5 ? 2.4 : 0.3) + 3.0 * u.mouse.y, 7.0), 0.05 * sin(sw * 2.0), 1.05);
     float t = hzMarch(s, ro, rd, 0.05, 120.0, 72, 0.95), far = t > 0.0 ? t : 120.0;
-    float3 col = float3(0.0), haze = float3(0.055, 0.060, 0.085);
+    float3 col = float3(0.0), haze = float3(0.050, 0.049, 0.046);
     if (t > 0.0) {
         float3 x = ro + rd * t, n = hzNormal(s, x, 0.004 + 0.001 * t);
         float ao = hzOcc(s, x, n, 0.5);
         float3 stone = float3(0.40, 0.35, 0.29) * (0.80 + 0.30 * vnoise(x * float3(1.5, 3.0, 1.5)));
         bool fl = x.y < 0.02 + 0.001 * t;
-        if (fl) { float2 g = floor(x.xz / 1.0); stone = gmod(g.x + g.y, 2.0) < 0.5 ? float3(0.36, 0.33, 0.30) : float3(0.045, 0.045, 0.055); }
+        if (fl) { float2 g = floor(x.xz / 1.0); float2 q = abs(fract(x.xz) - 0.5); stone = float3(0.24, 0.232, 0.215) * (0.85 + 0.25 * hash21(g)) * (1.0 - 0.5 * smoothstep(0.475, 0.49, max(q.x, q.y))); }
         else { float2 b = float2(abs(n.x) > 0.5 ? x.z : x.x, x.y * 1.6); b.x += 0.5 * gmod(floor(b.y), 2.0); float2 f = abs(fract(b) - 0.5); stone *= 1.0 - 0.28 * smoothstep(0.46, 0.49, max(f.x * 1.0, f.y)); }
-        col = stone * (float3(0.10, 0.12, 0.18) * (0.6 + 0.4 * n.y) + float3(0.30, 0.17, 0.08) * exp(-x.y * 0.30)) * ao;
+        col = stone * (float3(0.10, 0.10, 0.10) * (0.6 + 0.4 * n.y) + float3(0.30, 0.17, 0.08) * exp(-x.y * 0.30)) * ao;
         float tw = (5.45 - x.x) / NV_SUN.x;                                          // where does this point see the window?
         if (x.x < 5.3 && x.y < 11.5) col += stone * 6.5 * s.glass(float2(x.z + NV_SUN.z * tw, x.y + NV_SUN.y * tw), hist, z) * max(dot(n, normalize(NV_SUN)), 0.0);
         if (abs(x.x) > 5.38 && x.y > 8.6) col = s.glass(x.zy, hist, z) * 2.6;
@@ -107,25 +107,25 @@ struct StoneScene {
 };
 static float3 stSky(float3 r, constant U& u) {
     float y = max(r.y, 0.0);
-    float3 c = mix(float3(0.62, 0.20, 0.10), float3(0.045, 0.040, 0.095), smoothstep(0.0, 0.42, y));
-    c += float3(0.55, 0.20, 0.05) * exp(-y * 14.0);
+    float3 c = mix(float3(0.50, 0.485, 0.455), float3(0.075, 0.078, 0.080), smoothstep(0.0, 0.42, y));
+    c += float3(0.18, 0.172, 0.16) * exp(-y * 14.0);
     float3 m = normalize(float3(0.0, 0.26, 1.0));
     float d = length(r - m);
     float disc = smoothstep(0.232, 0.228, d);
-    c = mix(c, float3(1.9, 0.78, 0.30) * (0.80 + 0.25 * epFbm(r.xy * 14.0) + 0.35 * u.kick), disc);
-    c += float3(0.9, 0.30, 0.10) * exp(-max(d - 0.23, 0.0) * 7.0) * (0.30 + 0.25 * u.kick);
+    c = mix(c, float3(1.75, 1.68, 1.52) * (0.80 + 0.25 * epFbm(r.xy * 14.0) + 0.35 * u.kick), disc);
+    c += float3(0.30, 0.29, 0.27) * exp(-max(d - 0.23, 0.0) * 7.0) * (0.30 + 0.25 * u.kick);
     float cl = epFbm(r.xy * float2(3.0, 22.0) / (0.4 + y) + float2(0.03 * u.time, 0.0));
     return c * (1.0 - 0.55 * smoothstep(0.48, 0.75, cl) * smoothstep(0.5, 0.05, y));
 }
 static float3 stShade(float3 x, float3 n, float3 rd, constant U& u, constant float4* hist) {
     float3 l = normalize(float3(0.0, 0.26, 1.0));
     float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0), lay = 0.8 + 0.4 * vnoise(x * float3(0.6, 2.2, 0.6));
-    float3 c = float3(0.030, 0.026, 0.036) * lay + float3(1.0, 0.36, 0.12) * (0.55 * max(dot(n, l), 0.0) + 0.16 * rim);
+    float3 c = float3(0.022, 0.0215, 0.021) * lay + float3(0.62, 0.60, 0.55) * (0.55 * max(dot(n, l), 0.0) + 0.16 * rim);
     float2 g = float2(abs(n.x) > abs(n.z) ? x.z : x.x, x.y);
     float2 cell = floor(g * float2(1.7, 1.1)), f = fract(g * float2(1.7, 1.1));
     float mark = hash21(cell + floor(x.xz / 17.0 + 0.5) * 7.0), line = mark < 0.5 ? abs(f.x - 0.5) : abs(f.y - 0.5);
     float wave = ago(hist, 0.035 * x.y + 0.012 * length(x.xz)).x;                            // the inscription is read upwards
-    return c + float3(0.25, 0.75, 1.0) * smoothstep(0.07, 0.03, line) * step(0.30, fract(mark * 7.0)) * step(abs(n.y), 0.5) * pow(wave, 2.0) * 2.6;
+    return c + float3(1.0, 0.040, 0.012) * smoothstep(0.07, 0.03, line) * step(0.30, fract(mark * 7.0)) * step(abs(n.y), 0.5) * pow(wave, 2.0) * 2.6;
 }
 fragment float4 fs_monoliths(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
@@ -134,7 +134,7 @@ fragment float4 fs_monoliths(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     float ang = 0.30 * sin(u.beat * TAU / 64.0) + 1.5 * u.mouse.x, dist = 62.0 - 0.28 * u.beat;
     float3 ta = float3(0.0, 14.5, 0.0), ro = float3(-dist * sin(ang), 2.4 + 0.04 * u.beat + 12.0 * max(u.mouse.y, 0.0), -dist * cos(ang)), rd = camRay(uv, ro, ta, 0.0, 1.55);
     float tf = rd.y < 0.0 ? -ro.y / rd.y : 1e5, t = hzMarch(s, ro, rd, 0.1, min(tf, 150.0), 50, 1.0);
-    float3 col = stSky(rd, u), fog = float3(0.24, 0.070, 0.060);
+    float3 col = stSky(rd, u), fog = float3(0.36, 0.35, 0.33);
     float far = 1e5;
     if (t > 0.0 && t < tf) {
         float3 x = ro + rd * t;
@@ -152,7 +152,7 @@ fragment float4 fs_monoliths(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
         float t2 = hzMarch(s, x, q, 0.3, 90.0, 20, 1.0);
         if (t2 > 0.0) m = mix(fog, stShade(x + q * t2, float3(0.0, 0.0, -1.0), q, u, hist), exp(-(t2 + tf) * 0.0075));
         float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-        col = float3(0.010, 0.010, 0.020) + m * fr * 0.95; far = tf;
+        col = float3(0.010, 0.010, 0.010) + m * fr * 0.95; far = tf;
     }
     if (far < 1e4) col = mix(fog * (0.85 + 0.4 * u.kick), col, exp(-far * 0.0050));
     return epOut(col * 0.72);
@@ -195,9 +195,9 @@ struct WhaleScene {
     }
 };
 static float3 whSky(float3 r, float3 l) {
-    float3 c = mix(float3(0.46, 0.27, 0.28), float3(0.035, 0.085, 0.21), smoothstep(-0.05, 0.55, r.y));
+    float3 c = mix(float3(0.50, 0.49, 0.465), float3(0.115, 0.122, 0.128), smoothstep(-0.05, 0.55, r.y));
     float s = max(dot(r, l), 0.0);
-    return c + float3(1.0, 0.62, 0.34) * (0.55 * pow(s, 8.0) + 3.0 * pow(s, 900.0));
+    return c + float3(1.0, 0.97, 0.90) * (0.30 * pow(s, 8.0) + 2.0 * pow(s, 900.0));
 }
 fragment float4 fs_leviathan(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
@@ -221,10 +221,10 @@ fragment float4 fs_leviathan(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
             float h = bed - 1.5 * float(i), tc = (h - ro.y) / rd.y;
             float2 p = (ro + rd * tc).xz * 0.055 + float2(0.0, 0.13 * u.beat) + 3.1 * float(i);
             float n = epFbm(p), a = smoothstep(0.38 - 0.05 * float(i), 0.66, n), up = clamp((n - vnoise2((p + l.xz * 0.22) * 1.0) * 0.55) * 2.2, 0.0, 1.0);
-            c += tr * a * mix(float3(0.10, 0.11, 0.21), float3(0.95, 0.52, 0.33), up) * (1.0 - 0.12 * float(i)); tr *= 1.0 - a;
+            c += tr * a * mix(float3(0.105, 0.108, 0.110), float3(0.72, 0.70, 0.655), up) * (1.0 - 0.12 * float(i)); tr *= 1.0 - a;
         }
         float td = (bed - ro.y) / rd.y;
-        c += tr * float3(0.10, 0.12, 0.25);
+        c += tr * float3(0.085, 0.088, 0.090);
         col = mix(col, c, exp(-td * 0.0055));
     }
     float t = hzMarch(s, ro, rd, 0.2, 110.0, 78, 1.0);
@@ -232,16 +232,16 @@ fragment float4 fs_leviathan(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
         float3 x = ro + rd * t, n = hzNormal(s, x, 0.012), m = s.body(x);
         bool skin = m.x < 0.06;
         float ao = hzOcc(s, x, n, 0.35);
-        float3 base = mix(float3(0.055, 0.085, 0.115), float3(0.30, 0.29, 0.27), smoothstep(-0.2, -0.95, cos(m.z)));   // dark back, pale belly
+        float3 base = mix(float3(0.028, 0.028, 0.029), float3(0.24, 0.235, 0.22), smoothstep(-0.2, -0.95, cos(m.z)));   // dark back, pale belly
         base *= 0.75 + 0.5 * vnoise(x * float3(2.0, 2.0, 5.0));
         float nl = max(dot(n, l), 0.0), fr = 0.04 + 0.6 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-        col = base * (float3(1.9, 1.35, 0.95) * nl + float3(0.25, 0.34, 0.55) * (0.6 + 0.4 * n.y) * ao + float3(0.42, 0.30, 0.26) * max(-n.y, 0.0) * ao);
+        col = base * (float3(1.6, 1.55, 1.42) * nl + float3(0.30, 0.31, 0.31) * (0.6 + 0.4 * n.y) * ao + float3(0.42, 0.30, 0.26) * max(-n.y, 0.0) * ao);
         col += whSky(reflect(rd, n), l) * fr * ao + float3(1.0, 0.8, 0.6) * pow(max(dot(n, normalize(l - rd)), 0.0), 50.0) * 0.5;
         float beat = ago(hist, max(x.z, 0.0) * 0.024).x;
-        if (skin) col += float3(0.10, 0.85, 1.0) * smoothstep(0.13, 0.02, m.y) * (0.25 + 5.0 * beat * beat);
-        else col += float3(0.10, 0.65, 1.0) * 0.5 * beat * beat * smoothstep(0.4, 1.0, abs(cos(x.x * 3.5)));
+        if (skin) col += float3(1.0, 0.035, 0.010) * smoothstep(0.13, 0.02, m.y) * (0.25 + 5.0 * beat * beat);
+        else col += float3(1.0, 0.035, 0.010) * 0.5 * beat * beat * smoothstep(0.4, 1.0, abs(cos(x.x * 3.5)));
         float2 eye = float2(x.z - 5.2, (abs(m.z) - 1.75) * 2.0);
-        if (skin && dot(eye, eye) < 0.05) col = float3(1.0, 0.62, 0.15) * (1.2 + 4.0 * u.snare);
+        if (skin && dot(eye, eye) < 0.05) col = float3(0.95, 0.90, 0.78) * (0.8 + 4.0 * u.snare);
         col = mix(whSky(rd, l), col, exp(-t * 0.0032));
     }
     return epOut(col * 0.64);
@@ -272,7 +272,7 @@ fragment float4 fs_babel(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
     float cut = gmod(floor(u.beat / 16.0), 2.0), ang = 0.055 * u.beat + 2.0 * u.mouse.x, H = 1.25 * u.beat;
     float3 ro = float3(20.5 * cos(ang), H, 20.5 * sin(ang)), ta = float3(3.0 * sin(ang), H + (cut < 0.5 ? 11.0 : -10.0) + 12.0 * u.mouse.y, -3.0 * cos(ang));
     float3 rd = camRay(uv, ro, ta, 0.10 * sin(u.beat * TAU / 32.0), 1.05), l = normalize(float3(0.55, 0.38, -0.75));
-    float3 sky = mix(float3(0.88, 0.40, 0.17), float3(0.12, 0.26, 0.42), smoothstep(-0.45, 0.60, rd.y)) + float3(1.2, 0.8, 0.45) * pow(max(dot(rd, l), 0.0), 10.0) * 0.6;
+    float3 sky = mix(float3(0.70, 0.67, 0.61), float3(0.30, 0.32, 0.33), smoothstep(-0.45, 0.60, rd.y)) + float3(0.5, 0.49, 0.45) * pow(max(dot(rd, l), 0.0), 10.0) * 0.6;
     float t = hzMarch(s, ro, rd, 0.1, 110.0, 72, 0.86);
     float3 col = sky;
     if (t > 0.0) {
@@ -280,13 +280,13 @@ fragment float4 fs_babel(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
         float2 id = floor(x.xz / 46.0 + 0.5), q = x.xz - 46.0 * id;
         float r = length(q), a = atan2(q.y, q.x), y = x.y + 5.0 * a / TAU + 11.0 * hash21(id), lv = floor(y / 5.0), v = y - 5.0 * lv;
         float ao = hzOcc(s, x, n, 0.5), sh = t < 60.0 ? hzShadow(s, x + n * 0.05, l, 0.1, 6.0, 10, 12.0) : 1.0;
-        float3 stone = mix(float3(0.62, 0.46, 0.31), float3(0.44, 0.31, 0.22), vnoise(float3(q * 0.5, x.y * 1.4))) * (0.85 + 0.25 * hash21(float2(floor(y * 2.4), floor(a * 26.0))));
-        col = stone * (float3(2.0, 1.45, 0.95) * max(dot(n, l), 0.0) * sh + float3(0.30, 0.38, 0.52) * (0.6 + 0.4 * n.y) * ao);
+        float3 stone = mix(float3(0.50, 0.475, 0.43), float3(0.31, 0.295, 0.27), vnoise(float3(q * 0.5, x.y * 1.4))) * (0.85 + 0.25 * hash21(float2(floor(y * 2.4), floor(a * 26.0))));
+        col = stone * (float3(1.9, 1.82, 1.66) * max(dot(n, l), 0.0) * sh + float3(0.26, 0.27, 0.275) * (0.6 + 0.4 * n.y) * ao);
         float bay = floor(a / TAU * 26.0) + 26.0 * lv;        // a lamp in every arch
         float4 e = ago(hist, abs(x.y - ro.y) * 0.035);
         float in1 = smoothstep(9.35, 8.2, r) * step(0.4, v);
         float run = exp(-abs(gmod(bay - u.beat * 13.0, 104.0) - 4.0) * 0.42);
-        col += float3(1.0, 0.50, 0.14) * in1 * ((0.10 + 1.1 * e.x) * step(0.45, hash11(bay)) + 3.2 * run) * (0.35 + 0.65 * smoothstep(3.6, 0.8, v));
+        col += mix(float3(0.95, 0.86, 0.66), float3(1.0, 0.04, 0.012), clamp(run * 1.5, 0.0, 1.0)) * 0.7 * in1 * ((0.10 + 1.1 * e.x) * step(0.45, hash11(bay)) + 3.2 * run) * (0.35 + 0.65 * smoothstep(3.6, 0.8, v));
         col = mix(sky, col, exp(-pow(t * 0.0165, 1.7)));
     }
     float2 fl = uv * 9.0 + float2(1.4 * u.beat * 0.3, 0.4 * sin(u.beat * 0.2));                    // birds, far too small

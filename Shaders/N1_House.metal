@@ -170,14 +170,14 @@ fragment float4 fs_trench(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     float3 ro = float3(0.9 * sin(sway) + 0.5 * u.mouse.x, 1.75 + 0.35 * sin(sway * 2.0 + 1.0) + 0.3 * u.mouse.y, z);
     float3 ta = float3(0.9 * sin(sway + 0.45), 1.8 + 0.25 * sin(sway * 2.0 + 1.6), z + 5.0);
     float3 rd = camRay(uv, ro, ta, -0.55 * cos(sway), 1.05 + 0.10 * u.kick);
-    float t = 0.05, d = 0.0, glow = 0.0;
+    float t = 0.05, d = 0.0;
     for (int i = 0; i < 84; i++) {
         float3 x = ro + rd * t;
         d = s.map(x);
         if (d < 0.0015 * t || t > 46.0) break;
         t += min(d * 0.62, 0.9);
     }
-    float3 fog = float3(0.42, 0.13, 0.035) * (0.55 + 0.6 * u.bass) + float3(0.10, 0.05, 0.04), col = fog;
+    float3 fog = float3(0.30, 0.30, 0.29) * (0.65 + 0.3 * u.bass), col = fog;
     if (t < 46.0) {
         float3 x = ro + rd * t, n = hzNormal(s, x, 0.004 + 0.0008 * t);
         bool wall = abs(n.x) > 0.5 || abs(x.x) > 2.0;
@@ -190,19 +190,18 @@ fragment float4 fs_trench(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
         float ao = hzOcc(s, x, n, 0.22);
         float3 l = normalize(float3(0.35, 0.9, 0.55));
         float sun = smoothstep(1.2, 4.2, x.y + 0.8 * x.x * 0.5);
-        col = hzLit(base, 0.55, 0.0, n, rd, l, sun, ao, float3(1.6, 1.0, 0.6), float3(0.10, 0.15, 0.22));
+        col = hzLit(base, 0.55, 0.0, n, rd, l, sun, ao, float3(1.5, 1.45, 1.36), float3(0.12, 0.125, 0.13));
         col += base * float3(1.0, 0.75, 0.5) * 2.6 / (1.0 + 0.5 * t * t) * max(dot(n, -rd), 0.0);        // our own headlight
         float2 wc = floor(q * float2(7.4, 5.3)), wf = fract(q * float2(7.4, 5.3));                    // windows, switched by the hat
         float lit = step(0.86, hash21(wc + seed)) * step(0.45, id) * step(0.2, wf.x) * step(wf.x, 0.8) * step(0.25, wf.y) * step(wf.y, 0.75);
         float far = max(x.z - ro.z, 0.0);
-        col += lit * (hash21(wc + 9.0) > 0.4 ? float3(1.0, 0.72, 0.35) : float3(0.3, 0.75, 1.0)) * (0.9 + 3.0 * ago(hist, far * 0.012 + hash21(wc) * 0.1).w);
+        col += lit * (hash21(wc + 9.0) > 0.4 ? float3(0.95, 0.90, 0.78) : float3(0.35, 0.34, 0.32)) * (0.9 + 3.0 * ago(hist, far * 0.012 + hash21(wc) * 0.1).w);
         float rail = smoothstep(0.05, 0.03, abs(abs(x.x) - 2.05)) * step(x.y, 1.4) + smoothstep(0.05, 0.03, abs(x.y - 2.35)) * step(1.6, abs(x.x));
-        col += rail * float3(1.0, 0.30, 0.05) * (0.12 + 7.0 * pow(ago(hist, far * 0.022).x, 2.0));                 // kicks race down the rails
+        col += rail * float3(1.0, 0.045, 0.015) * (0.05 + 7.0 * pow(ago(hist, far * 0.022).x, 2.0));                 // kicks race down the rails
         float f = exp(-t * t * 0.0022);
         col = mix(fog, col, f);
     }
-    glow = exp(-6.0 * length(uv - float2(0.0, 0.05)));
-    col += float3(1.0, 0.45, 0.15) * glow * (0.12 + 0.5 * u.kick);
+    
     return hzOut(col);
 }
 
@@ -263,7 +262,7 @@ fragment float4 fs_gears(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         float2 m = q - float2(0.0);                                                // sparks of light where teeth meet, on the tick
         float2 c = float2(1.0 - abs(m.x), m.y), e = float2(m.x, 1.0 - abs(m.y));
         float near = min(dot(c, c), dot(e, e));
-        col += float3(1.0, 0.55, 0.15) * 1.6 * exp(-near * 60.0) * exp(-f * 9.0) * step(x.z, 0.5);
+        col += float3(1.0, 0.95, 0.85) * 0.25 * exp(-near * 60.0) * exp(-f * 9.0) * step(x.z, 0.5);
         col *= exp(-0.02 * max(t - dist, 0.0));
     }
     return hzOut(col);
@@ -346,7 +345,7 @@ fragment float4 fs_domino(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         if (!fl) {
             float2 o = s.owner(x - n * 0.004);
             float m = gmod(o.y, 8.0), sw = gmod(o.x, 3.0);
-            base = sw < 0.5 ? (m < 4.0 ? HZ_ORANGE : HZ_WHITE) : sw < 1.5 ? (m < 1.0 ? HZ_YELLOW : HZ_INK * 1.5) : (m < 4.0 ? HZ_TEAL : HZ_WHITE);
+            base = sw < 0.5 ? (m < 4.0 ? HZ_BLUE : HZ_WHITE) : sw < 1.5 ? (m < 1.0 ? HZ_YELLOW : HZ_INK * 1.5) : (m < 4.0 ? HZ_TEAL : HZ_WHITE);
         } else base *= 1.0 - 0.05 * smoothstep(0.48, 0.5, abs(fract(length(x.xz) / 1.05 - 0.71) - 0.5));
         col = hzLit(base, fl ? 0.15 : 0.8, 0.0, n, rd, l, sh, ao, float3(1.1, 1.0, 0.86) * (1.0 + 0.12 * u.kick), float3(0.38, 0.43, 0.52));
         col = mix(back * 0.85, col, exp(-pow(length(x.xz) / 15.0, 6.0)));

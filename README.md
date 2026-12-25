@@ -107,14 +107,14 @@ The show contains flashing imagery and rapidly changing scenes.
 | 69 | Astrolabe | Seven geared rings tick on seven axes and align every 24 beats | 108 in 6/4, B minor, clockwork and choir |
 | 70 | Manifesto | Thirteen boards take up a new abstract composition every bar | 126, B flat minor, hard techno |
 | 71 | Ten Thousand Lanterns | Paper lanterns rise over a mountain lake, flames breathe with the kick | 112, D major, anthem |
-| 72 | Lathe | Four columns turned on the sound: the cross-section at any height is the waveform that voice played then | AHX, 107, A minor |
-| 73 | Glenz | Four nested glass solids cut exactly by 26 planes each, bouncing, with the shadow of the light that came through | AHX, 150, E minor |
+| 72 | Lathe | Four towers turned on the sound: the cross-section at any height is the waveform that voice played then | AHX, 107, A minor |
+| 73 | Glenz | Four nested solids of smoked glass, each cut exactly by 26 planes; what light is left after them lies on the paper | AHX, 150, E minor |
 | 74 | Kefrens Silk | Kefrens bars laid scan line by scan line, moved by all four waveforms | AHX, 125, C minor |
-| 75 | Snake Charmer | Mirror-ball bobs; size is each voice's volume, height its note | AHX, 136, F major |
-| 76 | Six Planes | A picture as six sheets of single bits that line up from exactly one place in the room | AHX, 115, G minor |
+| 75 | Snake Charmer | Plaster bobs with exact shadows; size is each voice's volume, height its note | AHX, 136, F major |
+| 76 | Six Planes | A print in three inks as six sheets of single bits that register from exactly one place in the room | AHX, 115, G minor |
 | 77 | Minterms | All 256 blitter logic functions on one wall, and the wall again inside each of them | AHX, 132, A phrygian |
-| 78 | Tracker | The module's own pattern as a road: real notes, instruments and commands | AHX, 125, A minor |
-| 79 | Slow Sound | The four voices spread their true waveforms as rings on a lake of gold | AHX, 94, D major |
+| 78 | Tracker | The module's own pattern as an avenue: real notes, instruments and commands | AHX, 125, A minor |
+| 79 | Slow Sound | The four voices stand in a black mirror and spread their true waveforms as rings | AHX, 94, D major |
 | 80 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## AHX modules

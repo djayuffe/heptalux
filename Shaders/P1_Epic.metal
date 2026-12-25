@@ -46,8 +46,8 @@ fragment float4 fs_world(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
     float3 col = float3(0.004, 0.005, 0.010);
     float2 sd = float2(atan2(rd.z, rd.x), rd.y) * 70.0;
     float st = hash21(floor(sd)); float2 sf = fract(sd) - 0.5;
-    col += step(0.965, st) * smoothstep(0.16, 0.0, length(sf)) * (0.3 + st * 0.7) * float3(0.8, 0.9, 1.1);
-    col += float3(0.10, 0.03, 0.13) * pow(epFbm(rd.xy * 2.5 + 4.0), 3.0) * 1.5;
+    col += step(0.965, st) * smoothstep(0.16, 0.0, length(sf)) * (0.3 + st * 0.7) * float3(0.9, 0.9, 0.86);
+    
     float t = 0.0, glow = 0.0, bb = dot(ro, rd), R = 1.8 + 1.7 * s.gap, dd = bb * bb - dot(ro, ro) + R * R;
     bool hit = false;
     if (dd > 0.0) {
@@ -61,7 +61,7 @@ fragment float4 fs_world(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
             t += d;
         }
     }
-    float3 hot = float3(1.0, 0.30, 0.05);
+    float3 hot = float3(1.0, 0.105, 0.018);
     if (hit) {
         float3 x = ro + rd * t;
         float r = length(x);
@@ -75,27 +75,27 @@ fragment float4 fs_world(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
             float3 g = float3(cs * q.x - sn * q.z, q.y, sn * q.x + cs * q.z);               // maps stay glued to their piece
             float land = fbm3(g * 1.9 + 3.0), ice = smoothstep(1.12, 1.25, abs(g.y) + 0.3 * land);
             float sea = smoothstep(0.50, 0.49, land);
-            float3 top = mix(mix(float3(0.13, 0.20, 0.06), float3(0.38, 0.29, 0.17), smoothstep(0.52, 0.66, land)), float3(0.010, 0.045, 0.13), sea);
+            float3 top = mix(mix(float3(0.115, 0.112, 0.095), float3(0.30, 0.285, 0.25), smoothstep(0.52, 0.66, land)), float3(0.012, 0.018, 0.024), sea);
             top = mix(top, float3(0.80, 0.85, 0.90), ice);
             float cl = smoothstep(0.50, 0.70, fbm3(g * 2.6 + float3(0.05 * u.time, 9.0, 0.0)));
             top = mix(top, float3(0.85), 0.85 * cl);
             float strata = 0.5 + 0.5 * sin(ql * 58.0 + 3.0 * vnoise(q * 6.0));
-            float3 rock = mix(float3(0.16, 0.085, 0.055), float3(0.34, 0.22, 0.15), strata) * (0.6 + 0.8 * vnoise(q * 17.0));
+            float3 rock = mix(float3(0.055, 0.052, 0.050), float3(0.19, 0.18, 0.165), strata) * (0.6 + 0.8 * vnoise(q * 17.0));
             float3 base = mix(rock, top, out1), toCore = -x / r;
             float heat = max(dot(n, toCore), 0.0) * 0.9 + 0.25 * (1.0 - out1), day = max(dot(n, l), 0.0);
             col = base * (float3(1.9, 1.8, 1.65) * day + 0.020) + base * hot * heat * (5.0 + 7.0 * u.kick) / (r * r);
             col += (1.0 - out1) * hot * smoothstep(1.02, 0.86, ql) * (1.6 + 2.0 * u.kick);              // still molten underneath
             float2 cc = floor(float2(atan2(g.z, g.x), g.y) * 95.0);
             col += out1 * (1.0 - sea) * (1.0 - ice) * step(0.80, hash21(cc)) * smoothstep(0.12, -0.05, dot(n, l)) * float3(1.0, 0.62, 0.25) * 0.5 * smoothstep(0.53, 0.56, land) * (0.4 + ago(hist, 0.4 * hash21(cc + 2.0)).w);
-            col += out1 * float3(0.18, 0.42, 1.0) * pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * (0.08 + 0.9 * max(dot(n, l) + 0.2, 0.0));
+            col += out1 * float3(0.62, 0.64, 0.64) * pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * (0.08 + 0.9 * max(dot(n, l) + 0.2, 0.0));
         }
     } else if (dd > 0.0) {
         float air = sqrt(max(dot(ro, ro) - bb * bb, 0.0));
-        col += float3(0.15, 0.35, 0.9) * exp(-max(air - 1.5, 0.0) * 22.0) * 0.35 * (1.0 - open);
+        col += float3(0.4, 0.4, 0.4) * exp(-max(air - 1.5, 0.0) * 22.0) * 0.35 * (1.0 - open);
     }
     col += hot * glow * (0.30 + 0.75 * u.kick) * open;
     float2 rg = uv; float ring = length(rg), front = ago(hist, ring * 0.32).x;                              // the shock in the dust
-    col += float3(1.0, 0.42, 0.14) * 0.10 * front * front * exp(-ring * 0.9) * open * (hit ? 0.3 : 1.0);
+    col += float3(0.9, 0.88, 0.8) * 0.035 * front * front * exp(-ring * 0.9) * open * (hit ? 0.3 : 1.0);
     return epOut(col);
 }
 
@@ -122,9 +122,9 @@ fragment float4 fs_silk(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float cut = floor(u.beat / 16.0), k = hash11(cut + 0.6), side = gmod(cut, 2.0) * 2.0 - 1.0;
     float3 ro = float3(0.42 * u.beat + 30.0 * k, 5.4 + 2.6 * k, 0.75 * u.beat), ta = ro + float3(5.0 * side * (k - 0.2) + 7.0 * u.mouse.x, -2.3 + 4.0 * u.mouse.y, 9.0);
     float3 rd = camRay(uv, ro, ta, 0.09 * side, 1.45), l = normalize(float3(-0.42 * side, 0.30, 0.80));
-    float3 sky = mix(float3(0.80, 0.50, 0.32), float3(0.030, 0.10, 0.14), smoothstep(-0.05, 0.42, rd.y));
+    float3 sky = mix(float3(0.66, 0.635, 0.58), float3(0.20, 0.205, 0.205), smoothstep(-0.05, 0.42, rd.y));
     float sd = length(rd - l);
-    sky += float3(1.0, 0.72, 0.42) * (exp(-sd * 5.0) * 0.5 + 1.8 * smoothstep(0.105, 0.100, sd));
+    sky += float3(1.0, 0.97, 0.90) * (exp(-sd * 5.0) * 0.18 + 1.8 * smoothstep(0.105, 0.100, sd));
     float3 col = sky;
     float t = max(rd.y < 0.0 ? (7.6 - ro.y) / rd.y : 0.0, 0.1), d = 0.0;
     bool hit = false;
@@ -147,14 +147,14 @@ fragment float4 fs_silk(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
         float th = dot(T, hv), bh = dot(B, hv);
         float s1 = pow(max(1.0 - th * th, 0.0), 38.0), s2 = pow(max(1.0 - bh * bh, 0.0), 14.0), fade = exp(-t * 0.06);
         float weave = 0.90 + 0.10 * fade * sin(x.x * 95.0) * sin(x.z * 95.0);
-        float3 red = float3(0.58, 0.012, 0.018);
-        col = red * weave * (float3(1.9, 1.35, 1.05) * wrap * (0.25 + 0.75 * sh) + float3(0.10, 0.17, 0.22) * (0.5 + 0.5 * n.y));
-        col += float3(1.0, 0.24, 0.13) * (0.42 * s1 + 0.34 * s2) * sh * smoothstep(-0.1, 0.3, nl) + float3(0.95, 0.10, 0.10) * pow(1.0 - nv, 4.0) * 0.55;
+        float3 red = float3(0.42, 0.012, 0.010);
+        col = red * weave * (float3(2.0, 1.9, 1.75) * wrap * (0.25 + 0.75 * sh) + float3(0.10, 0.17, 0.22) * (0.5 + 0.5 * n.y));
+        col += float3(0.80, 0.16, 0.12) * (0.30 * s1 + 0.34 * s2) * sh * smoothstep(-0.1, 0.3, nl) + float3(0.95, 0.10, 0.10) * pow(1.0 - nv, 4.0) * 0.55;
         col += float3(0.9, 0.05, 0.02) * max(-nl, 0.0) * pow(max(dot(rd, l), 0.0), 3.0) * 0.8;               // light through the cloth
         float2 w = x.xz + float2(0.35 * sin(x.z * 0.5), 0.0);                                             // gold thread, a border every few metres, answering the lead
         float hem = abs(gmod(w.x, 6.5) - 3.25), zig = abs(fract(w.y * 1.4) - 0.5), px = 0.010 + 0.0012 * t;
         float gold = max(max(smoothstep(px + 0.02, px * 0.5, abs(hem - 0.42)), smoothstep(px + 0.008, px * 0.4, abs(hem - 0.50))), smoothstep(px + 0.02, px * 0.5, abs(hem - 0.36 * zig * 2.0) * 0.6) * step(hem, 0.37)) * fade;
-        float3 au = float3(1.0, 0.62, 0.18) * (0.10 + 1.3 * pow(max(dot(n, hv), 0.0), 12.0) + 0.5 * wrap * sh + 1.5 * ago(hist, 0.05 * length(x.xz - ro.xz)).z);
+        float3 au = float3(0.85, 0.78, 0.62) * (0.10 + 1.3 * pow(max(dot(n, hv), 0.0), 12.0) + 0.5 * wrap * sh + 1.5 * ago(hist, 0.05 * length(x.xz - ro.xz)).z);
         col = mix(col, au, clamp(gold, 0.0, 1.0) * 0.85);
         col = mix(sky, col, exp(-pow(t / 52.0, 2.2)));
     }
@@ -187,7 +187,7 @@ static float3x3 asRot(float3 a, float t) { float c = cos(t), s = sin(t), k = 1.0
 static float3 asSky(float3 r) {
     float2 q = float2(atan2(r.z, r.x), r.y) * 46.0, f = fract(q) - 0.5;
     float h = hash21(floor(q)), n = epFbm(r.xy * 3.0 + r.z);
-    float3 c = float3(0.004, 0.008, 0.022) + float3(0.018, 0.034, 0.085) * n * n + float3(0.10, 0.025, 0.07) * pow(n, 5.0) * 2.0;
+    float3 c = float3(0.006) + float3(0.022, 0.0215, 0.020) * n * n;
     return c + step(0.93, h) * smoothstep(0.14, 0.0, length(f)) * 0.9 * h;
 }
 fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
@@ -203,7 +203,7 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     float syz = exp(-gmod(b, 24.0) * 0.55) * step(0.5, b);
     float ang = 0.022 * b + 2.5 * u.mouse.x, el = 0.42 + 0.20 * sin(b * TAU / 48.0) + u.mouse.y, dist = 11.0 - 3.6 * smoothstep(0.0, 1.0, 0.5 - 0.5 * cos(b * TAU / 48.0));
     float3 ro = dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el)), rd = camRay(uv, ro, float3(0.0), 0.18, 1.75);
-    float3 col = asSky(rd), star = float3(1.0, 0.74, 0.42);
+    float3 col = asSky(rd), star = float3(1.0, 0.94, 0.82);
     float bb = dot(ro, rd), dd = bb * bb - dot(ro, ro) + 5.35 * 5.35;
     float t = -1.0;
     if (dd > 0.0) t = hzMarch(s, ro, rd, max(-bb - sqrt(dd), 0.05), -bb + sqrt(dd), 52, 0.98);
@@ -219,15 +219,15 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
             float3 q = s.m[id] * x;
             float a = atan2(q.z, q.x) / TAU + 0.5, k = float(id);
             float sh = hzShadow(s, x + n * 0.02, l, 0.05, r - 0.55, 9, 14.0), ao = hzOcc(s, x, n, 0.12);
-            float3 gold = gmod(k, 3.0) < 0.5 ? float3(1.0, 0.66, 0.25) : gmod(k, 3.0) < 1.5 ? float3(0.95, 0.82, 0.62) : float3(0.88, 0.42, 0.22);
+            float3 gold = gmod(k, 3.0) < 0.5 ? float3(0.66, 0.52, 0.32) : gmod(k, 3.0) < 1.5 ? float3(0.74, 0.71, 0.65) : float3(0.17, 0.168, 0.165);
             float tick = 72.0 + 24.0 * k, f = abs(fract(a * tick) - 0.5), five = abs(fract(a * tick / 6.0) - 0.5);        // graduation
             float mark = max(smoothstep(0.40, 0.46, f) * smoothstep(0.10, 0.12, abs(q.y)), smoothstep(0.46, 0.485, five) * smoothstep(0.03, 0.05, abs(q.y)));
             float fall = 7.5 / (1.0 + 0.55 * r * r), nl = max(dot(n, l), 0.0);
-            float3 env = asSky(v) * 1.6 + star * pow(max(dot(v, l), 0.0), 24.0) * sh * fall * 1.2 + float3(0.10, 0.14, 0.22) * smoothstep(-0.2, 0.9, v.y) + float3(0.55, 0.62, 0.80) * smoothstep(0.80, 0.90, v.y);
+            float3 env = asSky(v) * 1.6 + star * pow(max(dot(v, l), 0.0), 24.0) * sh * fall * 1.2 + float3(0.15, 0.15, 0.148) * smoothstep(-0.2, 0.9, v.y) + float3(0.60, 0.59, 0.56) * smoothstep(0.80, 0.90, v.y);
             col = gold * (env * ao + star * nl * sh * fall * 0.30 * (0.7 + 0.8 * u.kick)) * (1.0 - 0.75 * mark);
             float g1 = floor(a * tick), pulse = ago(hist, 0.055 * k).x;
             col += mark * star * step(0.5, hash21(float2(floor(g1 / 6.0), k + floor(b)))) * pulse * pulse * 2.6;                     // the reading
-            if (world) { float3 w = hash11(floor(r * 3.0)) > 0.5 ? float3(0.10, 0.30, 0.55) : float3(0.60, 0.26, 0.12); w *= 0.6 + 0.6 * fbm3(x * 5.0); col = w * (star * nl * fall * 0.9 * sh + 0.03) + float3(0.3, 0.5, 1.0) * pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * 0.15; }
+            if (world) { float3 w = hash11(floor(r * 3.0)) > 0.5 ? float3(0.40, 0.39, 0.36) : float3(0.55, 0.045, 0.015); w *= 0.6 + 0.6 * fbm3(x * 5.0); col = w * (star * nl * fall * 0.9 * sh + 0.03) + float3(0.3, 0.5, 1.0) * pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * 0.15; }
         }
     }
     float mid = length(ro + rd * max(-bb, 0.0)), front = t > 0.0 && t < -bb - 0.3 ? 0.25 : 1.0;
@@ -239,7 +239,7 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
 // 70. MANIFESTO - a painting that argues with the drums. Thirteen boards hang in front of the canvas; every bar they
 // take up a new composition, all solved exactly: boxes, bevels and the soft shadow each throws on everything behind it.
 struct Board { float2 c, r, s; float z, d; int k; };                                               // centre, cos/sin, half size, height, thickness, colour
-static float3 mfInk(int k) { return k == 0 ? float3(0.70, 0.022, 0.012) : k == 1 ? float3(0.014, 0.014, 0.018) : k == 2 ? float3(0.86, 0.52, 0.03) : k == 3 ? float3(0.016, 0.085, 0.33) : k == 4 ? float3(0.40, 0.40, 0.38) : float3(0.76, 0.72, 0.62); }
+static float3 mfInk(int k) { return k == 0 ? float3(0.70, 0.022, 0.012) : k == 1 ? float3(0.014, 0.014, 0.018) : k == 2 ? float3(0.48, 0.36, 0.15) : k == 3 ? float3(0.028, 0.038, 0.058) : k == 4 ? float3(0.40, 0.40, 0.38) : float3(0.76, 0.72, 0.62); }
 static Board mfBoard(int i, float bar) {
     float k = float(i), a = bar * 7.31 + k * 1.93;
     Board b;
@@ -341,8 +341,8 @@ static float3 lnField(float2 p, constant U& u, constant float4* hist, bool sharp
         float body = smoothstep(px, -px, abs(f.x) - w) * smoothstep(px, -px, abs(f.y) - 1.0);
         float2 fl = f - float2(0.0, -0.78);
         float heat = exp(-dot(fl, fl) * 1.1), rib = 0.86 + 0.14 * cos(f.x / max(w, 0.2) * 9.4), rim = smoothstep(0.90, 0.98, abs(f.y));
-        float3 paper = mix(float3(0.85, 0.16, 0.025), float3(1.0, 0.62, 0.22), heat) * (0.30 + 1.9 * heat) * rib * (1.0 - 0.6 * rim);
-        sum += (paper * body * 1.5 + float3(1.0, 0.36, 0.09) * 0.035 / (0.35 + dot(f, f)) * smoothstep(5.0, 1.5, length(f))) * fire * fog;
+        float3 paper = mix(float3(0.62, 0.20, 0.060), float3(1.0, 0.80, 0.50), heat) * (0.30 + 1.9 * heat) * rib * (1.0 - 0.6 * rim);
+        sum += (paper * body * 1.5 + float3(1.0, 0.62, 0.30) * 0.016 / (0.35 + dot(f, f)) * smoothstep(5.0, 1.5, length(f))) * fire * fog;
     }
     return sum;
 }
@@ -361,20 +361,20 @@ fragment float4 fs_lanterns(VOut in [[stage_in]], constant U& u [[buffer(0)]], c
         q = float2(p.x + 0.035 * (n - 0.5), -p.y * (1.0 + 0.9 * (m - 0.5) + 0.12 * ring) + 0.04 * (n - 0.5));
         q.y = max(q.y, 0.001); dep = 0.52;
     }
-    float3 col = mix(float3(0.055, 0.050, 0.115), float3(0.004, 0.007, 0.022), smoothstep(0.0, 0.75, q.y));
+    float3 col = mix(float3(0.040, 0.041, 0.042), float3(0.0025, 0.003, 0.0035), smoothstep(0.0, 0.75, q.y));
     float2 sg = q * 85.0; float st = hash21(floor(sg));
     col += step(0.975, st) * smoothstep(0.25, 0.0, length(fract(sg) - 0.5)) * 0.35 * st * smoothstep(0.1, 0.4, q.y);
     float glow = 0.35 + 0.65 * smoothstep(0.0, 30.0, u.beat);
     for (int i = 0; i < 3; i++) {                                                          // three ranges, lit from the lake
         float k = float(i), h = 0.21 - 0.055 * k + (0.17 - 0.03 * k) * (ikRidge(q.x * (0.8 + 0.4 * k) + 2.0 * k, 3.0 + k) - 0.5);
         float m = smoothstep(-0.0015, 0.0015, h - q.y), snow = smoothstep(0.45, 0.65, vnoise2(float2(q.x * 26.0 + q.y * 30.0, q.y * 40.0))) * smoothstep(0.10, 0.0, h - q.y);
-        float3 c = mix(float3(0.020, 0.024, 0.050), float3(0.006, 0.006, 0.012), k * 0.5) + float3(0.08, 0.09, 0.13) * snow * (1.0 - 0.4 * k) + float3(0.20, 0.065, 0.018) * exp(-q.y * 11.0) * glow * (0.55 + 0.45 * u.kick);
+        float3 c = mix(float3(0.018, 0.0185, 0.019), float3(0.004, 0.004, 0.0045), k * 0.5) + float3(0.075, 0.076, 0.076) * snow * (1.0 - 0.4 * k) + float3(0.060, 0.040, 0.022) * exp(-q.y * 11.0) * glow * (0.55 + 0.45 * u.kick);
         col = mix(col, c, m);
     }
     col += lnField(q, u, hist, !water);
     col *= dep;
     if (water) {
-        col += float3(0.004, 0.006, 0.014);
+        col += float3(0.004);
         float2 b = (uv - float2(-0.42 + 0.010 * u.beat, (0.0 - look) * zoom - 0.10)) / 0.12;                     // one small boat, for scale
         float hull = max(max(abs(b.x) - 1.0 + 0.55 * max(-b.y, 0.0) * 1.0, b.y - 0.10 - 0.16 * b.x * b.x), -b.y - 0.22);
         float man = min(length((b - float2(-0.30, 0.52)) * float2(1.0, 1.0)) - 0.085, max(abs(b.x + 0.30) - 0.10 - 0.05 * (0.4 - b.y), abs(b.y - 0.22) - 0.24));

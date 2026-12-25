@@ -85,6 +85,19 @@ static float3 hdrFit(float3 x, float peak, float bright) {
 static float3 wideGamut(float3 c) {
     return float3(1.22494 * c.x - 0.22494 * c.y, -0.04206 * c.x + 1.04206 * c.y, -0.01964 * c.x - 0.07864 * c.y + 1.09828 * c.z);
 }
+// Ink separation. 0: the colour is physics and stays; 1 red, 2 ochre, 3 blue: warm (for blue: cool) light prints as that
+// one ink and all else as neutral; 4: neutral only; 5: the scene mixes its own inks. Brightness is never changed.
+constant uchar INKS[80] = { 2, 1, 3, 1, 0, 1, 1, 2, 1, 3, 0, 1, 3, 1, 0, 3, 1, 4, 1, 2, 2, 0, 2, 3, 1, 0, 1, 4, 1, 1, 2, 2, 2, 0, 1, 2, 1, 0, 2, 2, 0, 2, 2, 1, 4, 1, 3, 1, 1, 3, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1 };
+static float3 inkPrint(float3 c, int k) {
+    float g = dot(c, float3(0.2627, 0.6780, 0.0593)), m = max(max(c.x, max(c.y, c.z)), 1e-5);
+    if (k == 0) return mix(float3(g), c, 0.88);
+    if (k == 5) return mix(float3(g), c, 0.96);
+    float3 ink = k == 1 ? float3(0.80, 0.060, 0.022) : k == 2 ? float3(0.74, 0.40, 0.085) : float3(0.045, 0.110, 0.72);
+    float share = k == 4 ? 0.0 : k == 3 ? clamp((c.z - c.x) / m * 1.5 - 0.15, 0.0, 1.0) : clamp((c.x - max(c.z * 0.9, c.y * (k == 1 ? 0.95 : 0.70))) / m * 1.9 - 0.10, 0.0, 1.0);
+    share *= 1.0 - smoothstep(0.7, 3.0, g);                                       // the hottest light burns to paper
+    float gi = dot(ink, float3(0.2627, 0.6780, 0.0593));
+    return g * mix(float3(1.035, 1.0, 0.925), ink / max(gi, 0.12), share);
+}
 fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant uchar* title [[buffer(1)]], constant float* meter [[buffer(2)]],
                         texture2d<float> hdr [[texture(0)]], texture2d<float> bloom [[texture(1)]]) {
     constexpr sampler smp(filter::linear, address::clamp_to_edge);
@@ -94,10 +107,11 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float cy = (uv.y - 0.5) / open;
     float mask = smoothstep(0.5, 0.497, abs(cy));
     uv.y = cy + 0.5;
-    uv = 0.5 + (uv - 0.5) * (1.0 - 0.014 * u.kick);                     // picture punches with the kick
+    float dry = u.scene > 50.5 && u.scene < 78.5 ? 1.0 : 0.0;           // scenes 52-79 are printed, not projected: no glow, no lens, no punch
+    uv = 0.5 + (uv - 0.5) * (1.0 - 0.008 * u.kick * (1.0 - dry));
     float2 c = uv - 0.5;
     float r2 = dot(c, c);
-    float ca = (0.004 + 0.012 * u.snare + 0.03 * u.trans) * r2 * 2.0;
+    float ca = (0.004 * u.snare * (1.0 - dry) + 0.03 * u.trans) * r2 * 2.0;
     float3 col;
     // four neighbours, one render pixel away: restores the crispness that scaling and sampling took
     float2 px = 1.0 / float2(float(hdr.get_width()), float(hdr.get_height()));
@@ -110,8 +124,11 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float3 amount = sqrt(clamp(lo / max(hi, float3(1e-3)), float3(0.0), float3(1.0))) * 0.55;   // adaptive: strong in soft detail, none across hard edges
     col = clamp(col + (col - 0.25 * (n0 + n1 + n2 + n3)) * amount, lo * 0.85, hi * 1.12);
     float3 bl = bloom.sample(smp, uv).xyz;
-    col += bl * (0.16 + 0.05 * u.kick);
-    col *= 1.0 - 0.75 * r2;
+    col += bl * mix(0.085 + 0.02 * u.kick, 0.018, dry);
+    col *= 1.0 - mix(0.55, 0.30, dry) * r2;
+    col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(u.scene + 0.5), 0, 79)]));
+    float grey = dot(col, float3(0.2627, 0.6780, 0.0593));
+    col *= pow(max(grey, 1e-4) / 0.20, mix(0.12, 0.22, dry));                // a harder paper: real blacks, real whites
     col *= mask * (1.0 + u.trans * 5.0);
     col += float3(0.8, 0.9, 1.2) * u.trans * mask * 0.6;
     float peak = max(u.edr, 1.0);
@@ -125,15 +142,15 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
         while (n < 31.0 && title[int(n)] != 0) n += 1.0;
         float shown = min(u.st * 18.0 - 8.0, n), gone = (u.st - 4.6) * 26.0;
         if (i < shown && i >= gone) {
-            col *= 0.30;                                                // plate, so it reads on any scene
+            col = float3(0.018);                                        // plate, so it reads on any scene
             float on = glyphBit(uint(title[int(i)]), float2(gmod(tp.x, 6.0), tp.y));
-            float3 tc = mix(float3(1.0), neon(tp.y * 0.06 + u.time * 0.3), 0.55);
+            float3 tc = float3(0.93, 0.91, 0.86);
             col = mix(col, tc, on * 0.95);
         }
         if (i == floor(max(shown, 0.0)) && shown < n && gmod(tp.x, 6.0) < 5.0) col = float3(1.0);
     }
-    float noise = hash21(in.uv * u.res + fract(u.time * 7.13) * 311.0) - 0.5;
-    if (u.edr < 0.5) return float4(saturate(col + noise * 0.028), 1.0);
+    float noise = hash21(in.uv * u.res + fract(floor(u.time * 24.0) * 7.13) * 311.0) - 0.5;
+    if (u.edr < 0.5) return float4(saturate(col + noise * mix(0.020, 0.042, dry)), 1.0);
     // Half-float EDR needs less dither. Roll it off at black, then bound
     // in display primaries before encoding P3 as extended linear sRGB.
     col += noise * 0.004 * smoothstep(float3(0.0), float3(0.08), col);

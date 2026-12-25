@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.1.0
+- New art direction for the whole show: ink, ash and paper with one accent per scene (red, ochre, Klein blue or none), matte materials, hard light, no neon
+- Scenes 72-79 redrawn from scratch; 52-71 recoloured and relit
+- Scenes 1-51 and 80 are separated into inks in the final pass. Prism, soap film, aurora, sun and the other scenes whose colour is physics keep theirs
+- Final pass: far less bloom, no chromatic aberration outside cuts, almost no kick zoom, harder contrast, film grain, plain title cards
+
 ## 10.0.0
 - Real AHX/THX music: eight original four-channel modules in Modules/, played by the HivelyTracker replayer (BSD) and heard dry
 - Eight new scenes, 72-79, drawn from the modules' own voices: Lathe, Glenz, Kefrens Silk, Snake Charmer, Six Planes, Minterms, Tracker, Slow Sound. Keys Option+Control+Shift+1 to 8. Last Raster is now 80

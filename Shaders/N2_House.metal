@@ -23,20 +23,20 @@ fragment float4 fs_cables(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     float3 ro = float3(1.5 + 0.28 * sin(sw * 2.0), 1.5 + 0.28 * cos(sw * 3.0), z);
     float3 rd = camRay(uv, ro, float3(1.5 + 1.5 * sin(sw) + 2.0 * u.mouse.x, 1.5 + 1.3 * cos(sw * 1.5) + 2.0 * u.mouse.y, z + 4.0), 0.8 * sin(sw), 1.15);
     float t = hzMarch(s, ro, rd, 0.05, 34.0, 80, 0.80);
-    float3 fog = float3(0.020, 0.024, 0.040), col = fog;
+    float3 fog = float3(0.030, 0.030, 0.030), col = fog;
     if (t > 0.0) {
         float3 x = ro + rd * t, n = hzNormal(s, x, 0.003 + 0.0005 * t), m = s.near(x);
         float pick = fract(m.z * 7.3 + m.y * 0.31);
-        float3 base = pick < 0.28 ? HZ_ORANGE : pick < 0.46 ? HZ_WHITE : pick < 0.62 ? HZ_YELLOW : pick < 0.76 ? HZ_TEAL : HZ_INK * 1.8;
+        float3 base = pick < 0.28 ? HZ_OCHRE : pick < 0.46 ? HZ_WHITE : pick < 0.62 ? HZ_YELLOW : pick < 0.76 ? HZ_TEAL : HZ_INK * 1.8;
         float ao = hzOcc(s, x, n, 0.18);
         float3 l = normalize(float3(0.3, 0.8, -0.5));
-        col = hzLit(base, 1.0, 0.0, n, rd, l, ao, ao, float3(0.85, 0.88, 1.0), float3(0.16, 0.19, 0.27));
+        col = hzLit(base, 1.0, 0.0, n, rd, l, ao, ao, float3(0.95, 0.93, 0.88), float3(0.17, 0.17, 0.17));
         float ring = smoothstep(0.06, 0.03, abs(fract(x.z * 0.5 + m.y * 0.37) - 0.5));               // cable ties
         col = mix(col, col * 0.25, ring);
         float far = max(x.z - ro.z, 0.0), kind = gmod(m.y, 3.0);
         float4 a = ago(hist, far * 0.09);
         float pulse = kind < 0.5 ? a.x : kind < 1.5 ? a.y : a.w;
-        float3 hot = kind < 0.5 ? float3(1.0, 0.26, 0.03) : kind < 1.5 ? float3(0.15, 0.65, 1.0) : float3(1.0, 0.85, 0.35);
+        float3 hot = kind < 0.5 ? float3(1.0, 0.55, 0.12) : kind < 1.5 ? float3(0.95, 0.92, 0.85) : float3(0.55, 0.53, 0.48);
         col += hot * pulse * pulse * (0.9 + 6.0 * pow(max(dot(n, -rd), 0.0), 2.0)) * (1.0 - ring) * ao;
         col += base * float3(1.0, 0.9, 0.8) * 0.5 * max(dot(n, -rd), 0.0) / (1.0 + 0.4 * t * t);
         col = mix(fog, col, exp(-t * 0.085));
@@ -93,7 +93,7 @@ fragment float4 fs_robots(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     float ang = 0.9 * (h - 0.5) + 0.03 * b + u.mouse.x, el = 0.12 + 0.42 * hash11(cut + 1.2) + 0.5 * max(u.mouse.y, -0.15), dist = 5.6 + 6.0 * hash11(cut + 7.4);
     float3 ta = float3(2.9 * floor(h * 9.0) + 0.16 * b, 1.15, 12.0 * floor(h * 5.0)), ro = ta + dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el));
     float3 rd = camRay(uv, ro, ta, 0.0, 1.8);
-    float3 back = float3(0.60, 0.66, 0.70), col = back;
+    float3 back = float3(0.60, 0.60, 0.58), col = back;
     float tn = ro.y > 2.7 && rd.y < 0.0 ? (2.7 - ro.y) / rd.y : 0.1, tf = rd.y < 0.0 ? -ro.y / rd.y : 1e5;
     float t = ro.y > 2.7 && rd.y >= 0.0 ? -1.0 : hzMarch(s, ro, rd, tn, 42.0, 72, 0.98);
     if (t < 0.0 && tf < 42.0) t = tf;
@@ -125,7 +125,7 @@ fragment float4 fs_robots(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
         col = hzLit(base, gloss, metal, n, rd, l, sh, ao, float3(1.25, 1.18, 1.05), float3(0.40, 0.46, 0.54));
         if (!fl) {                                                                  // the clap throws a spark
             float2 w = p - s.tip[v];
-            col += float3(0.5, 0.8, 1.0) * 5.0 * exp(-dot(w, w) * 90.0) * pow(ago(hist, 0.25 * float(v) * 60.0 / u.bpm).y, 3.0);
+            col += float3(1.0, 0.95, 0.85) * 2.0 * exp(-dot(w, w) * 90.0) * pow(ago(hist, 0.25 * float(v) * 60.0 / u.bpm).y, 3.0);
         }
         col = mix(back, col, exp(-pow(t / 27.0, 3.0)));
     }
@@ -157,7 +157,7 @@ struct RubberScene {
 };
 static float3 rbFloor(float3 x, RubberScene s, constant U& u, float t) {
     float2 id = floor(x.xz / 1.5 + 0.5);
-    float3 c = gmod(id.x + id.y, 2.0) < 0.5 ? float3(0.70, 0.69, 0.66) : float3(0.055, 0.058, 0.068);
+    float3 c = float3(0.52, 0.50, 0.465);
     float occ = 0.0, ring = 0.0;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {                 // blob shadows and landing rings
         float2 k = id + float2(float(i), float(j));
@@ -170,7 +170,7 @@ static float3 rbFloor(float3 x, RubberScene s, constant U& u, float t) {
         ring += exp(-abs(r - 0.35 - 1.1 * age) * 26.0) * exp(-age * 4.5);
     }
     c *= 1.0 - 0.85 * min(occ, 1.0);
-    return c * float3(1.25, 1.2, 1.1) + ring * HZ_ORANGE * 1.6;
+    return c * float3(1.25, 1.2, 1.1) + ring * -0.30;
 }
 fragment float4 fs_rubber(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     float2 uv = centred(in.uv, u.res);
@@ -179,7 +179,7 @@ fragment float4 fs_rubber(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     s.beat = u.beat;
     float ang = TAU * h + 0.05 * b + 2.0 * u.mouse.x, el = 0.16 + 0.42 * hash11(cut + 5.0) + 0.5 * max(u.mouse.y, -0.1), dist = 8.0 + 5.0 * hash11(cut + 9.9);
     float3 ta = float3(0.35 * u.beat, 1.0, 0.2 * u.beat), ro = ta + dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el));
-    float3 rd = camRay(uv, ro, ta, 0.0, 1.9), back = mix(float3(0.98, 0.22, 0.03), float3(0.62, 0.055, 0.03), smoothstep(-0.1, 0.5, rd.y)), col = back;
+    float3 rd = camRay(uv, ro, ta, 0.0, 1.9), back = mix(float3(0.62, 0.60, 0.56), float3(0.30, 0.30, 0.29), smoothstep(-0.1, 0.5, rd.y)), col = back;
     float3 l = normalize(float3(-0.4, 0.9, -0.3));
     float tf = rd.y < 0.0 ? -ro.y / rd.y : 1e5, t = hzMarch(s, ro, rd, 0.1, min(tf, 46.0), 64, 0.95);
     float far = 0.0;
@@ -189,7 +189,7 @@ fragment float4 fs_rubber(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         float4 a = s.ball(id);
         float3 e = x - float3(1.5 * id.x, a.x, 1.5 * id.y), n = normalize(e / (a.zyz * a.zyz)), r = reflect(rd, n);
         float row = gmod(id.y + 2.0 * gmod(id.x, 2.0), 4.0);
-        float3 base = row < 0.5 ? HZ_ORANGE : row < 1.5 ? HZ_WHITE : row < 2.5 ? HZ_YELLOW : float3(0.72, 0.74, 0.78);
+        float3 base = row < 0.5 ? HZ_INK * 1.6 : row < 1.5 ? HZ_WHITE : row < 2.5 ? HZ_YELLOW : float3(0.72, 0.74, 0.78);
         float metal = row > 2.5 ? 1.0 : 0.0, ao = 0.55 + 0.45 * smoothstep(-0.9, 0.6, n.y + a.w);
         col = hzLit(base, 1.0, metal, n, rd, l, 1.0, ao, float3(1.1, 1.05, 0.95), float3(0.42, 0.36, 0.34));
         if (r.y < 0.0) {                                                            // the floor, seen in the ball
@@ -209,7 +209,7 @@ fragment float4 fs_rubber(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
             float4 a = s.ball(id);
             float3 n = normalize((y - float3(1.5 * id.x, a.x, 1.5 * id.y)) / (a.zyz * a.zyz));
             float row = gmod(id.y + 2.0 * gmod(id.x, 2.0), 4.0);
-            m = (row < 0.5 ? HZ_ORANGE : row < 1.5 ? HZ_WHITE : row < 2.5 ? HZ_YELLOW : float3(0.5)) * (0.35 + 0.8 * max(dot(n, l), 0.0));
+            m = (row < 0.5 ? HZ_INK * 1.6 : row < 1.5 ? HZ_WHITE : row < 2.5 ? HZ_YELLOW : float3(0.5)) * (0.35 + 0.8 * max(dot(n, l), 0.0));
         }
         col = mix(col, m, 0.12 + 0.75 * fr);
         far = tf;
@@ -237,7 +237,7 @@ fragment float4 fs_sheet(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
     float cut = floor(u.beat / 8.0), b = u.beat - cut * 8.0, h = hash11(cut + 6.3);
     float ang = TAU * h + 0.05 * b + 2.0 * u.mouse.x, el = 0.55 + 0.55 * hash11(cut + 0.8) + 0.4 * u.mouse.y, dist = 8.5 + 3.0 * h;
     float3 ta = float3(0.0), ro = dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el)), rd = camRay(uv, ro, ta, 0.25 * (h - 0.5), 1.8);
-    float3 back = float3(0.96, 0.18, 0.015), col = back;
+    float3 back = float3(0.60, 0.040, 0.014), col = back;
     if (rd.y < -0.02) {
         float t = (1.0 * s.H - ro.y) / rd.y, te = -ro.y / rd.y;
         float d = 0.0;
@@ -266,7 +266,7 @@ fragment float4 fs_sheet(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
         else if (pick < 0.80) print = c.x + c.y < 1.0 ? HZ_YELLOW : paper;
         else if (pick < 0.90) { uint ch = 65u + uint(hash21(id + 7.0) * 25.9); print = glyphBit(ch, float2(c.x * 9.0 - 2.0, (1.0 - c.y) * 11.0 - 2.0)) > 0.5 ? ink : HZ_ORANGE; }
         float flash = ago(hist, 0.02 * length(id)).y * step(0.80, hash21(id + floor(u.beat) * 3.0));
-        print = mix(print, float3(1.0, 0.55, 0.2), 0.7 * flash);
+        print = mix(print, float3(0.95, 0.92, 0.85), 0.7 * flash);
         float2 e = min(c, 1.0 - c);
         float crease = smoothstep(0.0, 0.018, min(e.x, e.y)), low = mix(0.45, 1.0, smoothstep(0.0, 0.9, s.tri(q.y)));
         float ao = mix(1.0, low, s.H);
@@ -319,9 +319,9 @@ fragment float4 fs_seed(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float dist = mix(3.6, 6.9, zoom);
     float3 ta = float3(0.0, mix(0.9, 1.85, zoom), 0.0), ro = ta + dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el)), rd = camRay(uv, ro, ta, 0.0, 2.0);
     float2 disc = uv - float2(0.0, 0.16);                                          // a paper sun that beats
-    float3 back = mix(float3(0.78, 0.80, 0.74), float3(0.50, 0.66, 0.66), smoothstep(-0.6, 1.0, uv.y));
+    float3 back = mix(float3(0.74, 0.72, 0.67), float3(0.55, 0.55, 0.53), smoothstep(-0.6, 1.0, uv.y));
     float rad = 0.80 + 0.05 * u.kick;
-    back = mix(back, float3(1.0, 0.17, 0.02), smoothstep(rad + 0.004, rad - 0.004, length(disc)));
+    back = mix(back, float3(0.66, 0.045, 0.014), smoothstep(rad + 0.004, rad - 0.004, length(disc)));
     float3 col = back, l = normalize(float3(-0.5, 0.75, -0.45)), c0 = float3(0.0, 1.9, 0.0);
     float3 oc = ro - c0;
     float bb = dot(oc, rd), dd = bb * bb - dot(oc, oc) + 3.6 * 3.6, tf = rd.y < 0.0 ? -ro.y / rd.y : 1e5, t = -1.0;
@@ -333,7 +333,7 @@ fragment float4 fs_seed(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
         fl = fl || x.y < 0.003 + 0.001 * t;
         bool in3 = length(x) < 5.0;
         float sh = in3 ? hzShadow(s, x + n * 0.015, l, 0.03, 5.0, 22, 10.0) : 1.0, ao = in3 ? hzOcc(s, x, n, 0.12) : 1.0;
-        float3 base = fl ? float3(0.74, 0.76, 0.70) : a.y < a.x ? mix(float3(0.95, 0.78, 0.72), float3(0.98, 0.16, 0.10), step(0.45, hash31(floor(x * 4.0)))) : mix(HZ_INK * 1.6, float3(0.20, 0.10, 0.06), a.z / 8.0);
+        float3 base = fl ? float3(0.74, 0.72, 0.67) : a.y < a.x ? mix(float3(0.80, 0.77, 0.71), float3(0.045, 0.043, 0.042), step(0.45, hash31(floor(x * 4.0)))) : mix(HZ_INK * 1.6, float3(0.20, 0.10, 0.06), a.z / 8.0);
         float3 c = hzLit(base, fl ? 0.1 : 0.6, 0.0, n, rd, l, sh, ao, float3(1.15, 1.05, 0.92), float3(0.42, 0.48, 0.52));
         if (!fl && a.y < a.x) c += base * (0.12 + 0.9 * u.snare);
         float fade = fl ? exp(-pow(length(x.xz) / 6.5, 4.0)) : 1.0;
