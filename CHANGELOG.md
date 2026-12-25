@@ -1,5 +1,10 @@
 # Changelog
 
+## 9.1.0
+- Ten house scenes, 52-61, in the spirit of the farbrausch school: Type Foundry, Speaker Wall, Trench Run, In Mesh, Domino Day, Cable Salad, Robot Chorus, Rubber, One Sheet, One Seed. All original designs, all fragment shaders, each with its own tune. Keys Option+Shift+1 to 0. Last Raster is now 62
+- Shaders/N0_House.metal: shared templated march, normal, shadow, occlusion and studio light
+- Ten more MP3s in Soundtrack/; export.sh and the HDR test cover 42-61
+
 ## 9.0.0
 - Ten studies join the show at 42–51. Each has a new score. Last Raster closes the loop at 52.
 - Added ten full-length MP3s and an offline renderer for any range of scenes.

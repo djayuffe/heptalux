@@ -4,7 +4,7 @@ Fifty-two beat-synced Metal effects, each with its own synthesised tune. The 30:
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-52](docs/preview.jpg)
+![Scenes 1-62](docs/preview.jpg)
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Alternatively, the build script can launch the app directly:
 ```sh
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
-    ./build.sh run --scene 42 --window   # start the ten new scenes
+    ./build.sh run --scene 52 --window   # start the ten new house scenes
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 ```
@@ -87,18 +87,28 @@ The show contains flashing imagery and rapidly changing scenes.
 | 49 | Near Miss | A string turns ninety degrees as two discs touch | 118 in 6/4, D major, harp and bells |
 | 50 | Buried Bells | Three instruments send pulses through 23 stacked plates | 87, E flat minor, low bells |
 | 51 | Three Endings | Three cube roots trade places with every revolution | 129, A minor, three variations in 24 beats |
-| 52 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 52 | Type Foundry | A word a bar in solid type; the kick drops the letters in, the snare knocks one out of line | 126, A minor, filter house |
+| 53 | Speaker Wall | Big cones play the kick, small ones the hats and snare, each delayed by its distance | 130, F minor, big-room electro |
+| 54 | Trench Run | Low flight through a trench of machinery; a bulkhead on every second beat, kicks race down the rails | 140, D minor, acid chase |
+| 55 | In Mesh | An endless plane of gears that all truly mesh, two directions, one tooth a beat | 120, C minor, mechanical |
+| 56 | Domino Day | Ten rings of dominoes; every tilt comes from the solved contact chain | 124, G major, piano-stab house |
+| 57 | Cable Salad | Flight through twisted cable; each strand carries one drum of the tune as light | 122, B minor, minimal |
+| 58 | Robot Chorus | A hall of robot arms dancing in canon, claws clap on the snare | 116, E minor, stiff electro |
+| 59 | Rubber | Balls bouncing in eighths, quarters, halves and whole notes, each landing on its beat | 128, F major, off-beat bass |
+| 60 | One Sheet | A printed sheet in the Miura fold; panels never bend or stretch | 118, E flat major, jazzy house |
+| 61 | One Seed | One twig, mirrored into itself nine times; blossoms open on the snare | 122, D major, builds to the end |
+| 62 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51. The [ key jumps to Last Raster (52). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61. The [ key jumps to Last Raster (62). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
 The [ten new tracks](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-51 in Soundtrack/
-    ./tools/export.sh build/album 1 52   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-61 in Soundtrack/
+    ./tools/export.sh build/album 1 62   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -168,7 +178,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 52.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 62.
 
 ## Copyright and permissions
 

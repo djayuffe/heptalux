@@ -136,7 +136,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     if (u.edr < 0.5) return float4(saturate(col + noise * 0.028), 1.0);
     // Half-float EDR needs less dither. Roll it off at black, then bound
     // in display primaries before encoding P3 as extended linear sRGB.
-    col += noise * 0.004 * smoothstep(0.0, 0.08, col);
+    col += noise * 0.004 * smoothstep(float3(0.0), float3(0.08), col);
     col = min(float3(peak), pow(max(col, float3(0.0)), float3(2.2)));                          // extended linear, 1 = SDR white
     return float4(mix(col, wideGamut(col), smoothstep(1.0, 1.25, peak)), 1.0);
 }
