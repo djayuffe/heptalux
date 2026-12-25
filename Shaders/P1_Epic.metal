@@ -206,7 +206,7 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     float3 col = asSky(rd), star = float3(1.0, 0.94, 0.82);
     float bb = dot(ro, rd), dd = bb * bb - dot(ro, ro) + 5.35 * 5.35;
     float t = -1.0;
-    if (dd > 0.0) t = hzMarch(s, ro, rd, max(-bb - sqrt(dd), 0.05), -bb + sqrt(dd), 52, 0.98);
+    if (dd > 0.0) t = hzMarch(s, ro, rd, max(-bb - sqrt(dd), 0.05), -bb + sqrt(dd), 42, 1.0);
     if (t > 0.0) {
         float3 x = ro + rd * t;
         float r = length(x);
@@ -218,7 +218,7 @@ fragment float4 fs_astrolabe(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
             bool world = best > 0.02;
             float3 q = s.m[id] * x;
             float a = atan2(q.z, q.x) / TAU + 0.5, k = float(id);
-            float sh = hzShadow(s, x + n * 0.02, l, 0.05, r - 0.55, 9, 14.0), ao = hzOcc(s, x, n, 0.12);
+            float sh = hzShadow(s, x + n * 0.02, l, 0.05, r - 0.55, 7, 14.0), ao = hzOcc(s, x, n, 0.12);
             float3 gold = gmod(k, 3.0) < 0.5 ? float3(0.66, 0.52, 0.32) : gmod(k, 3.0) < 1.5 ? float3(0.74, 0.71, 0.65) : float3(0.17, 0.168, 0.165);
             float tick = 72.0 + 24.0 * k, f = abs(fract(a * tick) - 0.5), five = abs(fract(a * tick / 6.0) - 0.5);        // graduation
             float mark = max(smoothstep(0.40, 0.46, f) * smoothstep(0.10, 0.12, abs(q.y)), smoothstep(0.46, 0.485, five) * smoothstep(0.03, 0.05, abs(q.y)));

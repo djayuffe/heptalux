@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.3.0
+- Ten great works, 88-97: Archive, Engine, Launch, Stairwell, Mills, Press, Umbrellas, Card Stunt, Thunder, Sentence. Each with its own tune and MP3. Keys Shift+F1 to F10. Last Raster is now 98
+- Fixed: the shared ray march threw away hits beyond 62 units. Distant geometry in the scenes from 52 on is solid now
+- Lighthouse finds the sea with a stepped secant instead of a full march (28 ms in the 10.2 test). Lighter: Giant, Snake Charmer, Garden of Hours, Monoliths, Astrolabe
+
 ## 10.2.0
 - Eight colossal scenes, 80-87, in ink and paper: Procession, Viaduct, Lighthouse, Two Cities, Pendulum, Bell, Black Sun, Giant. Each with its own tune and MP3. Keys F1 to F8. Last Raster is now 88
 

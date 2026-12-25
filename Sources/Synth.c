@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, eighty tunes and eight AHX modules. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, ninety tunes and eight AHX modules. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include "Modules.h"
@@ -635,7 +635,77 @@ static const Tune T[HX_SCENES] = {
  A_STAB,12,S2(3,11),.11f,
  L_SUPER,32,{12,H,H,H,13,H,H,H, 8,H,H,H,H,H,7,H, 15,H,H,H,13,H,12,H, 10,H,H,H,14,H,17,H},.14f,
  .20f,.06f,.75f,.48f,.9f,.80f,{0,2,2,4,4,0,4,2}},
-/* 88 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 88 ARCHIVE · F sharp minor, clerks and dust */
+{104,4,14,-3,2, {{0,MI7},{-4,MA7},{5,MI7},{-2,SUS}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14)|S2(7,15),0,S4(3,6,9,11)|S1(14)}, {.95f,.55f,.26f,0,.55f}, 42,6.5f,
+ B_SUB,{0,H,R,0, R,7,H,R, 0,H,R,12, R,10,7,R}, 310,0,.52f,.48f,
+ A_PLUCK,24,S4(0,3,5,8)|S4(10,11,13,15),.11f,
+ L_BELL,32,{12,H,H,15,H,H,19,H, 17,H,H,H,12,H,H,H, 14,H,H,17,H,H,20,H, 19,H,H,H,14,H,10,H},.20f,
+ .20f,.05f,.75f,.60f,1.2f,.85f,{0,2,1,0,2,0,0,2}},
+/* 89 ENGINE · A minor, four exhausts to the turn */
+{144,4,20,0,1, {{0,MIN},{0,MIN},{3,MAJ},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S2(2,10),S4(1,3,5,7)|S4(9,11,13,15)}, {1,.72f,.36f,.44f,.40f}, 43,7.5f,
+ B_REESE,{0,0,R,0, 0,0,R,0, 0,0,R,0, 0,3,R,-2}, 220,1500,.34f,.50f,
+ A_STAB,24,S2(2,10)|S1(13),.10f,
+ L_SUPER,32,{12,H,H,H,15,H,12,H, 19,H,H,H,H,H,17,H, 15,H,H,H,19,H,15,H, 14,H,H,H,10,H,14,H},.13f,
+ .14f,.065f,.75f,.45f,.8f,.50f,{0,2,1,2,3,0,2,4}},
+/* 90 LAUNCH · D minor, a horn and a very slow hull */
+{84,4,12,5,2, {{0,MIN},{-4,MAJ},{-2,MAJ},{0,SUS}},
+ {S2(0,10),S1(8),S4(2,6,10,14),0,S4(4,7,12,15)}, {1,.95f,.20f,0,.60f}, 34,3.6f,
+ B_REESE,{0,H,H,H, H,H,H,H, 0,H,H,H, H,H,-2,H}, 170,700,.34f,.54f,
+ A_BELL,12,S2(0,8),.12f,
+ L_SUPER,32,{12,H,H,H,H,H,H,H, 7,H,H,H,12,H,14,H, 15,H,H,H,H,H,14,H, 10,H,H,H,H,H,H,H},.15f,
+ .28f,.045f,1.0f,.52f,1.2f,1.0f,{0,2,3,0,4,0,2,0}},
+/* 91 STAIRWELL · G minor in three, down and down */
+{132,3,24,-2,2, {{0,MIN},{-2,MAJ},{-4,MA7},{-5,MAJ}},
+ {S1(0),S2(4,8),S2(2,6)|S1(10),0,S4(1,5,7,11)}, {1,.42f,.30f,0,.42f}, 42,6,
+ B_SUB,{0,H,H,H, 7,H,R,R, 12,H,7,H}, 320,0,.50f,.48f,
+ A_BELL,36,S4(0,2,4,6)|S2(8,10),.125f,
+ L_BELL,48,{24,H,22,H,20,H, 19,H,17,H,15,H, 22,H,20,H,19,H, 17,H,15,H,14,H, 20,H,19,H,17,H, 15,H,14,H,12,H, 18,H,H,H,14,H, 18,H,21,H,H,H},.19f,
+ .20f,.05f,.75f,.58f,1.2f,.90f,{0,4,2,0,4,0,0,2}},
+/* 92 MILLS · E major, wide air */
+{98,4,14,-5,2, {{0,MA7},{5,MA7},{-3,MI7},{7,SUS}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14)|S2(3,11),S2(6,14),S2(7,13)}, {.92f,.46f,.24f,.36f,.36f}, 42,6.5f,
+ B_REESE,{0,H,H,H, H,H,0,H, 7,H,H,H, H,H,12,H}, 240,800,.30f,.44f,
+ A_PLUCK,36,S4(0,3,6,8)|S2(11,14),.115f,
+ L_SOFT,32,{16,H,H,H,H,H,19,H, 23,H,H,H,21,H,19,H, 21,H,H,H,H,H,16,H, 18,H,H,H,H,H,H,H},.22f,
+ .27f,.05f,.75f,.62f,1.3f,.95f,{0,4,2,4,6,1,0,1}},
+/* 93 PRESS · B minor, sheets per minute */
+{138,4,18,2,1, {{0,MIN},{0,MIN},{-4,MAJ},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),S4(0,2,4,6)|S4(8,10,12,14)|S2(7,15),S4(2,6,10,14),S4(1,4,9,12)|S2(6,14)}, {1,.80f,.36f,.40f,.60f}, 47,8.5f,
+ B_FM,{0,R,0,12, R,0,R,0, 0,R,0,10, R,12,0,R}, 700,2300,.36f,.46f,
+ A_CHIP,24,S4(0,3,6,9)|S2(11,14),.085f,
+ L_PULSE,32,{12,R,15,R,12,R,19,17, R,15,R,12,R,10,R,R, 8,R,12,R,15,R,14,12, R,10,R,14,R,17,H,R},.13f,
+ .10f,.075f,.75f,.42f,.7f,.35f,{0,2,1,3,1,0,2,4}},
+/* 94 UMBRELLAS · A minor, rain on cloth */
+{92,4,16,0,2, {{0,MI7},{5,MI7},{-4,MA7},{-5,MAJ}},
+ {S2(0,10),S2(4,12),ALL16,0,S4(3,6,11,15)}, {.90f,.52f,.30f,0,.44f}, 41,6,
+ B_SUB,{0,H,H,R, 7,H,R,0, H,H,R,12, H,R,7,H}, 300,0,.52f,.46f,
+ A_PLUCK,36,S4(0,2,5,7)|S4(8,11,12,14),.12f,
+ L_SOFT,32,{19,H,H,17,15,H,H,H, 14,H,12,H,H,H,H,H, 15,H,H,17,19,H,H,H, 20,H,H,H,16,H,H,H},.21f,
+ .22f,.05f,.75f,.60f,1.2f,.90f,{1,3,0,0,3,1,0,2}},
+/* 95 CARD STUNT · C minor, stands and drums */
+{124,4,16,3,1, {{0,MIN},{3,MAJ},{-2,MAJ},{5,MIN}},
+ {S4(0,4,8,12)|S1(14),S2(4,12),EIGHTHS,S1(14),S4(2,3,6,10)|S4(8,11,13,15)}, {1,1,.26f,.36f,.66f}, 44,6.5f,
+ B_REESE,{0,H,R,0, R,0,H,R, 0,H,R,0, 7,R,10,12}, 240,1500,.36f,.48f,
+ A_STAB,24,S2(0,6)|S1(12),.10f,
+ L_SUPER,32,{12,H,12,15,H,H,19,H, 19,H,17,15,H,H,H,H, 14,H,14,17,H,H,22,H, 20,H,19,17,H,H,14,H},.135f,
+ .15f,.07f,.75f,.46f,.8f,.60f,{0,0,2,2,1,2,3,4}},
+/* 96 THUNDER · E minor, half-time, the snare is the weather */
+{76,4,11,-5,2, {{0,MIN},{-4,MA7},{1,MAJ},{0,MIN}},
+ {S2(0,11),S1(8),S2(6,14),0,S1(13)}, {.95f,1.25f,.16f,0,.40f}, 32,3.0f,
+ B_SUB,{0,H,H,H, H,H,H,H, H,H,H,H, R,R,7,H}, 200,0,.60f,.58f,
+ A_NONE,24,0,0,
+ L_SOFT,44,{12,H,H,H,H,H,H,H, 15,H,H,H,14,H,H,H, 8,H,H,H,H,H,12,H, 11,H,H,H,H,H,H,H, 13,H,H,H,17,H,H,H, 12,H,H,H},.21f,
+ .32f,.04f,1.0f,.64f,1.4f,1.1f,{0,0,2,0,3,1,0,2}},
+/* 97 SENTENCE · D major, climbs until it can be read */
+{112,4,15,5,2, {{0,MAJ},{-3,MI7},{5,MA7},{7,SUS}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14)|S4(3,7,11,15),S4(2,6,10,14),S2(6,13)}, {.96f,.66f,.26f,.44f,.36f}, 44,7,
+ B_REESE,{0,H,R,0, H,R,0,H, 0,H,R,7, H,R,12,H}, 260,1100,.34f,.46f,
+ A_PLUCK,36,S4(0,3,6,8)|S4(10,11,13,14),.12f,
+ L_SUPER,60,{12,H,H,H,14,H,H,H, 16,H,H,H,H,H,14,H, 12,H,H,H,16,H,H,H, 19,H,H,H,H,H,16,H, 17,H,H,H,21,H,H,H, 24,H,H,H,H,H,21,H, 19,H,H,H,24,H,H,H, 26,H,H,H},.13f,
+ .24f,.05f,.75f,.55f,1.1f,.85f,{2,4,3,6,8,1,0,2}},
+/* 98 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -653,7 +723,8 @@ static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f,
     0.89f, 0.86f, 0.81f, 0.96f, 0.84f, 0.79f, 0.94f, 0.98f, 0.77f, 0.78f,
     0.58f, 0.74f, 0.63f, 0.87f, 0.68f, 0.79f, 0.71f, 0.81f, 0.93f, 0.69f,
     1.00f, 0.92f, 0.86f, 0.88f, 1.02f, 1.06f, 0.84f, 1.21f,
-    0.66f, 0.76f, 0.62f, 0.77f, 0.62f, 0.60f, 0.65f, 0.73f, 0.84f};
+    0.66f, 0.76f, 0.62f, 0.77f, 0.62f, 0.60f, 0.65f, 0.73f,
+    0.69f, 0.80f, 0.62f, 0.62f, 0.62f, 0.85f, 0.68f, 0.74f, 0.62f, 0.67f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
@@ -897,7 +968,8 @@ void hx_render(int frames, float *Lo, float *Ro) {
             static const float strike[HX_CHIP-HX_STUDIES+HX_SCENES-1-HX_COLOSSAL] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
                                                                   440, 698, 587, 523, 784, 494, 659, 1047, 622, 740,
                                                                   294, 196, 185, 659, 880, 175, 392, 494, 466, 587,
-                                                                  294, 659, 247, 523, 784, 175, 440, 139};
+                                                                  294, 659, 247, 523, 784, 175, 440, 139,
+                                                                  370, 440, 294, 784, 659, 494, 880, 523, 165, 587};
             double f = k >= HX_STUDIES && k < HX_SCENES-1 ? strike[STUDY(k)] :
                        k == 1 || k == 14 ? 411.0 : k == 7 ? 830.0 : 620.0;
             float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 || k == 14 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
@@ -985,7 +1057,8 @@ void hx_render(int frames, float *Lo, float *Ro) {
                     static const float ratios[HX_CHIP-HX_STUDIES+HX_SCENES-1-HX_COLOSSAL] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
                                                                        2, 3, 2, 4, 3.01f, 2, 3, 4, 2.01f, 2,
                                                                        2, 2, 3, 2, 3.01f, 2, 2.01f, 4, 3, 2,
-                                                                       2, 2, 2.01f, 3, 3, 2.76f, 2, 1.5f};
+                                                                       2, 2, 2.01f, 3, 3, 2.76f, 2, 1.5f,
+                                                                       3, 2, 1.5f, 3, 2.01f, 4, 2, 2, 2.01f, 2};
                     double partial = ratios[STUDY(k)];
                     double phase = TAU * adv(&S.leadM, tgt * partial);
                     double arc = sin(0.5 * TAU * b / (s->bars * s->beats));

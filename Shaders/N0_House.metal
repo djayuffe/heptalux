@@ -7,7 +7,7 @@ template <typename S> static float hzMarch(thread const S& s, float3 ro, float3 
         if (d < 0.0008 * t || t > far) break;
         t += d * k;
     }
-    return t > far || d > min(0.03 * t, 0.05) ? -1.0 : t;
+    return t > far || d > max(min(0.03 * t, 0.05), 0.0012 * t) ? -1.0 : t;
 }
 template <typename S> static float3 hzNormal(thread const S& s, float3 p, float e) {
     float2 k = float2(1.0, -1.0);

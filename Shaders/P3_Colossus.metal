@@ -134,13 +134,13 @@ struct SeaScene {
         return s - 1.0;
     }
     float tower(float3 p) const {
-        float r = length(p.xz), rock = (length(float3(p.x, (p.y + 1.6) * 1.25, p.z)) - 4.6 - 1.1 * vnoise(p * 0.75)) * 0.7;
+        float r = length(p.xz), rock = (length(float3(p.x, (p.y + 1.6) * 1.25, p.z)) - 5.1 - 0.35 * sin(p.x * 1.9 + 2.0 * p.y) * sin(p.z * 1.7)) * 0.75;
         float body = max(r - mix(1.45, 0.86, clamp((p.y - 1.0) / 13.0, 0.0, 1.0)), max(p.y - 14.0, -p.y));
         body = min(body, max(r - 1.30, abs(p.y - 14.1) - 0.16)); body = min(body, max(r - 0.95, abs(p.y - 16.35) - 0.12)); body = min(body, max(length(p - float3(0.0, 16.2, 0.0)) - 0.95, 16.35 - p.y));
         float a = atan2(p.z, p.x), rib = max(abs(r - 0.82) - 0.03, max(abs(p.y - 15.3) - 1.0, abs(sin(a * 4.0)) * r - 0.05));
         return min(rock, min(body, rib));
     }
-    float map(float3 p) const { return min(tower(p), max((p.y - h(p.xz)) * 0.55, p.y - 2.6)); }
+    float map(float3 p) const { return tower(p); }
 };
 fragment float4 fs_lighthouse(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     float2 uv = centred(in.uv, u.res);
@@ -152,9 +152,21 @@ fragment float4 fs_lighthouse(VOut in [[stage_in]], constant U& u [[buffer(0)]])
     float2 eye = normalize(ro.xz); float turn = atan2(eye.y, eye.x) + u.beat * TAU / 8.0;                 // points at the eye on every eighth beat
     float3 dir = normalize(float3(cos(turn), -0.10, sin(turn)));
     float3 night = float3(0.0070, 0.0072, 0.0076) + float3(0.034) * exp(-max(rd.y, 0.0) * 7.0), col = night;
-    float t = hzMarch(s, ro, rd, 0.2, 120.0, 88, 1.0), far = t > 0.0 ? t : 120.0;
+    float bb = dot(ro.xz, rd.xz), aa = max(dot(rd.xz, rd.xz), 1e-5), dd = bb * bb - aa * (dot(ro.xz, ro.xz) - 33.0), t = -1.0;
+    if (dd > 0.0) t = hzMarch(s, ro, rd, max((-bb - sqrt(dd)) / aa, 0.1), max((-bb + sqrt(dd)) / aa, 0.1), 34, 1.0);
+    float ts = rd.y < 0.02 ? max((ro.y - 1.9) / max(-rd.y, 1e-3), 0.1) : 1e4, te = rd.y < -0.002 ? min((ro.y + 1.0) / -rd.y, 125.0) : 125.0; if (ro.y < 1.9) ts = 0.3;
+    if (t > 0.0) te = min(te, t);
+    if (ts < te) {                                                                         // the sea alone: steps that lengthen, then a secant
+        float a = ts, da = ro.y + rd.y * a - s.h((ro + rd * a).xz), gr = pow(te / ts, 1.0 / 20.0);
+        for (int i = 0; i < 20; i++) {
+            float b2 = a * gr + 0.02, db = ro.y + rd.y * b2 - s.h((ro + rd * b2).xz);
+            if (db < 0.0) { for (int k = 0; k < 3; k++) { float m = a + (b2 - a) * da / max(da - db, 1e-4), dm = ro.y + rd.y * m - s.h((ro + rd * m).xz); if (dm > 0.0) { a = m; da = dm; } else { b2 = m; db = dm; } } float hit = a + (b2 - a) * da / max(da - db, 1e-4); if (t < 0.0 || hit < t) t = hit; break; }
+            a = b2; da = db; if (a > te) break;
+        }
+    }
+    float far = t > 0.0 ? t : 120.0;
     if (t > 0.0) {
-        float3 x = ro + rd * t; bool sea = s.tower(x) > 0.02 + 0.001 * t;
+        float3 x = ro + rd * t; bool sea = s.tower(x) > 0.03 + 0.002 * t;
         float e = 0.02 + 0.004 * t; float3 n;
         if (sea) { float h0 = s.h(x.xz); n = normalize(float3(h0 - s.h(x.xz + float2(e, 0.0)), e, h0 - s.h(x.xz + float2(0.0, e)))); float2 r = x.xz * 1.9; n = normalize(n + 0.10 * exp(-t * 0.03) * float3(vnoise2(r + u.time * 0.6) - 0.5, 0.0, vnoise2(r + 9.0 - u.time * 0.5) - 0.5)); }
         else n = hzNormal(s, x, 0.01);
@@ -435,11 +447,11 @@ fragment float4 fs_giant(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     else { ro = float3(-15.0, 9.5, -34.0 + 0.2 * b); ta = float3(2.0, 18.0, 12.0); }
     ro += float3(10.0 * u.mouse.x, 8.0 * max(u.mouse.y, -0.05) + jolt * sin(u.time * 90.0), 0.0);
     float3 rd = camRay(uv, ro, ta, 0.012 * dip * sin(u.time * 70.0), cut > 0.5 && cut < 1.5 ? 0.85 : 1.25), l = normalize(float3(-0.70, 0.46, 0.38)), sky = clSky(rd.y, 1.0), col = sky;
-    float tf = rd.y < 0.0 ? -ro.y / rd.y : 1e4, t = hzMarch(s, ro, rd, 0.1, min(tf, 150.0), 96, 1.0); bool fl = t < 0.0 && tf < 300.0; if (fl) t = tf;
+    float tf = rd.y < 0.0 ? -ro.y / rd.y : 1e4, t = hzMarch(s, ro, rd, 0.1, min(tf, 140.0), 84, 1.0); bool fl = t < 0.0 && tf < 300.0; if (fl) t = tf;
     if (t > 0.0) {
         float3 x = ro + rd * t; fl = fl || x.y < 0.02 + 0.0012 * t; float3 n = fl ? float3(0.0, 1.0, 0.0) : hzNormal(s, x, 0.012 + 0.0006 * t);
         bool it = !fl && abs(x.x) < 7.4 && abs(x.z - s.hip.x) < 11.0 && s.body(x) < 0.08 + 0.002 * t;
-        float sh = hzShadow(s, x + n * 0.06, l, 0.12, it ? 14.0 : 60.0, 22, 14.0), ao = hzOcc(s, x, n, it ? 0.9 : 0.5);
+        float sh = hzShadow(s, x + n * 0.06, l, 0.12, it ? 14.0 : 60.0, 14, 14.0), ao = hzOcc(s, x, n, it ? 0.9 : 0.5);
         float3 base = it ? INK * 2.7 * (0.8 + 0.5 * vnoise(x * float3(0.8, 0.5, 0.8))) : fl ? float3(0.22, 0.214, 0.20) : float3(0.40, 0.389, 0.36);
         if (!it && !fl) { float2 w = float2(abs(n.x) > 0.5 ? x.z + s.ride : x.x, x.y) * float2(2.2, 2.0), q = abs(fract(w) - 0.5); if (n.y < 0.5 && q.x < 0.24 && q.y < 0.27) base *= 0.35; }
         col = clLit(base, n, l, sh, ao, 1.0);
@@ -447,7 +459,7 @@ fragment float4 fs_giant(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         if (it && abs(hd.x) < 1.15 && abs(hd.y) < 0.17 && hd.z > -0.12) col = RED * 3.2;
         if (it) col += float3(0.05) * pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
         for (int i = 0; i < 2 && !it; i++) { float r = length(x.xz - s.at[i]), w = r - s.shock[i]; col += float3(0.30, 0.29, 0.27) * exp(-w * w * 0.14) * exp(-s.shock[i] * 0.06) * step(0.1, s.shock[i]); }   // dust
-        col = mix(sky, col, exp(-pow(t * 0.0078, 1.9)));
+        col = mix(sky, col, exp(-pow(t * 0.0098, 2.1)));
     }
     return epOut(col);
 }

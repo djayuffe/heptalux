@@ -147,7 +147,7 @@ fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
         float3 w = (ro - f0.xyz) / f0.w, y = cross(f1.xyz, f2.xyz), lo = float3(dot(w, f2.xyz), dot(w, y), dot(w, f1.xyz)), ld = float3(dot(rd, f2.xyz), dot(rd, y), dot(rd, f1.xyz));
         float b = dot(w, rd), q = sqrt(max(b * b - dot(w, w) + 1.05, 0.0)), tt = max(-b - q, 0.0), te = -b + q;
         Bloom bl = gardenLife(f1.w);
-        for (int j = 0; j < 11 && tt < te; j++) {
+        for (int j = 0; j < 10 && tt < te; j++) {
             float2 d = gardenFlower(lo + ld * tt, bl);
             if (d.x < 0.014) { th = tt * f0.w; id = d.y; hp = lo + ld * tt; break; }
             tt += max(d.x * 0.88, 0.028);
@@ -185,10 +185,10 @@ fragment float4 fs_garden(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     // the thread and the page of midnight, marched with steps that shrink towards the knot
     float dk = qb * qb - dot(ro, ro) + 2.7 * 2.7, t = dk > 0.0 ? max(-qb - sqrt(dk), 0.0) : 1.0, end = dk > 0.0 ? min(-qb + sqrt(dk), th) : 0.0, tl = t, clear = 1.0, last = 0.0, cc = cos(clock * TAU), cs = sin(clock * TAU);
     float3 light = float3(0.0);
-    for (int i = 0; i < 30 && t < end; i++) {
+    for (int i = 0; i < 26 && t < end; i++) {
         float3 x = ro + rd * t;
         float2 f = gardenField(x, k);
-        float d = gardenThread(x, f), st = clamp(d * 0.66, 0.020, 0.32), g = f.y * cc - f.x * cs;      // the field turned back by the clock: midnight is its positive real axis
+        float d = gardenThread(x, f), st = clamp(d * 0.70, 0.024, 0.36), g = f.y * cc - f.x * cs;      // the field turned back by the clock: midnight is its positive real axis
         light += (float3(1.0, 0.55, 0.16) * 0.00075 / (d * d + 0.00030) + float3(0.9, 0.15, 0.5) * 0.0022 / (d + 0.05) * smoothstep(0.7, 0.0, d)) * min(st, end - t) * (3.2 + 4.0 * u.kick);
         if (i > 0 && (g > 0.0) != (last > 0.0) && f.x * cc + f.y * cs > 0.0) {   // a page lies between the two samples
             float tc = mix(tl, t, last / (last - g));

@@ -4,7 +4,7 @@ Fifty-two beat-synced Metal effects, each with its own synthesised tune. The 30:
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-88](docs/preview.jpg)
+![Scenes 1-98](docs/preview.jpg)
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Alternatively, the build script can launch the app directly:
 ```sh
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
-    ./build.sh run --scene 80 --window   # start the eight colossal scenes
+    ./build.sh run --scene 88 --window   # start the ten great works
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 ```
@@ -123,7 +123,17 @@ The show contains flashing imagery and rapidly changing scenes.
 | 85 | Bell | A bell the size of a hill over the clouds; every stroke leaves as a ring | 92, F minor, bells |
 | 86 | Black Sun | An eclipse over a stair full of people; at the drop it is dark and the fires are lit | 116, A minor, a long wait |
 | 87 | Giant | It walks through a city, a foot on every other beat | 96, C sharp minor, heavy |
-| 88 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 88 | Archive | A shaft without a floor, walled with drawers; they open on the beat | 104, F sharp minor, dusty |
+| 89 | Engine | Four pairs of wheels on a true crank train, one turn every two beats | 144, A minor, steam |
+| 90 | Launch | A liner's bow comes out of the fog and goes on coming | 84, D minor, a horn |
+| 91 | Stairwell | One stair wound round nothing; everyone goes down it, a step a beat | 132 in 3/4, G minor, falling bells |
+| 92 | Mills | A plain of windmills turning together, gusts crossing the field with the kick | 98, E major, wide |
+| 93 | Press | An endless web of paper over exact rollers, printed by length | 138, B minor, mechanical |
+| 94 | Umbrellas | Rain on a crowd in black; they open in a wave, one is red | 92, A minor, rain |
+| 95 | Card Stunt | A stadium where every seat holds a card and together they are a screen | 124, C minor, stands and drums |
+| 96 | Thunder | Poles across an empty plain; every snare is a stroke, and all the light there is | 76, E minor, half-time |
+| 97 | Sentence | A city whose streets are the gaps between letters; climb and it can be read | 112, D major, a climb |
+| 98 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## AHX modules
 Scenes 72-79 play real AHX (THX) modules, `Modules/*.ahx`: four channels, no samples, no effects added. They open in AHX or
@@ -132,15 +142,15 @@ contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's w
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, and F1 to F8 80-87. The [ key jumps to Last Raster (88). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. The [ key jumps to Last Raster (98). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
 The [ten new tracks](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-87 in Soundtrack/
-    ./tools/export.sh build/album 1 88   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-97 in Soundtrack/
+    ./tools/export.sh build/album 1 98   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -210,7 +220,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 88.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 98.
 
 ## Copyright and permissions
 

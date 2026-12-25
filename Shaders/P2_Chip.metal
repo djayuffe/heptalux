@@ -178,14 +178,14 @@ fragment float4 fs_snakes(VOut in [[stage_in]], constant U& u [[buffer(0)]], CHI
     float ground = -1.35, best = rd.y < 0.0 ? (ground - ro.y) / rd.y : 1e4, floorT = best, occ = 1.0;
     float3 F = best < 1e3 ? ro + rd * best : float3(0.0), nc = float3(0.0);
     float shade = 1.0, nr = 1.0; int who = -1;
-    float4 B[56];
-    for (int v = 0; v < 4; v++) for (int k = 0; k < 14; k++) {
-        float fv = float(v), a = fv * TAU / 4.0, late = 0.062 * float(k), t = u.st - late;
-        int id = v * 14 + k;
+    float4 B[40];
+    for (int v = 0; v < 4; v++) for (int k = 0; k < 10; k++) {
+        float fv = float(v), a = fv * TAU / 4.0, late = 0.084 * float(k), t = u.st - late;
+        int id = v * 10 + k;
         if (t < 0.0) { B[id] = float4(0.0, -99.0, 0.0, 0.01); continue; }
         float4 f = c.info(v, t);
         float b = (u.beat - late * u.bpm / 60.0) * 0.42, lift = f.x > 1.0 ? clamp(log2(f.x / (v == 0 ? 90.0 : v == 3 ? 200.0 : 350.0)), -1.0, 1.0) : 0.0;
-        float R = 2.0 + 0.6 * sin(b * 1.7 + a), th = b * (1.0 + 0.12 * fv) + a, r = (0.13 + 0.50 * sqrt(f.y)) * (1.0 - 0.030 * float(k));
+        float R = 2.0 + 0.6 * sin(b * 1.7 + a), th = b * (1.0 + 0.12 * fv) + a, r = (0.13 + 0.50 * sqrt(f.y)) * (1.0 - 0.042 * float(k));
         float3 q = float3(R * cos(th), max(0.55 + 0.80 * lift + 0.55 * sin(b * 2.3 + a * 2.0), ground + r), R * sin(th));
         B[id] = float4(q, r);
         float3 o = ro - q; float bb = dot(o, rd), dd = bb * bb - dot(o, o) + r * r;
@@ -194,13 +194,13 @@ fragment float4 fs_snakes(VOut in [[stage_in]], constant U& u [[buffer(0)]], CHI
     float3 back = mix(float3(0.50, 0.485, 0.445), float3(0.30, 0.297, 0.285), smoothstep(-0.1, 0.8, rd.y)), col = back;
     if (who >= 0 || floorT < 1e3) {
         float3 x = ro + rd * best, n = who >= 0 ? (x - nc) / nr : float3(0.0, 1.0, 0.0);
-        for (int i = 0; i < 56; i++) {                                                         // exact shadows, exact occlusion, from every ball
+        for (int i = 0; i < 40; i++) {                                                         // exact shadows, exact occlusion, from every ball
             if (i == who) continue;
             float3 o = B[i].xyz - x; float r = B[i].w, along = dot(o, l), d2 = dot(o, o);
             if (along > 0.0) shade = min(shade, smoothstep(0.88, 1.10, sqrt(max(d2 - along * along, 0.0)) / r));
             occ *= 1.0 - max(dot(n, o), 0.0) / sqrt(d2) * r * r / d2 * 0.9;
         }
-        int v = who / 14;
+        int v = who / 10;
         float3 base = who < 0 ? float3(0.36, 0.35, 0.325) : v == 0 ? INK * 2.4 : v == 1 ? PAPER : v == 2 ? HZ_BLUE : ASH * 1.5;
         if (who >= 0) occ *= 0.60 + 0.40 * smoothstep(ground, ground + 1.2, x.y);
         col = base * (float3(1.75, 1.70, 1.58) * max(dot(n, l), 0.0) * shade + float3(0.27, 0.275, 0.275) * (0.60 + 0.40 * n.y) * max(occ, 0.0));
