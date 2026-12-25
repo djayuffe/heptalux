@@ -2,7 +2,7 @@
 
 HEPTALUX is a native macOS application. The host in `Sources/main.m` creates
 the window, loads and compiles the Metal shaders, drives the frame graph and
-handles input. The live show contains 80 numbered scenes; the scene table and
+handles input. The live show contains 88 numbered scenes; the scene table and
 timing are shared with the synthesizer through `Sources/Synth.h`.
 
 ## Frame and audio flow

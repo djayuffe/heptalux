@@ -87,7 +87,7 @@ static float3 wideGamut(float3 c) {
 }
 // Ink separation. 0: the colour is physics and stays; 1 red, 2 ochre, 3 blue: warm (for blue: cool) light prints as that
 // one ink and all else as neutral; 4: neutral only; 5: the scene mixes its own inks. Brightness is never changed.
-constant uchar INKS[80] = { 2, 1, 3, 1, 0, 1, 1, 2, 1, 3, 0, 1, 3, 1, 0, 3, 1, 4, 1, 2, 2, 0, 2, 3, 1, 0, 1, 4, 1, 1, 2, 2, 2, 0, 1, 2, 1, 0, 2, 2, 0, 2, 2, 1, 4, 1, 3, 1, 1, 3, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1 };
+constant uchar INKS[88] = { 2, 1, 3, 1, 0, 1, 1, 2, 1, 3, 0, 1, 3, 1, 0, 3, 1, 4, 1, 2, 2, 0, 2, 3, 1, 0, 1, 4, 1, 1, 2, 2, 2, 0, 1, 2, 1, 0, 2, 2, 0, 2, 2, 1, 4, 1, 3, 1, 1, 3, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1 };
 static float3 inkPrint(float3 c, int k) {
     float g = dot(c, float3(0.2627, 0.6780, 0.0593)), m = max(max(c.x, max(c.y, c.z)), 1e-5);
     if (k == 0) return mix(float3(g), c, 0.88);
@@ -107,7 +107,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float cy = (uv.y - 0.5) / open;
     float mask = smoothstep(0.5, 0.497, abs(cy));
     uv.y = cy + 0.5;
-    float dry = u.scene > 50.5 && u.scene < 78.5 ? 1.0 : 0.0;           // scenes 52-79 are printed, not projected: no glow, no lens, no punch
+    float dry = u.scene > 50.5 && u.scene < 86.5 ? 1.0 : 0.0;           // scenes 52-87 are printed, not projected: no glow, no lens, no punch
     uv = 0.5 + (uv - 0.5) * (1.0 - 0.008 * u.kick * (1.0 - dry));
     float2 c = uv - 0.5;
     float r2 = dot(c, c);
@@ -126,7 +126,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float3 bl = bloom.sample(smp, uv).xyz;
     col += bl * mix(0.085 + 0.02 * u.kick, 0.018, dry);
     col *= 1.0 - mix(0.55, 0.30, dry) * r2;
-    col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(u.scene + 0.5), 0, 79)]));
+    col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(u.scene + 0.5), 0, 87)]));
     float grey = dot(col, float3(0.2627, 0.6780, 0.0593));
     col *= pow(max(grey, 1e-4) / 0.20, mix(0.12, 0.22, dry));                // a harder paper: real blacks, real whites
     col *= mask * (1.0 + u.trans * 5.0);

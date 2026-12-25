@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, seventy-two tunes and eight AHX modules. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, eighty tunes and eight AHX modules. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include "Modules.h"
@@ -579,7 +579,63 @@ static const Tune T[HX_SCENES] = {
 {750.0*1/6,4,16,0,1},
 /* 79 SLOW SOUND: AHX module, D major. Only the clock is used here, the notes are in tools/make-ahx.py */
 {750.0*1/8,4,12,0,1},
-/* 80 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 80 PROCESSION · D minor, a march, drums first */
+{108,4,16,5,2, {{0,MIN},{-4,MAJ},{-2,MAJ},{0,MIN}},
+ {S4(0,4,8,12),S2(4,12)|S1(14),S4(2,6,10,14)|S1(15),0,S4(2,3,6,7)|S4(10,11,14,15)}, {1,.95f,.22f,0,.62f}, 40,5.5f,
+ B_REESE,{0,H,H,0, 0,H,H,H, 0,H,H,0, 0,H,-2,H}, 200,800,.32f,.50f,
+ A_NONE,24,0,0,
+ L_SUPER,64,{12,H,H,H,H,H,14,H, 15,H,H,H,12,H,H,H, 8,H,H,H,H,H,10,H, 12,H,H,H,15,H,H,H, 14,H,H,H,H,H,12,H, 10,H,H,H,14,H,17,H, 19,H,H,H,17,H,15,H, 14,H,H,H,H,H,H,H},.145f,
+ .24f,.05f,.75f,.45f,1.0f,.85f,{0,1,2,0,0,2,0,4}},
+/* 81 VIADUCT · E minor, wheels on rails */
+{136,4,18,-5,1, {{0,MIN},{3,MAJ},{-2,MAJ},{5,MIN}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S2(2,10),S4(1,3,9,11)|S2(6,14)}, {1,.70f,.38f,.40f,.52f}, 45,7.5f,
+ B_REESE,{0,0,R,0, 0,R,0,0, 0,0,R,0, 7,R,10,12}, 230,1300,.34f,.46f,
+ A_PLUCK,24,S4(0,2,3,6)|S4(8,10,11,14),.11f,
+ L_SUPER,32,{12,H,H,H,H,H,15,H, 14,H,H,H,10,H,H,H, 14,H,H,H,17,H,14,H, 12,H,H,H,8,H,12,H},.125f,
+ .19f,.055f,.75f,.52f,1.0f,.65f,{0,2,1,4,2,0,2,4}},
+/* 82 LIGHTHOUSE · B minor, the sea has the tempo */
+{72,4,10,2,2, {{0,MIN},{-4,MA7},{5,MI7},{-2,SUS}},
+ {S1(0),S1(8),S2(6,14),0,S2(3,11)}, {1,.42f,.18f,0,.30f}, 34,3.6f,
+ B_SUB,{0,H,H,H, H,H,H,H, H,H,R,R, 7,H,H,H}, 240,0,.60f,.52f,
+ A_BELL,24,S1(0)|S1(10),.10f,
+ L_SOFT,40,{12,H,H,H,H,H,19,H, H,H,17,H,14,H,H,H, 15,H,H,H,12,H,H,H, 10,H,14,H,H,H,H,H, 12,H,H,H,H,H,H,H},.23f,
+ .30f,.045f,1.0f,.66f,1.4f,1.0f,{0,2,2,0,4,0,0,1}},
+/* 83 TWO CITIES · C minor, everything leans on beat 29 */
+{128,4,16,3,2, {{0,MIN},{1,MAJ},{-2,MIN},{0,MIN}},
+ {S4(0,4,8,12),S2(4,12),ALL16,S4(2,6,10,14),S4(3,7,11,15)}, {1,.86f,.30f,.44f,.50f}, 44,7,
+ B_ACID,{0,0,R,0, 12,0,0,R, 0,0,1,0, R,0,12,13}, 200,1900,.20f,.48f,
+ A_STAB,24,S1(0)|S1(6),.12f,
+ L_SUPER,32,{12,H,H,H,13,H,12,H, 7,H,H,H,H,H,H,H, 13,H,H,H,17,H,13,H, 12,H,H,H,H,H,8,H},.13f,
+ .17f,.075f,.75f,.46f,.8f,.50f,{0,2,1,2,4,0,2,4}},
+/* 84 PENDULUM · G major to E minor, phases like the balls */
+{112,4,16,-2,2, {{0,MA7},{-3,MI7},{5,MA7},{2,MI7}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14),0,S4(0,5,10,15)}, {.95f,.42f,.24f,0,.46f}, 41,6,
+ B_SUB,{0,H,H,R, 7,H,R,0, H,H,R,12, H,R,7,H}, 300,0,.54f,.46f,
+ A_BELL,36,S4(0,3,6,9)|S2(12,15),.13f,
+ L_BELL,48,{16,H,H,H,19,H, H,H,14,H,H,H, 12,H,H,H,16,H, H,H,11,H,H,H, 14,H,H,H,18,H, H,H,21,H,H,H, 19,H,H,H,14,H, H,H,16,H,H,H},.21f,
+ .23f,.05f,.75f,.62f,1.3f,.90f,{0,4,2,0,2,0,0,1}},
+/* 85 BELL · F minor, a bar is one stroke */
+{92,4,12,-4,1, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,SUS}},
+ {S1(0),S1(8),S4(4,6,12,14),0,S2(10,15)}, {1,.75f,.22f,0,.42f}, 35,3.4f,
+ B_REESE,{0,H,H,H, H,H,H,H, 0,H,H,H, H,H,7,H}, 190,700,.30f,.50f,
+ A_BELL,12,S2(0,8),.20f,
+ L_BELL,48,{12,H,H,H,19,H,H,H, 8,H,H,H,15,H,H,H, 10,H,H,H,19,H,H,H, 10,H,H,H,17,H,H,H, 24,H,H,H,19,H,15,H, 20,H,H,H,15,H,12,H},.26f,
+ .28f,.05f,1.5f,.60f,1.4f,1.0f,{0,2,3,0,4,1,0,0}},
+/* 86 BLACK SUN · A minor, half the tune is waiting */
+{116,4,16,0,2, {{0,MIN},{-4,MAJ},{5,MIN},{-5,MAJ}},
+ {S2(0,10),S1(8),EIGHTHS,S1(14),S4(2,5,11,13)}, {1,1,.24f,.34f,.60f}, 37,4.6f,
+ B_REESE,{0,H,H,H, 0,H,R,0, H,H,H,H, 7,H,8,H}, 200,1200,.36f,.52f,
+ A_PLUCK,24,S4(0,3,6,10)|S1(13),.10f,
+ L_SUPER,32,{12,H,H,H,H,H,H,H, 8,H,H,H,12,H,15,H, 17,H,H,H,H,H,12,H, 16,H,H,H,H,H,11,H},.145f,
+ .25f,.055f,.75f,.55f,1.1f,.95f,{0,4,2,8,2,0,4,4}},
+/* 87 GIANT · C sharp minor, each kick is a foot */
+{96,4,16,4,2, {{0,MIN},{1,MAJ},{-4,MAJ},{-2,MAJ}},
+ {S2(0,8),S2(4,12),S4(2,6,10,14),S1(14),S2(7,15)}, {1,.90f,.26f,.36f,.50f}, 33,3.2f,
+ B_REESE,{0,H,H,H, R,R,0,H, 0,H,H,H, R,0,12,R}, 170,1500,.40f,.54f,
+ A_STAB,12,S2(3,11),.11f,
+ L_SUPER,32,{12,H,H,H,13,H,H,H, 8,H,H,H,H,H,7,H, 15,H,H,H,13,H,12,H, 10,H,H,H,14,H,17,H},.14f,
+ .20f,.06f,.75f,.48f,.9f,.80f,{0,2,2,4,4,0,4,2}},
+/* 88 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -589,12 +645,15 @@ static const Tune T[HX_SCENES] = {
  .10f,.08f,.75f,.45f,.8f,.3f, {0,2,1,2,8,0,0,4}},
 };
 /* loudness trims, measured */
+/* the AHX scenes have no row in the per-scene timbre tables */
+#define STUDY(k) ((k) < HX_CHIP ? (k) - HX_STUDIES : (k) - HX_COLOSSAL + HX_CHIP - HX_STUDIES)
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
     0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.78f, 0.78f, 0.89f, 0.86f,
     0.94f, 0.62f, 0.65f, 0.85f, 0.87f, 0.80f, 0.93f, 0.71f, 0.65f, 0.74f,
     0.89f, 0.86f, 0.81f, 0.96f, 0.84f, 0.79f, 0.94f, 0.98f, 0.77f, 0.78f,
     0.58f, 0.74f, 0.63f, 0.87f, 0.68f, 0.79f, 0.71f, 0.81f, 0.93f, 0.69f,
-    1.00f, 0.92f, 0.86f, 0.88f, 1.02f, 1.06f, 0.84f, 1.21f, 0.84f};
+    1.00f, 0.92f, 0.86f, 0.88f, 1.02f, 1.06f, 0.84f, 1.21f,
+    0.66f, 0.76f, 0.62f, 0.77f, 0.62f, 0.60f, 0.65f, 0.73f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
@@ -673,7 +732,7 @@ static void sync_at(int k, double in, HXSync *o) {
     o->lead = (float)exp(-a * spb * 3.0);
     int ln = n > R ? n : 12;
     o->note = (float)fmin(fmax(ln / 24.0, 0.0), 1.0);
-    const Module *m = k >= HX_CHIP && k < HX_SCENES - 1 ? mod_get(k - HX_CHIP) : 0;
+    const Module *m = k >= HX_CHIP && k < HX_COLOSSAL ? mod_get(k - HX_CHIP) : 0;
     if (m) {                                                  /* the picture hears the module's own pattern data */
         int note = 0;
         o->kick = (float)exp(-mod_since(m, in, MI_KICK, MI_KICK, 0) * 9.0);
@@ -794,7 +853,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         double in = now - start;
         const Tune *s = &T[k];
-        if (k >= HX_CHIP && k < HX_SCENES - 1) {              /* four voices of AHX and nothing else: no reverb, no echo */
+        if (k >= HX_CHIP && k < HX_COLOSSAL) {              /* four voices of AHX and nothing else: no reverb, no echo */
             if (S.chip != k) {
                 S.chip = k;
                 memset(S.eL, 0, sizeof S.eL); memset(S.eR, 0, sizeof S.eR); memset(S.cb, 0, sizeof S.cb); memset(S.ap, 0, sizeof S.ap);
@@ -835,10 +894,11 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         if ((q = since(s, s->drum[OPEN], OPEN, b) * spb) < 0.4) drums += hpn * (float)exp(-q * 16.0) * 0.10f * s->drumLv[OPEN];
         if ((q = since(s, s->drum[PERC], PERC, b) * spb) < 0.5) {   /* struck metal / wood */
-            static const float strike[HX_CHIP-HX_STUDIES] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
+            static const float strike[HX_CHIP-HX_STUDIES+HX_SCENES-1-HX_COLOSSAL] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
                                                                   440, 698, 587, 523, 784, 494, 659, 1047, 622, 740,
-                                                                  294, 196, 185, 659, 880, 175, 392, 494, 466, 587};
-            double f = k >= HX_STUDIES && k < HX_SCENES-1 ? strike[k-HX_STUDIES] :
+                                                                  294, 196, 185, 659, 880, 175, 392, 494, 466, 587,
+                                                                  294, 659, 247, 523, 784, 175, 440, 139};
+            double f = k >= HX_STUDIES && k < HX_SCENES-1 ? strike[STUDY(k)] :
                        k == 1 || k == 14 ? 411.0 : k == 7 ? 830.0 : 620.0;
             float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 || k == 14 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
             drums += v; verb += v * 0.6f;
@@ -922,10 +982,11 @@ void hx_render(int frames, float *Lo, float *Ro) {
                 if (k >= HX_STUDIES && k < HX_SCENES - 1) {
                     // Each study has a distinct overtone and stereo answer.
                     // In the middle phrase it steps out from behind the melody.
-                    static const float ratios[HX_CHIP-HX_STUDIES] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
+                    static const float ratios[HX_CHIP-HX_STUDIES+HX_SCENES-1-HX_COLOSSAL] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
                                                                        2, 3, 2, 4, 3.01f, 2, 3, 4, 2.01f, 2,
-                                                                       2, 2, 3, 2, 3.01f, 2, 2.01f, 4, 3, 2};
-                    double partial = ratios[k-HX_STUDIES];
+                                                                       2, 2, 3, 2, 3.01f, 2, 2.01f, 4, 3, 2,
+                                                                       2, 2, 2.01f, 3, 3, 2.76f, 2, 1.5f};
+                    double partial = ratios[STUDY(k)];
                     double phase = TAU * adv(&S.leadM, tgt * partial);
                     double arc = sin(0.5 * TAU * b / (s->bars * s->beats));
                     double bell = sin(phase + 0.38 * sin(phase * 0.5)) * exp(-sec * 4);

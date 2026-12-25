@@ -8,7 +8,8 @@ extern "C" {
 #define HX_HOUSE 51    /* zero-based first house scene */
 #define HX_EPIC 61     /* zero-based first monumental scene */
 #define HX_CHIP 71     /* zero-based first scene that plays an AHX module */
-#define HX_SCENES 80
+#define HX_COLOSSAL 79  /* zero-based first colossal scene; the AHX scenes end here */
+#define HX_SCENES 88
 #define HX_HIST 128          /* sync history length */
 #define HX_HIST_RATE 40.0    /* entries per second  */
 

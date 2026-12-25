@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.2.0
+- Eight colossal scenes, 80-87, in ink and paper: Procession, Viaduct, Lighthouse, Two Cities, Pendulum, Bell, Black Sun, Giant. Each with its own tune and MP3. Keys F1 to F8. Last Raster is now 88
+
 ## 10.1.0
 - New art direction for the whole show: ink, ash and paper with one accent per scene (red, ochre, Klein blue or none), matte materials, hard light, no neon
 - Scenes 72-79 redrawn from scratch; 52-71 recoloured and relit

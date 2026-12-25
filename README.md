@@ -4,7 +4,7 @@ Fifty-two beat-synced Metal effects, each with its own synthesised tune. The 30:
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-80](docs/preview.jpg)
+![Scenes 1-88](docs/preview.jpg)
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Alternatively, the build script can launch the app directly:
 ```sh
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
-    ./build.sh run --scene 72 --window   # start the eight AHX scenes
+    ./build.sh run --scene 80 --window   # start the eight colossal scenes
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 ```
@@ -115,7 +115,15 @@ The show contains flashing imagery and rapidly changing scenes.
 | 77 | Minterms | All 256 blitter logic functions on one wall, and the wall again inside each of them | AHX, 132, A phrygian |
 | 78 | Tracker | The module's own pattern as an avenue: real notes, instruments and commands | AHX, 125, A minor |
 | 79 | Slow Sound | The four voices stand in a black mirror and spread their true waveforms as rings | AHX, 94, D major |
-| 80 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 80 | Procession | An army without an end walks in step towards one gate; feet on the beat, banners in red | 108, D minor, march |
+| 81 | Viaduct | Bridges over nothing, tier under tier into the fog; black trains cross every eight beats | 136, E minor, rails |
+| 82 | Lighthouse | Night, a heavy sea and one beam that crosses the eye every eighth beat | 72, B minor, slow swell |
+| 83 | Two Cities | The upper city is the exact mould of the lower; they part, and close completely on the drop | 128, C minor, acid weight |
+| 84 | Pendulum | Fifteen iron balls, each one swing faster in 64 beats, hung as long as physics needs | 112, G major, phasing bells |
+| 85 | Bell | A bell the size of a hill over the clouds; every stroke leaves as a ring | 92, F minor, bells |
+| 86 | Black Sun | An eclipse over a stair full of people; at the drop it is dark and the fires are lit | 116, A minor, a long wait |
+| 87 | Giant | It walks through a city, a foot on every other beat | 96, C sharp minor, heavy |
+| 88 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## AHX modules
 Scenes 72-79 play real AHX (THX) modules, `Modules/*.ahx`: four channels, no samples, no effects added. They open in AHX or
@@ -124,15 +132,15 @@ contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's w
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, and Option+Control+Shift+1 to 8 72-79. The [ key jumps to Last Raster (80). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, and F1 to F8 80-87. The [ key jumps to Last Raster (88). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
 The [ten new tracks](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-79 in Soundtrack/
-    ./tools/export.sh build/album 1 80   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-87 in Soundtrack/
+    ./tools/export.sh build/album 1 88   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -202,7 +210,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 80.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 88.
 
 ## Copyright and permissions
 
