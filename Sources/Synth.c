@@ -1,4 +1,4 @@
-/* HEPTALUX synth: one engine, sixty-two tunes. Each scene is a row of data with its
+/* HEPTALUX synth: one engine, seventy-two tunes. Each scene is a row of data with its
    own tempo, meter, key, chords, patterns and timbres. Lock-free towards the UI. */
 #include "Synth.h"
 #include <math.h>
@@ -490,7 +490,79 @@ static const Tune T[HX_SCENES] = {
  A_PLUCK,36,S4(0,2,5,7)|S4(8,10,13,15),.125f,
  L_SUPER,32,{12,H,H,14,16,H,H,H, 19,H,16,H,14,H,H,H, 17,H,H,16,14,H,H,H, 14,H,16,H,19,H,21,H},.125f,
  .19f,.07f,.75f,.55f,1.1f,.60f,{2,6,4,6,8,2,0,4}},
-/* 62 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 62 NAVE · D minor, full organ, a slow procession */
+{88,4,12,5,1, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,SUS}},
+ {S2(0,8),S1(12),S4(4,6,12,14),0,S2(7,15)}, {.95f,.55f,.24f,0,.34f}, 40,5,
+ B_REESE,{0,H,H,H, H,H,H,H, 0,H,H,H, 7,H,12,H}, 260,700,.30f,.46f,
+ A_BELL,24,S4(0,4,8,12)|S2(6,14),.10f,
+ L_SOFT,32,{12,H,H,H,15,H,14,H, 12,H,H,H,8,H,H,H, 10,H,H,H,15,H,19,H, 17,H,H,14,17,H,H,H},.21f,
+ .30f,.06f,.75f,.62f,1.3f,1.0f,{0,3,2,0,4,0,2,1}},
+/* 63 MONOLITHS · C minor, half-time, drums the size of the stones */
+{100,4,16,3,2, {{0,MIN},{-4,MAJ},{-2,MAJ},{0,MIN}},
+ {S2(0,10),S1(8),EIGHTHS,S1(14),S4(3,6,11,13)}, {1,1,.26f,.36f,.55f}, 36,4.5f,
+ B_REESE,{0,H,H,H, H,H,R,0, H,H,H,H, 3,H,-2,H}, 200,900,.34f,.50f,
+ A_PLUCK,24,S4(0,3,6,8)|S2(11,14),.10f,
+ L_SUPER,32,{12,H,H,H,H,H,7,H, 15,H,H,H,14,H,12,H, 8,H,H,H,12,H,15,H, 14,H,H,H,10,H,14,H},.13f,
+ .22f,.055f,.75f,.55f,1.1f,.75f,{0,2,3,4,5,0,2,4}},
+/* 64 LEVIATHAN · F sharp minor, a slow heart under whale song */
+{84,4,12,-3,1, {{0,MI7},{-4,MA7},{5,MI7},{3,MA7}},
+ {S2(0,3),S1(8),S4(2,6,10,14),S1(15),S2(7,11)}, {1,.52f,.26f,.32f,.38f}, 37,5.5f,
+ B_SUB,{0,H,H,0, H,H,H,H, R,R,7,H, H,H,12,H}, 280,0,.58f,.50f,
+ A_BELL,36,S4(1,4,9,12),.085f,
+ L_SOFT,48,{12,H,19,H,H,H,H,15, H,H,17,H,14,H,H,H, 24,H,H,22,H,19,H,H, 15,H,H,H,17,H,12,H, 14,H,H,19,H,H,H,H, 10,H,12,H,H,H,R,R},.23f,
+ .24f,.045f,.75f,.68f,1.4f,.95f,{0,2,1,4,3,0,1,0}},
+/* 65 BABEL · E minor, a climbing arpeggio that never arrives */
+{132,4,20,-5,1, {{0,MIN},{3,MAJ},{5,MIN},{7,MIN}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14)|S4(3,7,11,15),S4(2,6,10,14),S2(7,13)}, {1,.68f,.28f,.55f,.40f}, 47,8,
+ B_PULSE,{0,R,0,12, R,0,R,7, 0,R,0,12, R,7,10,12}, 260,1500,.36f,.45f,
+ A_PLUCK,36,ALL16,.125f,
+ L_SUPER,64,{12,H,14,H,15,H,17,H, 15,H,17,H,19,H,22,H, 17,H,19,H,20,H,24,H, 19,H,22,H,26,H,24,H,
+             12,H,H,H,19,H,H,H, 15,H,H,H,22,H,H,H, 17,H,H,H,24,H,H,H, 19,H,H,H,26,H,H,H},.115f,
+ .16f,.06f,.75f,.52f,1.0f,.60f,{1,4,2,4,6,1,0,4}},
+/* 66 INK MOUNTAIN · A minor pentatonic, plucked, mostly silence */
+{76,4,11,0,2, {{0,SUS},{-4,MA7},{3,SUS},{-2,SUS}},
+ {S1(0),S2(4,12),S2(6,14),0,S4(3,8,11,15)}, {.85f,.32f,.20f,0,.46f}, 41,5,
+ B_SUB,{0,H,H,H, H,H,R,R, 7,H,H,H, H,H,R,R}, 260,0,.55f,.42f,
+ A_BELL,24,S2(3,10),.07f,
+ L_BELL,44,{12,H,H,15,17,H,H,H, 19,H,17,15,12,H,H,H, 10,H,12,H,H,15,H,H, 7,H,H,10,12,H,H,H, 19,H,22,H,24,H,19,H, 17,H,12,H},.27f,
+ .19f,.04f,1.5f,.60f,1.4f,1.0f,{1,2,3,0,2,1,0,0}},
+/* 67 WORLDBREAK · F minor, half-time, everything at once */
+{140,4,20,-4,1, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,MAJ}},
+ {S2(0,6)|S1(10),S1(8),ALL16,S2(4,12),S4(3,7,13,15)}, {1,1,.30f,.42f,.50f}, 42,6,
+ B_REESE,{0,H,H,0, H,R,0,H, R,0,H,H, 0,H,3,7}, 220,2100,.42f,.52f,
+ A_STAB,24,S4(0,6,10,14),.085f,
+ L_SUPER,32,{12,H,H,H,15,H,H,H, 19,H,H,H,20,H,19,H, 15,H,H,H,19,H,H,H, 22,H,H,H,19,H,17,H},.135f,
+ .16f,.08f,.75f,.48f,.9f,.60f,{0,2,3,4,4,0,4,6}},
+/* 68 SILK · G minor, warm and slow-footed */
+{104,4,14,-2,1, {{0,MI7},{5,MI7},{-4,MA7},{-2,MAJ}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14)|S2(7,15),S2(6,14),S4(3,6,11,14)}, {.92f,.50f,.26f,.40f,.44f}, 43,6.5f,
+ B_SUB,{0,H,R,0, R,H,7,H, 0,H,R,12, R,10,7,H}, 320,0,.52f,.48f,
+ A_PLUCK,24,S4(1,4,7,10)|S1(13),.115f,
+ L_SOFT,32,{19,H,H,17,H,15,14,H, 17,H,H,H,12,H,H,H, 15,H,H,14,H,12,10,H, 14,H,17,H,H,H,R,R},.21f,
+ .20f,.05f,.75f,.60f,1.2f,.75f,{0,2,1,3,4,0,1,0}},
+/* 69 ASTROLABE · B minor in six, clockwork and choir */
+{108,6,12,2,1, {{0,MIN},{-4,MAJ},{5,MIN},{-2,MAJ}},
+ {S2(0,12),S2(8,20),S4(2,6,14,18)|S2(10,22),S1(22),S4(4,10,16,22)}, {1,.50f,.26f,.32f,.42f}, 42,6,
+ B_FM,{0,H,H,R, 7,H,R,12, H,R,7,H, 0,H,H,R, 7,H,R,12, H,10,7,H}, 420,900,.40f,.42f,
+ A_BELL,36,EIGHTHS&0x00FFFFFFu,.105f,
+ L_SUPER,48,{12,H,H,H,14,H, 15,H,H,H,19,H, 15,H,H,H,12,H, 8,H,12,H,15,H, 17,H,H,H,20,H, 19,H,H,H,17,H, 14,H,H,H,17,H, 22,H,H,H,H,H},.115f,
+ .24f,.055f,.50f,.60f,1.2f,.85f,{0,2,1,3,4,0,0,2}},
+/* 70 MANIFESTO · B flat minor, hard edges */
+{126,4,16,1,1, {{0,MIN},{0,MIN},{1,MAJ},{-2,MIN}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14)|S2(9,15),S2(2,10),S4(3,6,10,15)}, {1,.85f,.34f,.42f,.58f}, 50,9,
+ B_FM,{0,R,0,R, 0,12,R,0, R,0,R,1, 0,R,13,12}, 720,2300,.42f,.46f,
+ A_STAB,24,S2(3,6)|S1(11),.115f,
+ L_PULSE,32,{12,R,R,13,R,R,12,R, 7,R,8,R,R,12,R,R, 13,R,R,17,R,R,13,R, 12,H,10,R,8,R,7,R},.125f,
+ .08f,.09f,.75f,.42f,.7f,.32f,{0,0,2,2,1,0,1,4}},
+/* 71 TEN THOUSAND LANTERNS · D major, let go */
+{112,4,18,5,1, {{0,MAJ},{7,MAJ},{-3,MIN},{5,MA7}},
+ {S4(0,4,8,12),S2(4,12),S4(2,6,10,14)|S4(3,7,11,15),S4(2,6,10,14),S2(6,13)}, {.92f,.60f,.24f,.42f,.34f}, 45,7,
+ B_REESE,{0,H,H,0, H,R,0,H, 0,H,H,0, H,R,7,12}, 280,900,.32f,.44f,
+ A_BELL,36,S4(0,3,6,8)|S2(11,14),.115f,
+ L_SUPER,64,{16,H,H,H,14,H,16,H, 19,H,H,H,14,H,H,H, 16,H,H,H,12,H,16,H, 21,H,H,19,16,H,H,H,
+             16,H,H,H,19,H,24,H, 23,H,H,H,19,H,14,H, 21,H,H,H,24,H,21,H, 19,H,17,H,16,H,14,H},.13f,
+ .24f,.055f,.75f,.60f,1.2f,.85f,{4,6,4,8,8,2,0,2}},
+/* 72 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -503,7 +575,8 @@ static const Tune T[HX_SCENES] = {
 static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f, 0.86f, 0.79f, 0.85f, 0.92f, 0.61f, 0.87f, 0.84f, 0.81f, 0.88f,
     0.77f, 0.86f, 0.88f, 0.83f, 0.95f, 0.62f, 0.86f, 0.83f, 0.75f, 0.85f, 0.80f, 0.90f, 0.66f, 0.91f, 0.90f, 0.85f, 0.88f, 0.94f, 0.74f, 0.80f, 0.94f, 0.91f, 0.78f, 0.78f, 0.89f, 0.86f,
     0.94f, 0.62f, 0.65f, 0.85f, 0.87f, 0.80f, 0.93f, 0.71f, 0.65f, 0.74f,
-    0.89f, 0.86f, 0.81f, 0.96f, 0.84f, 0.79f, 0.94f, 0.98f, 0.77f, 0.78f, 0.84f};
+    0.89f, 0.86f, 0.81f, 0.96f, 0.84f, 0.79f, 0.94f, 0.98f, 0.77f, 0.78f,
+    0.58f, 0.74f, 0.63f, 0.87f, 0.68f, 0.79f, 0.71f, 0.81f, 0.93f, 0.69f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
@@ -716,7 +789,8 @@ void hx_render(int frames, float *Lo, float *Ro) {
         if ((q = since(s, s->drum[OPEN], OPEN, b) * spb) < 0.4) drums += hpn * (float)exp(-q * 16.0) * 0.10f * s->drumLv[OPEN];
         if ((q = since(s, s->drum[PERC], PERC, b) * spb) < 0.5) {   /* struck metal / wood */
             static const float strike[HX_SCENES-1-HX_STUDIES] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
-                                                                  440, 698, 587, 523, 784, 494, 659, 1047, 622, 740};
+                                                                  440, 698, 587, 523, 784, 494, 659, 1047, 622, 740,
+                                                                  294, 196, 185, 659, 880, 175, 392, 494, 466, 587};
             double f = k >= HX_STUDIES && k < HX_SCENES-1 ? strike[k-HX_STUDIES] :
                        k == 1 || k == 14 ? 411.0 : k == 7 ? 830.0 : 620.0;
             float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 || k == 14 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
@@ -802,7 +876,8 @@ void hx_render(int frames, float *Lo, float *Ro) {
                     // Each study has a distinct overtone and stereo answer.
                     // In the middle phrase it steps out from behind the melody.
                     static const float ratios[HX_SCENES-1-HX_STUDIES] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
-                                                                       2, 3, 2, 4, 3.01f, 2, 3, 4, 2.01f, 2};
+                                                                       2, 3, 2, 4, 3.01f, 2, 3, 4, 2.01f, 2,
+                                                                       2, 2, 3, 2, 3.01f, 2, 2.01f, 4, 3, 2};
                     double partial = ratios[k-HX_STUDIES];
                     double phase = TAU * adv(&S.leadM, tgt * partial);
                     double arc = sin(0.5 * TAU * b / (s->bars * s->beats));

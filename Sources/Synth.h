@@ -6,7 +6,8 @@ extern "C" {
 #endif
 #define HX_STUDIES 41  /* zero-based first study */
 #define HX_HOUSE 51    /* zero-based first house scene */
-#define HX_SCENES 62
+#define HX_EPIC 61     /* zero-based first monumental scene */
+#define HX_SCENES 72
 #define HX_HIST 128          /* sync history length */
 #define HX_HIST_RATE 40.0    /* entries per second  */
 

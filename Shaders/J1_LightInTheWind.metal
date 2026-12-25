@@ -26,13 +26,13 @@ fragment float4 fs_wind(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float3 k = camRay(centred(in.uv, u.res), ro, ta, 0.05 * sin(u.st * 0.3), 1.35), x = ro, glow = float3(0.0);
     float s = 0.0, what = -1.0;
     bool hit = false;
-    for (int i = 0; i < 120; i++) {
+    for (int i = 0; i < 92; i++) {
         float w, d = windHall(x, w);
         if (d < 0.0025 * (1.0 + s * 0.4)) { hit = true; what = w; break; }
         if ((x.y > 4.0 && k.y > 0.0) || s > 40.0) break;
         // followed backwards from the eye, light meets the wind reversed
         float2 W = -windAt(x.xz, t, g), wx = (-windAt(x.xz + float2(0.02, 0.0), t, g) - W) / 0.02, wz = (-windAt(x.xz + float2(0.0, 0.02), t, g) - W) / 0.02;
-        float sp = length(W), h = clamp(d * 0.75, 0.01, 0.50) / (1.0 + sp);
+        float sp = length(W), h = clamp(d * 0.80, 0.012, 0.50 + 0.03 * s) / (1.0 + sp);
         float3 dir = normalize(k);
         x += (dir + float3(W.x, 0.0, W.y)) * h;
         k -= float3(dot(wx, k.xz), 0.0, dot(wz, k.xz)) * h;

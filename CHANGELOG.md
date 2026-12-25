@@ -1,5 +1,9 @@
 # Changelog
 
+## 9.2.0
+- Ten monumental scenes, 62-71: Nave, Monoliths, Leviathan, Babel, Ink Mountain, Worldbreak, Silk, Astrolabe, Manifesto, Ten Thousand Lanterns. Each with its own tune and MP3. Keys Option+Control+1 to 0. Last Raster is now 72
+- Lighter marches in Garden of Hours, Light in the Wind, Speaker Wall and In Mesh, the four scenes that missed 120 fps in the 9.1 test
+
 ## 9.1.0
 - Ten house scenes, 52-61, in the spirit of the farbrausch school: Type Foundry, Speaker Wall, Trench Run, In Mesh, Domino Day, Cable Salad, Robot Chorus, Rubber, One Sheet, One Seed. All original designs, all fragment shaders, each with its own tune. Keys Option+Shift+1 to 0. Last Raster is now 62
 - Shaders/N0_House.metal: shared templated march, normal, shadow, occlusion and studio light

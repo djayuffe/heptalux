@@ -114,9 +114,9 @@ fragment float4 fs_speakers(VOut in [[stage_in]], constant U& u [[buffer(0)]], c
     float3 rd = camRay(uv, ro, ta, 0.14 * sd, 1.75);
     float3 col = float3(0.0);
     if (rd.z > 0.02) {
-        float t = (-0.95 - ro.z) / rd.z, tp = t, te = (0.62 - ro.z) / rd.z, dt = (te - t) / 44.0;
+        float t = (-0.95 - ro.z) / rd.z, tp = t, te = (0.62 - ro.z) / rd.z, dt = (te - t) / 26.0;
         bool hit = false;
-        for (int i = 0; i < 45; i++) { float3 x = ro + rd * t; if (s.map(x) < 0.0) { hit = true; break; } tp = t; t += dt; }
+        for (int i = 0; i < 27; i++) { float3 x = ro + rd * t; if (s.map(x) < 0.0) { hit = true; break; } tp = t; t += dt; }
         if (hit) for (int i = 0; i < 7; i++) { float m = 0.5 * (t + tp); if (s.map(ro + rd * m) < 0.0) t = m; else tp = m; }
         float3 x = ro + rd * t;
         float2 f = s.front(x.xy), id = floor(x.xy / 2.0);
@@ -133,7 +133,7 @@ fragment float4 fs_speakers(VOut in [[stage_in]], constant U& u [[buffer(0)]], c
         if (r > 8.0 && dot(sc, sc) < 0.0016) { base = float3(0.7); metal = 1.0; gloss = 1.0; }
         float3 l = normalize(float3(-0.55, 0.75, -0.8));
         float sh = 1.0;
-        for (int i = 1; i <= 10; i++) { float3 q = x + n * 0.02 + l * 0.075 * float(i); sh = min(sh, 1.0 + 9.0 * s.map(q) / (0.4 + 0.1 * float(i))); }
+        for (int i = 1; i <= 6; i++) { float3 q = x + n * 0.02 + l * 0.125 * float(i); sh = min(sh, 1.0 + 9.0 * s.map(q) / (0.4 + 0.1 * float(i))); }
         float dep = clamp(1.0 + 1.1 * min(f.x, 0.0), 0.2, 1.0);
         float4 a = ago(hist, 0.045 * length(id - s.mid));
         float3 key = float3(1.5, 1.42, 1.3) * (0.8 + 0.7 * a.x);
@@ -228,7 +228,8 @@ struct GearScene {
         float2 id = floor(p.xy / 2.0 + 0.5), q = p.xy - 2.0 * id;
         if (p.z < -0.75) return -0.5 - p.z;
         float2 o = abs(q.x) > abs(q.y) ? float2(sign(q.x), 0.0) : float2(0.0, sign(q.y));
-        float d = min(gear(q, id, p.z), gear(q - 2.0 * o, id + o, p.z));
+        float d = gear(q, id, p.z);
+        d = max(abs(q.x), abs(q.y)) < 0.72 ? min(d, 0.20) : min(d, gear(q - 2.0 * o, id + o, p.z));       // the neighbour cannot reach in here
         return min(d, 0.55 - p.z);
     }
 };
@@ -242,7 +243,7 @@ fragment float4 fs_gears(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     float3 rd = camRay(uv, ro, ta, 0.6 * (hash11(cut + 8.0) - 0.5), 1.9);
     float3 col = float3(0.0);
     if (rd.z > 0.01) {
-        float t = hzMarch(s, ro, rd, max((-0.5 - ro.z) / rd.z, 0.0), 60.0, 56, 0.9);
+        float t = hzMarch(s, ro, rd, max((-0.5 - ro.z) / rd.z, 0.0), 60.0, 42, 0.95);
         if (t < 0.0) t = (0.55 - ro.z) / rd.z;
         float3 x = ro + rd * t, n = hzNormal(s, x, 0.004);
         float2 id = floor(x.xy / 2.0 + 0.5), q = x.xy - 2.0 * id;
@@ -256,7 +257,7 @@ fragment float4 fs_gears(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
         if (x.z > 0.53) { base = float3(0.13, 0.14, 0.155); gloss = 0.3; metal = 0.0; }
         else if (r < 0.245) { base = float3(0.75, 0.74, 0.72); metal = 1.0; }
         float3 l = normalize(float3(-0.6, 0.7, -0.75));
-        float sh = hzShadow(s, x + n * 0.01, l, 0.03, 2.2, 16, 10.0), ao = hzOcc(s, x, n, 0.12);
+        float sh = hzShadow(s, x + n * 0.01, l, 0.03, 1.6, 10, 10.0), ao = hzOcc(s, x, n, 0.12);
         float3 key = float3(1.35, 1.25, 1.1) * (0.9 + 0.35 * u.kick);
         col = hzLit(base, gloss, metal, n, rd, l, sh, ao, key, float3(0.34, 0.38, 0.44));
         float2 m = q - float2(0.0);                                                // sparks of light where teeth meet, on the tick
