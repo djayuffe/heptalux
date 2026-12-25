@@ -2,17 +2,37 @@
 
 Fifty-two beat-synced Metal effects, each with its own synthesised tune. The 30:22 show loops. All music and graphics are generated live.
 
-[Ten new MP3 tracks](Soundtrack/) · [Scene math and music](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
+[Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
 ![Scenes 1-52](docs/preview.jpg)
 
+## Getting started
+
+Clone the repository, build the application, and start it:
+
+```sh
+git clone https://github.com/djayuffe/heptalux.git
+cd heptalux
+./build.sh
+open build/Heptalux.app
+```
+
+Alternatively, the build script can launch the app directly:
+
+```sh
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
     ./build.sh run --scene 42 --window   # start the ten new scenes
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
+```
 
-Needs macOS 12+ and the Command Line Tools. Shaders are compiled at launch, so full Xcode is not required.
+Requires macOS 12 or later, a Metal-capable GPU, and Apple's Command Line Tools
+(`xcode-select --install`). Shaders compile at launch; full Xcode is not required.
+The app uses CoreAudio for output and can run muted with `./build.sh run --mute`.
+The full GPU self-test can take time and writes images to `selftest/`.
+
+The show contains flashing imagery and rapidly changing scenes.
 
 | # | Scene | Picture | Tune |
 |---|---|---|---|
@@ -149,4 +169,9 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
 - `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 52.
+
+## Copyright and permissions
+
+Copyright © Ulf Bertilsson. No license granting reuse or redistribution is
+included in this repository; contact the copyright holder for permission.
 
