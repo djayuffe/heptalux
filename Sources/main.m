@@ -47,7 +47,8 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
     @"NAVE", @"MONOLITHS", @"LEVIATHAN", @"BABEL", @"INK MOUNTAIN", @"WORLDBREAK", @"SILK", @"ASTROLABE", @"MANIFESTO", @"TEN THOUSAND LANTERNS",
     @"LATHE", @"GLENZ", @"KEFRENS SILK", @"SNAKE CHARMER", @"SIX PLANES", @"MINTERMS", @"TRACKER", @"SLOW SOUND",
     @"PROCESSION", @"VIADUCT", @"LIGHTHOUSE", @"TWO CITIES", @"PENDULUM", @"BELL", @"BLACK SUN", @"GIANT",
-    @"ARCHIVE", @"ENGINE", @"LAUNCH", @"STAIRWELL", @"MILLS", @"PRESS", @"UMBRELLAS", @"CARD STUNT", @"THUNDER", @"SENTENCE", @"LAST RASTER"};
+    @"ARCHIVE", @"ENGINE", @"LAUNCH", @"STAIRWELL", @"MILLS", @"PRESS", @"UMBRELLAS", @"CARD STUNT", @"THUNDER", @"SENTENCE",
+    @"ORRERY", @"FAULT LINES", @"PAPER NAUTILUS", @"BLIND PRINT", @"UNDERTOW", @"RELAY", @"CROWN GLASS", @"NIGHT TRAIN", @"SUTURE", @"VANISHING POINT", @"LAST RASTER"};
 
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
@@ -291,7 +292,8 @@ static void die(NSString *s) {
     @"fs_nave", @"fs_monoliths", @"fs_leviathan", @"fs_babel", @"fs_ink_mountain", @"fs_world", @"fs_silk", @"fs_astrolabe", @"fs_manifesto", @"fs_lanterns",
     @"fs_lathe", @"fs_glenz", @"fs_kefrens", @"fs_snakes", @"fs_planes", @"fs_minterms", @"fs_tracker", @"fs_slowsound",
     @"fs_march", @"fs_viaduct", @"fs_lighthouse", @"fs_jaws", @"fs_pendulum", @"fs_bell", @"fs_blacksun", @"fs_giant",
-    @"fs_archive", @"fs_engine", @"fs_launch", @"fs_well", @"fs_mills", @"fs_press", @"fs_umbrellas", @"fs_cards", @"fs_thunder", @"fs_sentence", @"fs_last"};
+    @"fs_archive", @"fs_engine", @"fs_launch", @"fs_well", @"fs_mills", @"fs_press", @"fs_umbrellas", @"fs_cards", @"fs_thunder", @"fs_sentence",
+    @"fs_orrery", @"fs_fault_lines", @"fs_paper_nautilus", @"fs_blind_print", @"fs_undertow", @"fs_relay", @"fs_crown_glass", @"fs_night_train", @"fs_suture", @"fs_vanishing_point", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
@@ -1274,6 +1276,12 @@ static double renderShot(Renderer *r, double t, int w, int h, int steps, NSStrin
 
 // Read linear half-float output, converting extended sRGB back to P3 for
 // peak checks. The stored RGB components may legitimately be negative.
+static double previewOffset(int i) {
+    // Thunder only illuminates the landscape during a lightning strike.
+    return i == SC_SHY ? 10.4 : i == SC_TYPE ? 60.0*32/136 :
+           i == 95 ? 14.0*60/76 + .02 : 12.3;
+}
+
 static void checkHDR(Renderer *r, double t, double peak) {
     const int w = 960, h = 540;
     MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float
@@ -1317,7 +1325,7 @@ static void selftest(Renderer *r, NSString *dir, int only) {
     int fast = 0;
     for (int i = 0; i < HX_SCENES; i++) @autoreleasepool {
         if (only >= 0 && i != only) continue;
-        double t = hx_scene_start(i) + (i == SC_SHY ? 10.4 : i == SC_TYPE ? 60.0*32/136 : 12.3), lit = 0;
+        double t = hx_scene_start(i) + previewOffset(i), lit = 0;
         BOOL sim = i == SC_MYCO || i == SC_INK || i == SC_SKIN || i == SC_SAND || i == SC_PRISM || i == SC_SOAP ||
                    i == SC_QUANTUM || i == SC_WINDOW || i == SC_LIQUID || i == SC_FERRO || i == SC_SOLAR || i == SC_NORD || i == SC_LASER || i == SC_BIO ||
                    i == SC_CHIMERA || i == SC_MELT || i == SC_STORM2 || i == SC_SHY || i == SC_BIT || i == SC_LAMPS || i == SC_TAILS || i == SC_WAY;
@@ -1586,7 +1594,7 @@ static void selftest(Renderer *r, NSString *dir, int only) {
     if (c == 'e') go = 40;
     if (c == '[') go = SC_LAST;
     static const unsigned short fkeys[10] = {122,120,99,118,96,97,98,100,101,109};  // F1-F10
-    for (int i = 0; i < 10; i++) if (e.keyCode == fkeys[i]) go = e.modifierFlags & NSEventModifierFlagShift ? HX_WORKS + i : i < 8 ? HX_COLOSSAL + i : go;
+    for (int i = 0; i < 10; i++) if (e.keyCode == fkeys[i]) go = e.modifierFlags & NSEventModifierFlagOption ? HX_PRINTS + i : e.modifierFlags & NSEventModifierFlagShift ? HX_WORKS + i : i < 8 ? HX_COLOSSAL + i : go;
     if (e.modifierFlags & NSEventModifierFlagOption) {
         static const unsigned short studies[10] = {18,19,20,21,23,22,26,28,25,29};
         NSEventModifierFlags both = NSEventModifierFlagControl | NSEventModifierFlagShift;
@@ -1649,12 +1657,12 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-98] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-108] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"
-                       "         [--test-hdr]  check scenes 42-97 at 1x, 2x, 4x and 8x headroom\n"
+                       "         [--test-hdr]  check scenes 42-107 at 1x, 2x, 4x and 8x headroom\n"
                        "         [--selftest OUTDIR]  render scenes to PNG with GPU timings, then exit\n");
                 return [a isEqualToString:@"--help"] ? 0 : 1;
             }
@@ -1664,11 +1672,11 @@ int main(int argc, const char **argv) {
         Renderer *r = [[Renderer alloc] initWithDevice:gpu resources:res];
         if (hdrTest) {
             if (selected && (scene < HX_STUDIES || scene == SC_LAST))
-                die(@"--test-hdr accepts study scenes 42 through 97");
+                die(@"--test-hdr accepts study scenes 42 through 107");
             for (int i = 0; i < HX_SCENES; ++i) {
                 if (selected ? i != scene : i < HX_STUDIES || i == SC_LAST) continue;
                 for (int peak = 1; peak <= 8; peak *= 2) @autoreleasepool {
-                    checkHDR(r, hx_scene_start(i) + 12.3, peak);
+                    checkHDR(r, hx_scene_start(i) + previewOffset(i), peak);
                 }
             }
             return 0;

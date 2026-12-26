@@ -3,8 +3,10 @@
 template <typename S> static float hzMarch(thread const S& s, float3 ro, float3 rd, float t, float far, int n, float k) {
     float d = 0.0;
     for (int i = 0; i < n; i++) {
+        if (t > far) return -1.0;
         d = s.map(ro + rd * t);
-        if (d < 0.0008 * t || t > far) break;
+        // Return the tested position, never an untested step beyond the last sample.
+        if (d < 0.0008 * t || i == n - 1) break;
         t += d * k;
     }
     return t > far || d > max(min(0.03 * t, 0.05), 0.0012 * t) ? -1.0 : t;

@@ -74,8 +74,10 @@ static float3 neon(float t) { return cosPal(t, float3(0.0, 0.33, 0.67)); }
 
 // Camera ray through a pixel. mouse adds a small orbit.
 static float3 camRay(float2 uv, float3 ro, float3 ta, float roll, float zoom) {
-    float3 f = normalize(ta - ro);
-    float3 r = normalize(cross(float3(sin(roll), cos(roll), 0.0), f));
+    float3 look = ta - ro;
+    float3 f = dot(look,look) > 1e-12 ? normalize(look) : float3(0,0,1);
+    float3 side = cross(float3(sin(roll), cos(roll), 0.0), f);
+    float3 r = normalize(dot(side,side) > 1e-10 ? side : cross(float3(0,0,1), f));
     float3 up = cross(f, r);
     return normalize(uv.x * r + uv.y * up + zoom * f);
 }

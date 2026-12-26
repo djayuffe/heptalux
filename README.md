@@ -1,10 +1,10 @@
 # HEPTALUX
 
-Fifty-two beat-synced Metal effects, each with its own synthesised tune. The 30:22 show loops. All music and graphics are generated live.
+108 beat-synced Metal effects, 100 synth scores and eight AHX modules. The 61-minute, 40-second show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-98](docs/preview.jpg)
+![Scenes 1-108](docs/preview.jpg)
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Alternatively, the build script can launch the app directly:
 ```sh
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
-    ./build.sh run --scene 88 --window   # start the ten great works
+    ./build.sh run --scene 98 --window   # start the ten new prints
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 ```
@@ -133,7 +133,17 @@ The show contains flashing imagery and rapidly changing scenes.
 | 95 | Card Stunt | A stadium where every seat holds a card and together they are a screen | 124, C minor, stands and drums |
 | 96 | Thunder | Poles across an empty plain; every snare is a stroke, and all the light there is | 76, E minor, half-time |
 | 97 | Sentence | A city whose streets are the gaps between letters; climb and it can be read | 112, D major, a climb |
-| 98 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 98 | [Orrery](Soundtrack/98-orrery.mp3) | Eccentric brass orbits inside a cutaway clock | 108 BPM, bell lead |
+| 99 | [Fault Lines](Soundtrack/99-fault-lines.mp3) | A mountain range breaks into sliding strata | 156 BPM, super lead |
+| 100 | [Paper Nautilus](Soundtrack/100-paper-nautilus.mp3) | A spiral shell grows one chamber at a time | 93 BPM, soft lead |
+| 101 | [Blind Print](Soundtrack/101-blind-print.mp3) | Sliding halftone screens reveal a concealed word | 132 BPM, pulse lead |
+| 102 | [Undertow](Soundtrack/102-undertow.mp3) | A red sun bends and breaks on a black tide | 84 BPM, soft lead |
+| 103 | [Relay](Soundtrack/103-relay.mp3) | Pulses race through a switching patch bay | 142 BPM, pulse lead |
+| 104 | [Crown Glass](Soundtrack/104-crown-glass.mp3) | Glazed rotating petals around a pierced core | 117 BPM, bell lead |
+| 105 | [Night Train](Soundtrack/105-night-train.mp3) | Layers of pylons and windows rush past the carriage | 162 BPM, super lead |
+| 106 | [Suture](Soundtrack/106-suture.mp3) | A red thread sews two moving edges together | 102 BPM, soft lead |
+| 107 | [Vanishing Point](Soundtrack/107-vanishing-point.mp3) | Flight through a twisting sequence of punched cards | 128 BPM, super lead |
+| 108 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## AHX modules
 Scenes 72-79 play real AHX (THX) modules, `Modules/*.ahx`: four channels, no samples, no effects added. They open in AHX or
@@ -142,15 +152,15 @@ contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's w
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. The [ key jumps to Last Raster (98). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107. The [ key jumps to Last Raster (108). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
-The [ten new tracks](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
+The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-97 in Soundtrack/
-    ./tools/export.sh build/album 1 98   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-107 in Soundtrack/
+    ./tools/export.sh build/album 1 108   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -220,7 +230,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 98.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 108.
 
 ## Copyright and permissions
 

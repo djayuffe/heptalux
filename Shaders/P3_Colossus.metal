@@ -157,11 +157,11 @@ fragment float4 fs_lighthouse(VOut in [[stage_in]], constant U& u [[buffer(0)]])
     float ts = rd.y < 0.02 ? max((ro.y - 1.9) / max(-rd.y, 1e-3), 0.1) : 1e4, te = rd.y < -0.002 ? min((ro.y + 1.0) / -rd.y, 125.0) : 125.0; if (ro.y < 1.9) ts = 0.3;
     if (t > 0.0) te = min(te, t);
     if (ts < te) {                                                                         // the sea alone: steps that lengthen, then a secant
-        float a = ts, da = ro.y + rd.y * a - s.h((ro + rd * a).xz), gr = pow(te / ts, 1.0 / 20.0);
-        for (int i = 0; i < 20; i++) {
-            float b2 = a * gr + 0.02, db = ro.y + rd.y * b2 - s.h((ro + rd * b2).xz);
+        float a = ts, da = max(0.0, ro.y + rd.y * a - s.h((ro + rd * a).xz)), gr = pow(te / ts, 1.0 / 16.0);
+        for (int i = 0; i < 16; i++) {
+            float b2 = min(te, a * gr + 0.02), db = ro.y + rd.y * b2 - s.h((ro + rd * b2).xz);
             if (db < 0.0) { for (int k = 0; k < 3; k++) { float m = a + (b2 - a) * da / max(da - db, 1e-4), dm = ro.y + rd.y * m - s.h((ro + rd * m).xz); if (dm > 0.0) { a = m; da = dm; } else { b2 = m; db = dm; } } float hit = a + (b2 - a) * da / max(da - db, 1e-4); if (t < 0.0 || hit < t) t = hit; break; }
-            a = b2; da = db; if (a > te) break;
+            a = b2; da = db; if (a >= te) break;
         }
     }
     float far = t > 0.0 ? t : 120.0;
@@ -414,12 +414,13 @@ struct GiantScene {
     }
     float map(float3 p) const {
         float far = max(max(abs(p.x) - 7.5, abs(p.z - hip.x) - 11.0), p.y - 43.0), d = far > 2.0 ? far : body(p) * 0.92;
+        // All roofs and both shock displacements fit below this plane.
+        if (p.y > 9.6) return min(d, p.y - 9.4);
         float2 g = float2(p.x, p.z + ride), id = floor(g / 3.0), q = g - (id + 0.5) * 3.0; float k = hash21(id + 0.7), cx = (id.x + 0.5) * 3.0;
         float h = 0.9 + 3.6 * k * k + (abs(cx) > 17.0 ? 3.0 * k : 0.0), hop = 0.0;
         for (int i = 0; i < 2; i++) { float r = length(float2(cx, (id.y + 0.5) * 3.0 - ride) - at[i]), w = shock[i] - r; hop += 0.9 * exp(-w * w * 0.05) * exp(-shock[i] * 0.05) * step(0.0, shock[i]); }
         if (abs(cx) < 6.0) return min(d, min(p.y, max(abs(abs(p.x) - 6.0) * 0.9, 0.25)));                         // the avenue it uses
         float b = hzBox(float3(q.x, p.y - h * 0.5 - hop, q.y), float3(1.12, h * 0.5 + 0.02, 1.12), 0.02), edge = 1.5 - max(abs(q.x), abs(q.y)) + 0.38;
-        if (p.y > 8.6) b = p.y - 8.2;
         return min(d, min(p.y, min(b, max(edge, 0.38))));
     }
 };

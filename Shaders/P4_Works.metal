@@ -58,6 +58,10 @@ struct EngineScene {
     float ang, run;
     float map(float3 p) const {
         float side = abs(p.z), d = p.y;
+        // The rails and ground extend beyond the locomotive. Test the empty
+        // corridor first, then skip the running gear above the wheel tops.
+        if (side > 5.1) return min(d, side - 5.0);
+        if (p.y < 7.6) {
         float2 pin = 1.35 * float2(cos(ang), -sin(ang));
         float k = clamp(floor(p.x / 6.9 + 0.5), -1.0, 2.0); float2 q = float2(p.x - 6.9 * k, p.y - 3.25);
         float r = length(q), a = atan2(q.y, q.x) + ang, z = side - 2.5;
@@ -65,25 +69,28 @@ struct EngineScene {
         float sp = a - TAU / 14.0 * floor(a * 14.0 / TAU + 0.5), spoke = max(max(abs(r * sin(sp)) - mix(0.17, 0.10, r / 3.0), abs(z) - 0.13), r - 2.9);
         float cw = max(max(r - 2.85, 1.55 - r * cos(a - PI)), abs(z) - 0.24);                               // counterweight, opposite the pin
         d = min(d, min(min(tyre, flange), min(hub, min(spoke * 0.9, cw))));
-        float2 c = float2(p.x, p.y - 3.25) - pin; float x0 = clamp(c.x, -6.9, 13.8);                            // coupling rod: all pins move alike
+        float2 c = float2(p.x, p.y - 3.25) - pin;                            // coupling rod: all pins move alike
         float zr = side - 3.12, rod = max(length(float2(max(abs(c.x - 3.45) - 10.35, 0.0), c.y)) - 0.21, abs(zr) - 0.10);
         float bx = c.x - 6.9 * clamp(floor(c.x / 6.9 + 0.5), -1.0, 2.0); rod = min(rod, max(length(float2(bx, c.y)) - 0.40, abs(zr) - 0.17));
-        float2 cr = float2(-15.2 + pin.x + 13.0 - sqrt(169.0 - pin.y * pin.y) + 1.2, 3.25), P = pin + float2(0.0, 3.25);
+        float2 P = pin + float2(0.0, 3.25);
         rod = min(rod, max(hzSeg(p.xy, P, float2(P.x - sqrt(169.0 - pin.y * pin.y), 3.25)) - 0.20, abs(side - 3.42) - 0.11));       // connecting rod
         float hx = P.x - sqrt(169.0 - pin.y * pin.y); rod = min(rod, hzBox(float3(p.x - hx, p.y - 3.25, side - 3.42), float3(0.55, 0.50, 0.26), 0.05));     // crosshead
         rod = min(rod, max(length(float2(p.y - 3.25, side - 3.42)) - 0.13, max(p.x - hx, -17.2 - p.x)));
         rod = min(rod, hzBox(float3(p.x + 12.6, abs(p.y - 3.25) - 0.66, side - 3.42), float3(2.5, 0.09, 0.20), 0.02));                                     // slide bars
         d = min(d, rod);
         float cyl = max(length(float2(p.y - 3.25, side - 3.42)) - 1.35, abs(p.x + 17.3) - 2.2); cyl = min(cyl, max(length(float2(p.y - 3.25, side - 3.42)) - 1.50, abs(abs(p.x + 17.3) - 2.05) - 0.16)); d = min(d, cyl);
+        } else d = min(d, p.y - 6.6);
+        if (p.y > 4.2) {
         float boiler = max(length(p.yz - float2(9.6, 0.0)) - 2.75, max(-21.0 - p.x, p.x - 13.5)); float b2 = p.x + 21.0 - 5.6 * floor((p.x + 21.0) / 5.6);
         boiler = min(boiler, max(length(p.yz - float2(9.6, 0.0)) - 2.85, max(abs(b2 - 2.8) - 0.14, max(-21.0 - p.x, p.x - 13.5))));
         boiler = min(boiler, max(length(p.yz - float2(9.6, 0.0)) - 2.95, abs(p.x + 20.4) - 0.7));
         boiler = min(boiler, max(length(p.xz + float2(18.0, 0.0)) - mix(1.05, 1.3, smoothstep(13.6, 14.4, p.y)), max(p.y - 14.5, 11.5 - p.y))); boiler = min(boiler, length((p - float3(-5.0, 12.1, 0.0)) * float3(1.0, 0.75, 1.0)) - 1.2);
         boiler = min(boiler, hzBox(p - float3(17.0, 9.0, 0.0), float3(3.4, 4.6, 3.1), 0.1)); boiler = min(boiler, hzBox(float3(p.x + 2.0, p.y - 6.55, side - 3.0), float3(19.0, 0.10, 0.75), 0.02));
         boiler = min(boiler, hzBox(float3(p.x + 1.0, p.y - 5.6, side - 1.75), float3(20.0, 0.9, 0.18), 0.02)); d = min(d, boiler);
+        } else d = min(d, 4.35 - p.y);
         d = min(d, hzBox(float3(0.0, p.y - 0.10, side - 2.5), float3(1e3, 0.16, 0.16), 0.02));
         float sx = p.x + run; sx -= 1.9 * floor(sx / 1.9 + 0.5); d = min(d, hzBox(float3(sx, p.y + 0.02, p.z), float3(0.42, 0.10, 4.0), 0.02));
-        d = min(d, clMan(float3(p.x - 19.0, p.y - 6.0, p.z - 2.6), 1.55)); 
+        if (p.x > 16.0) d = min(d, clMan(float3(p.x - 19.0, p.y - 6.0, p.z - 2.6), 1.55));
         return d;
     }
 };

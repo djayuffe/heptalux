@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.4.0
+- Scenes 98–107 add ten kinetic prints, each with an original score and a separate 320 kbps MP3. Select them with Option+F1 through Option+F10. Last Raster moves to 108.
+- Refined shared edge sharpening, grain in shadows, bloom and transition handling. Stabilized camera rays near the poles and fixed the last step of the shared ray marcher.
+- Reduced sea intersection work in Lighthouse and skipped distant detail calculations in Giant and Engine.
+- Added scene table checks and timed the Thunder preview to a lightning strike.
+
 ## 10.3.0
 - Ten great works, 88-97: Archive, Engine, Launch, Stairwell, Mills, Press, Umbrellas, Card Stunt, Thunder, Sentence. Each with its own tune and MP3. Keys Shift+F1 to F10. Last Raster is now 98
 - Fixed: the shared ray march threw away hits beyond 62 units. Distant geometry in the scenes from 52 on is solid now
