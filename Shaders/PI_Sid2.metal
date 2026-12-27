@@ -21,6 +21,12 @@ fragment float4 fs_sg_balls(VOut in [[stage_in]], constant U& u [[buffer(0)]], T
         float3 o = ro - p; float B = dot(o, rd), D = B * B - dot(o, o) + 0.16; if (D <= 0.0) continue;
         float t = -B - sqrt(D); if (t < best) { best = t; hitN = (o + rd * t) / 0.4; who = i; }
     }
+    if (who < 0 && uv.y < -0.66) {
+        for (int i = 0; i < 64; i += 2) {
+            float3 p = mix(sgBall(i, was), sgBall(i, now_), m); p.xz = float2(cos(ay) * p.x - sin(ay) * p.z, sin(ay) * p.x + cos(ay) * p.z);
+            float2 s = float2(p.x * 2.1 / 7.4, -0.82 + p.z * 0.035); col *= 1.0 - 0.22 * (1.0 - smoothstep(0.03, 0.09, length((uv - s) * float2(1.0, 2.6))));
+        }
+    }
     if (who >= 0) {
         float3 l = normalize(float3(-0.5, 0.6, -0.6)); float d = max(dot(hitN, l), 0.0), sp = pow(max(dot(reflect(rd, hitN), l), 0.0), 24.0);
         float3 base = who % 3 == 1 ? RED * 1.25 : PAPER * (who % 3 == 0 ? 0.85 : 0.35);
@@ -131,8 +137,8 @@ static float3 sgRoom(float3 ro, float3 rd, float beat, float kick) {
 }
 fragment float4 fs_sg_mercury(VOut in [[stage_in]], constant U& u [[buffer(0)]], TRACK_ARGS) {
     float2 uv = centred(in.uv, u.res); Trk k = trkOf(cw, ci, ce); Sf b = sfOf(k, u.st);
-    float an = u.beat * PI / 24.0; float3 ro = float3(sin(an) * 7.0, 1.2, -cos(an) * 7.0), rd = camRay(uv, ro, float3(0.0), 0.0, 1.7);
-    float4 c[6]; for (int i = 0; i < 6; i++) { float fi = float(i), vol = k.now(i % 3, u.st).y; c[i] = float4(2.1 * sin(u.beat * PI / 8.0 * (1.0 + 0.13 * fi) + fi * 1.9), 1.1 * sin(u.beat * PI / 6.0 + fi * 2.7), 2.1 * cos(u.beat * PI / 9.0 * (1.0 + 0.09 * fi) + fi), 0.48 + 0.42 * vol + (i < 2 ? 0.2 * b.k : 0.0)); }
+    float an = u.beat * PI / 24.0; float3 ro = float3(sin(an) * 5.8, 1.1, -cos(an) * 5.8), rd = camRay(uv, ro, float3(0.0), 0.0, 1.7);
+    float4 c[6]; for (int i = 0; i < 6; i++) { float fi = float(i), vol = k.now(i % 3, u.st).y; c[i] = float4(2.1 * sin(u.beat * PI / 8.0 * (1.0 + 0.13 * fi) + fi * 1.9), 1.1 * sin(u.beat * PI / 6.0 + fi * 2.7), 2.1 * cos(u.beat * PI / 9.0 * (1.0 + 0.09 * fi) + fi), 0.60 + 0.45 * vol + (i < 2 ? 0.2 * b.k : 0.0)); }
     float3 col = sgRoom(ro, rd, u.beat, b.k) * 0.75; float t = 2.5; bool hit = false;
     for (int i = 0; i < 64 && t < 12.0; i++) { float d = sgDrops(ro + rd * t, c); if (d < 0.004) { hit = true; break; } t += d; }
     if (hit) {

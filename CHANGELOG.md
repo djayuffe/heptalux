@@ -1,5 +1,11 @@
 # Changelog
 
+## 14.2.0
+- Ten new scenes, 185-194: Hochebene, Drehwurm, Punktflug, Turmstadt, Interferenz, Grossbuchstabe, Spiegelkabinett, Bandwerk, Ereignishorizont, Kreiseltanz (`Shaders/PJ_Sid3.metal`)
+- Ten new three-voice SID tunes with hand-written melodies (`tools/make-sid-songs3.py`)
+- 180 Quecksilber has larger drops and a closer camera; 175 Kugeltanz throws shadows on its floor
+- Keys Control+Shift+A S D F G H J K L ;
+
 ## 14.1.0
 - Ten new scenes, 175-184: Kugeltanz, Gummiwuerfel, Juliamenge, Brennglas, Glutnest, Quecksilber, Sternentor, Spiegelsee, Radkurven, Schwamm (`Shaders/PI_Sid2.metal`)
 - Ten new three-voice SID tunes with their own drum patterns, bass figures and forms, adding ring modulation and hard sync (`tools/make-sid-songs2.py`)

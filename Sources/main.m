@@ -446,6 +446,16 @@ static void die(NSString *s) {
         [181] = @"fs_sg_lake",
         [182] = @"fs_sg_spiro",
         [183] = @"fs_sg_sponge",
+        [184] = @"fs_sh_land",
+        [185] = @"fs_sh_roto",
+        [186] = @"fs_sh_dots",
+        [187] = @"fs_sh_city",
+        [188] = @"fs_sh_moire",
+        [189] = @"fs_sh_letters",
+        [190] = @"fs_sh_kaleido",
+        [191] = @"fs_sh_ribbon",
+        [192] = @"fs_sh_hole",
+        [193] = @"fs_sh_gyro",
     };
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = fs[i] ? [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err] : nil;
@@ -1845,6 +1855,7 @@ static void selftest(Renderer *r, NSString *dir, int only) {
     static const unsigned short low[10] = {6,7,8,9,11,45,46,43,47,44};      // Z X C V B N M , . /
     for (int i = 0; i < 10; i++) if (e.keyCode == low[i] && (e.modifierFlags & all3) == all3) go = HX_SID + i;
     for (int i = 0; i < 10; i++) if (e.keyCode == low[i] && (e.modifierFlags & all3) == (NSEventModifierFlagControl | NSEventModifierFlagShift)) go = HX_SID2 + i;
+    for (int i = 0; i < 10; i++) if (e.keyCode == home[i] && (e.modifierFlags & all3) == (NSEventModifierFlagControl | NSEventModifierFlagShift)) go = HX_SID3 + i;
     static const unsigned short top[10] = {12,13,14,15,17,16,32,34,31,35};     // Q W E R T Y U I O P
     for (int i = 0; i < 10; i++) if (e.keyCode == top[i] && (e.modifierFlags & all3) == all3) go = HX_BERLIN + i;
     if (go >= 0) { if (hx_slot(go) >= 0) [self seek:hx_scene_start(hx_slot(go))]; }
@@ -1905,9 +1916,9 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--cracktro] [--scene 1-184] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--cracktro] [--scene 1-194] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
-                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-184 picks the picture\n"
+                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-194 picks the picture\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"

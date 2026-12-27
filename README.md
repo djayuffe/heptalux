@@ -1,6 +1,6 @@
 # HEPTALUX
 
-136 beat-synced Metal effects, 68 synth scores and sixty-eight tunes in nine original tracker formats and as PSID. The 101-minute show loops. All music and graphics are generated live.
+146 beat-synced Metal effects, 68 synth scores and seventy-eight tunes in nine original tracker formats and as PSID. The 110-minute show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
@@ -170,6 +170,16 @@ The show contains flashing imagery and rapidly changing scenes.
 | 182 | [Spiegelsee](Soundtrack/182-spiegelsee.mp3) | The name over dark water, a drop on every drum | SID, three voices, 137 BPM |
 | 183 | [Radkurven](Soundtrack/183-radkurven.mp3) | Three drawing wheels geared by pitch | SID, three voices, 167 BPM |
 | 184 | [Schwamm](Soundtrack/184-schwamm.mp3) | A flight into the sponge of holes | SID, three voices, 125 BPM |
+| 185 | [Hochebene](Soundtrack/185-hochebene.mp3) | A low flight over contoured land | SID, three voices, 125 BPM |
+| 186 | [Drehwurm](Soundtrack/186-drehwurm.mp3) | A rotozoomer in three pierced sheets | SID, three voices, 150 BPM |
+| 187 | [Punktflug](Soundtrack/187-punktflug.mp3) | A tunnel of dots | SID, three voices, 167 BPM |
+| 188 | [Turmstadt](Soundtrack/188-turmstadt.mp3) | A city of towers that rise with the notes | SID, three voices, 137 BPM |
+| 189 | [Interferenz](Soundtrack/189-interferenz.mp3) | Three sets of rings, spaced by pitch | SID, three voices, 137 BPM |
+| 190 | [Grossbuchstabe](Soundtrack/190-grossbuchstabe.mp3) | Block letters with depth on a sine | SID, three voices, 150 BPM |
+| 191 | [Spiegelkabinett](Soundtrack/191-spiegelkabinett.mp3) | A kaleidoscope of cut paper | SID, three voices, 167 BPM |
+| 192 | [Bandwerk](Soundtrack/192-bandwerk.mp3) | Three ribbons winding in depth | SID, three voices, 125 BPM |
+| 193 | [Ereignishorizont](Soundtrack/193-ereignishorizont.mp3) | A black hole and its disc | SID, three voices, 125 BPM |
+| 194 | [Kreiseltanz](Soundtrack/194-kreiseltanz.mp3) | Four gimbal rings round a beating core | SID, three voices, 188 BPM |
 | 127 | [Typewriter](Soundtrack/127-typewriter.mp3) | Every note types one letter, the tune in red | Scream Tracker 2 STM, 150 BPM |
 | 128 | [Long Play](Soundtrack/128-long-play.mp3) | The whole module cut into one record; the needle is now, and the groove wall is the wave | AHX, 125 BPM, shuffled, A minor |
 | 129 | [Organ](Soundtrack/129-organ.mp3) | Forty-eight pipes; the one that speaks opens a red mouth and lets go of its breath | AHX, 107 BPM, D minor, a toccata |
@@ -189,7 +199,7 @@ data, are handed to the shaders, so those pictures are drawn from what the chip 
 original modules. `tools/export-scores.sh` writes them from the tables the show plays from.
 
 ## Tracker formats
-Scenes 118-122, 124, 125, 127-132 and 134-184 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` `tools/make-lift-modules.py` `tools/make-shaft-modules.py` , `tools/make-berlin-modules.py`, `tools/make-thx-modules.py`, `tools/make-sid-songs.py`, `tools/make-sid-songs2.py` write them: the songs and
+Scenes 118-122, 124, 125, 127-132 and 134-194 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` `tools/make-lift-modules.py` `tools/make-shaft-modules.py` , `tools/make-berlin-modules.py`, `tools/make-thx-modules.py`, `tools/make-sid-songs.py`, `tools/make-sid-songs2.py`, `tools/make-sid-songs3.py` write them: the songs and
 every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.
 
 | Format | Files |
@@ -221,7 +231,7 @@ Esc quits. The build prints the size and fails above 40960 bytes. It unpacks its
 ## Keys
 A key whose scene has moved out does nothing.
 
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132, and Option+Control+Shift+F6 through F10 select 134–138. Option+Control+Shift+Z, X, C, V and B select 139–143. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause, Option+Control+Shift+Q W E R T Y U I O P select 144–153, and with A S D F G H J K L ; 154–163, and with Z X C V B N M , . / 164–173, and Control+Shift+Z X C V B N M , . / 175–184.
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132, and Option+Control+Shift+F6 through F10 select 134–138. Option+Control+Shift+Z, X, C, V and B select 139–143. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause, Option+Control+Shift+Q W E R T Y U I O P select 144–153, and with A S D F G H J K L ; 154–163, and with Z X C V B N M , . / 164–173, and Control+Shift+Z X C V B N M , . / 175–184, and with A S D F G H J K L ; 185–194.
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
@@ -229,7 +239,7 @@ F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload s
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
     ./tools/export.sh                    # regenerate the MP3s in Soundtrack/
-    ./tools/export.sh build/album 1 184  # all scenes, one file each
+    ./tools/export.sh build/album 1 194  # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
