@@ -1,10 +1,10 @@
 # HEPTALUX
 
-108 beat-synced Metal effects, 100 synth scores and eight AHX modules. The 61-minute, 40-second show loops. All music and graphics are generated live.
+118 beat-synced Metal effects, 110 synth scores and eight AHX modules. The 67-minute, 54-second show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-108](docs/preview.jpg)
+![Scenes 1-118](docs/preview.jpg)
 
 ## Getting started
 
@@ -22,7 +22,8 @@ Alternatively, the build script can launch the app directly:
 ```sh
     ./build.sh run      # build and run full screen
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
-    ./build.sh run --scene 98 --window   # start the ten new prints
+    ./build.sh run --scene 98 --window   # start the ten prints
+    ./build.sh run --scene 108 --window  # start the ten forces
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 ```
@@ -143,7 +144,17 @@ The show contains flashing imagery and rapidly changing scenes.
 | 105 | [Night Train](Soundtrack/105-night-train.mp3) | Layers of pylons and windows rush past the carriage | 162 BPM, super lead |
 | 106 | [Suture](Soundtrack/106-suture.mp3) | A red thread sews two moving edges together | 102 BPM, soft lead |
 | 107 | [Vanishing Point](Soundtrack/107-vanishing-point.mp3) | Flight through a twisting sequence of punched cards | 128 BPM, super lead |
-| 108 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 108 | [Quarry](Soundtrack/108-quarry.mp3) | A marble hole deepens block by block; every edge exact, found by walking the grid | 100 BPM, C sharp minor, picks |
+| 109 | [Starlings](Soundtrack/109-starlings.mp3) | A flock folds over a lagoon at sunset; the kick runs through it as a wave of turning wings | 126 in 6/4, B flat minor |
+| 110 | [Five Fingers](Soundtrack/110-five-fingers.mp3) | A hand as big as a church drums on the square, and the people jump | 106 BPM, E minor, a gallop |
+| 111 | [Mirror Room](Soundtrack/111-mirror-room.mp3) | One man, one lamp, three to six mirrors: the ray is reflected up to twenty times | 118 BPM, F minor, footsteps |
+| 112 | [Spillway](Soundtrack/112-spillway.mp3) | Nine gates in a dam; the water falls on its true parabola | 122 BPM, D minor |
+| 113 | [Cooling Towers](Soundtrack/113-cooling-towers.mp3) | Ten hyperboloids are blown one at a time and replaced by their dust | 92 BPM, G minor, heavy |
+| 114 | [Spine](Soundtrack/114-spine.mp3) | Flight through a skeleton that is still swimming; the kick runs down the vertebrae | 96 BPM, C sharp phrygian |
+| 115 | [Chairoplane](Soundtrack/115-chairoplane.mp3) | Three crowns against each other; each chain hangs at its real angle for the speed | 152 in 3/4, A major, organ |
+| 116 | [Cantilever](Soundtrack/116-cantilever.mp3) | Two halves of a bridge meet, bay by bay, and a train crosses | 116 BPM, E flat major |
+| 117 | [Hourglass](Soundtrack/117-hourglass.mp3) | A town sinks into the sand it stands on, until the glass is turned over | 120 BPM, B minor, seconds |
+| 118 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## AHX modules
 Scenes 72-79 play real AHX (THX) modules, `Modules/*.ahx`: four channels, no samples, no effects added. They open in AHX or
@@ -152,15 +163,15 @@ contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's w
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107. The [ key jumps to Last Raster (108). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, and Option+Shift+F1 through F10 select 108–117. The [ key jumps to Last Raster (118). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-107 in Soundtrack/
-    ./tools/export.sh build/album 1 108   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-117 in Soundtrack/
+    ./tools/export.sh build/album 1 118   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -230,7 +241,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 108.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 118.
 
 ## Copyright and permissions
 

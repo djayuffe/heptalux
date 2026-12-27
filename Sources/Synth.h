@@ -10,8 +10,9 @@ extern "C" {
 #define HX_CHIP 71     /* zero-based first scene that plays an AHX module */
 #define HX_COLOSSAL 79  /* zero-based first colossal scene; the AHX scenes end here */
 #define HX_WORKS 87     /* zero-based first of the ten great works */
-#define HX_PRINTS 97
-#define HX_SCENES 108
+#define HX_PRINTS 97    /* the ten kinetic prints */
+#define HX_FORCES 107   /* the ten forces */
+#define HX_SCENES 118
 #define HX_HIST 128          /* sync history length */
 #define HX_HIST_RATE 40.0    /* entries per second  */
 

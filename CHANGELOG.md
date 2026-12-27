@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.5.0
+- Ten forces, 108-117: Quarry, Starlings, Five Fingers, Mirror Room, Spillway, Cooling Towers, Spine, Chairoplane, Cantilever, Hourglass. Each with its own tune and MP3. Keys Option+Shift+F1 to F10. Last Raster is now 118
+- New ways of drawing: exact grid walking (Quarry), layered cells steered by a density field (Starlings), up to twenty real reflections per ray (Mirror Room), and shadows that reach across a whole plaza
+
 ## 10.4.0
 - Scenes 98–107 add ten kinetic prints, each with an original score and a separate 320 kbps MP3. Select them with Option+F1 through Option+F10. Last Raster moves to 108.
 - Refined shared edge sharpening, grain in shadows, bloom and transition handling. Stabilized camera rays near the poles and fixed the last step of the shared ray marcher.
