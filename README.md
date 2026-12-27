@@ -176,7 +176,7 @@ data, are handed to the shaders, so those pictures are drawn from what the chip 
 
 ## Tracker formats
 Scenes 118-127 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py` writes them: the songs and
-every sample are calculated there. The files open in the trackers they are named after, and in OpenMPT, MilkyTracker, Schism or HivelyTracker.
+every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.
 
 | Format | Files |
 |---|---|

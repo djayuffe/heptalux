@@ -2,3 +2,4 @@ build/
 selftest/
 build.log
 .DS_Store
+__pycache__/
