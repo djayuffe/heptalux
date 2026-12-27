@@ -1,5 +1,10 @@
 # Changelog
 
+## 12.1.0
+- Airdrop: each pixel now throws out the jumpers that cannot reach it before doing any of their sums. About twice as fast in the CPU stand-in, same picture
+- Scene cuts are sewn: the new scene is rolled on over the last frame of the old one behind a ragged edge with a black ink line, 0.75 s, the other way every second cut. The CRT collapse, blue flash and colour fringe are gone
+- Module and tracker tunes fade out over the last third of a second, so a cut does not chop a note
+
 ## 12.0.0
 - Forty-eight effects moved to a demo of their own: 1, 3, 6, 8, 10, 13, 16, 17, 20, 21, 23, 26, 27, 33, 35-39, 42, 44, 48, 50, 59-61, 65, 67, 68, 72, 75, 77, 79, 82, 84, 85, 89, 91, 98-100, 103, 104, 111, 114, 116, 123 and 126, with their tunes, modules, MP3s and scores
 - The 85 that stay keep their numbers, keys and file names. A key whose scene has left does nothing

@@ -880,7 +880,8 @@ void hx_render(int frames, float *Lo, float *Ro) {
             double at = in * MOD_RATE; int64_t i0 = (int64_t)at;
             if (pcm && i0 >= 0 && i0 + 1 < frames) {
                 const int16_t *p = pcm + i0 * 2; float f = (float)(at - (double)i0), g = kTrim[k] / 32768.0f;
-                g *= (float)fmin(fmin(in, frames / (double)MOD_RATE - in) * 200.0, 1.0);
+                /* in at once, out over the last third of a second: the next tune starts on silence, not on a chopped note */
+                g *= (float)fmax(fmin(fmin(in * 200.0, (fmin(frames / (double)MOD_RATE, tune_seconds(s)) - in) * 3.0), 1.0), 0.0);
                 l = (p[0] + (p[2] - p[0]) * f) * g; rr = (p[1] + (p[3] - p[1]) * f) * g;
             }
             S.gain += (target - S.gain) * 0.0005f;

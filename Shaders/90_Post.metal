@@ -99,19 +99,15 @@ static float3 inkPrint(float3 c, int k) {
     return g * mix(float3(1.035, 1.0, 0.925), ink / max(gi, 0.12), share);
 }
 fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant uchar* title [[buffer(1)]], constant float* meter [[buffer(2)]],
-                        texture2d<float> hdr [[texture(0)]], texture2d<float> bloom [[texture(1)]]) {
+                        constant float2& cut [[buffer(3)]], texture2d<float> hdr [[texture(0)]], texture2d<float> bloom [[texture(1)]],
+                        texture2d<float> before [[texture(2)]]) {
     constexpr sampler smp(filter::linear, address::clamp_to_edge);
     float2 uv = in.uv;
-    // scene cuts: the picture collapses to a line like a CRT switching off
-    float open = max(1.0 - u.trans, 0.004);
-    float cy = (uv.y - 0.5) / open;
-    float mask = 1.0 - smoothstep(0.497, 0.5, abs(cy));
-    uv.y = cy + 0.5;
     float dry = u.scene > 50.5 && u.scene < 131.5 ? 1.0 : 0.0;           // scenes 52-132 are printed, not projected: no glow, no lens, no punch
     uv = 0.5 + (uv - 0.5) * (1.0 - 0.008 * u.kick * (1.0 - dry));
     float2 c = uv - 0.5;
     float r2 = dot(c, c);
-    float ca = (0.004 * u.snare * (1.0 - dry) + 0.03 * u.trans) * r2 * 2.0;
+    float ca = 0.004 * u.snare * (1.0 - dry) * r2 * 2.0;
     float3 col;
     // four neighbours, one render pixel away: restores the crispness that scaling and sampling took
     float2 px = 1.0 / float2(float(hdr.get_width()), float(hdr.get_height()));
@@ -136,8 +132,23 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(u.scene + 0.5), 0, 132)]));
     float grey = dot(col, float3(0.2627, 0.6780, 0.0593));
     col *= pow(max(grey, 1e-4) / 0.20, mix(0.12, 0.22, dry));                // a harder paper: real blacks, real whites
-    col *= mask * (1.0 + u.trans * 5.0);
-    col += float3(0.8, 0.9, 1.2) * u.trans * mask * 0.6;
+    // Scene cuts: the new sheet is rolled on over the last frame of the old one. A ragged edge with one black line of ink
+    // travels across in three quarters of a second, the other way every second cut.
+    if (cut.x >= 0.0 && u.st < 0.75) {
+        float run = u.st / 0.75;
+        run = run * run * (3.0 - 2.0 * run) * 1.24 - 0.12;
+        float along = (cut.y > 0.5 ? 1.0 - in.uv.x : in.uv.x) * 0.86 + in.uv.y * 0.14;
+        float at = along + 0.11 * (vnoise2(in.uv * float2(7.0, 19.0)) - 0.5) + 0.035 * (vnoise2(in.uv * float2(90.0, 160.0)) - 0.5);
+        if (at > run) {                                                     // not rolled yet: the old print
+            float pdry = cut.x > 50.5 && cut.x < 131.5 ? 1.0 : 0.0;
+            float2 q = in.uv - 0.5;
+            col = before.sample(smp, in.uv).xyz * (1.0 - mix(0.55, 0.30, pdry) * dot(q, q));
+            col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(cut.x + 0.5), 0, 132)]));
+            col *= pow(max(dot(col, float3(0.2627, 0.6780, 0.0593)), 1e-4) / 0.20, mix(0.12, 0.22, pdry));
+            col *= 1.0 - 0.30 * smoothstep(0.09, 0.0, at - run);            // the roller's shadow runs ahead of it
+        }
+        col *= smoothstep(0.004, 0.012, abs(at - run));
+    }
     float peak = max(u.edr, 1.0);
     col = pow(max(hdrFit(max(col, float3(0.0)) * 1.15, peak, meter[0] * 1.15), float3(0.0)), float3(1.0 / 2.2));
     // title card, chunky pixels, typed in then wiped

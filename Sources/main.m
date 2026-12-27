@@ -83,6 +83,9 @@ static void die(NSString *s) {
     unsigned _tick;
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3];
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom - 1], _trail[2];
+    id<MTLTexture> _prev;   // the last frame of the scene before: the next one is rolled on over it
+    int _prevScene;
+    double _lastT;
     id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2], _psiTex, _order[2];
     id<MTLTexture> _mean[2];
     id<MTLTexture> _orb[2], _orbTex, _land, _air[2], _airPrs[2], _airDiv;
@@ -991,6 +994,16 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
 
 - (id<MTLCommandBuffer>)encode:(id<MTLCommandBuffer>)cb pass:(MTLRenderPassDescriptor *)pass outW:(int)outW outH:(int)outH
           time:(double)t mouseX:(float)mx mouseY:(float)my simSteps:(int)steps {
+    // A cut in the running show keeps the outgoing frame; a seek or a test shot has none to keep.
+    HXSync next;
+    hx_sync(t, &next);
+    if ((int)next.scene != _lastScene) {
+        BOOL running = _hdr && _lastScene >= 0 && fabs(t - _lastT) < 0.25;
+        _prev = running ? _hdr : nil;
+        _prevScene = running ? _lastScene : 0;
+        if (running) _hdr = nil;
+    }
+    _lastT = t;
     [self resizeW:outW h:outH];
     HXSync y;
     Uniforms u = [self uniformsAt:t sync:&y];
@@ -1187,6 +1200,9 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [p setFragmentBuffer:_meterBuf offset:0 atIndex:2];
     [p setFragmentTexture:_hdr atIndex:0];
     [p setFragmentTexture:_bu[0] atIndex:1];
+    float cut[2] = {_prev ? (float)_prevScene : -1.0f, (float)(hx_slot(scene) & 1)};
+    [p setFragmentBytes:cut length:sizeof cut atIndex:3];
+    [p setFragmentTexture:_prev ? _prev : _hdr atIndex:2];
     [p drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [p endEncoding];
     return cb;
