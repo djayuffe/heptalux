@@ -66,10 +66,6 @@ static float3 surfaceFlow(float3 x, constant SunP& u, constant SunTube* reg) {
     g -= n * dot(g, n);
     return v + g * 0.05;
 }
-static float3 dipoleField(float3 x, float m) {
-    float r2 = dot(x, x), r = sqrt(r2);
-    return m * (3.0 * x.y * x / r2 - float3(0.0, 1.0, 0.0)) / (r2 * r);
-}
 kernel void storm_init(constant SunP& u [[buffer(0)]], device float4* V [[buffer(1)]], device float4* A [[buffer(2)]], uint3 g [[thread_position_in_grid]]) {
     float3 x = cellPos(g, u);
     float r = max(length(x), 0.25);

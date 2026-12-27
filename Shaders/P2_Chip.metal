@@ -17,59 +17,6 @@ constant float3 ASH = float3(0.170, 0.167, 0.160);
 constant float3 PAPER = float3(0.72, 0.695, 0.635);
 constant float3 RED = float3(0.60, 0.026, 0.009);
 
-// 72. LATHE - four towers turned on the sound. The cross-section at any height is the waveform that voice had at that
-// moment; the top is now, and the last seconds of the song stand below it in stone. The people are people.
-struct LatheScene {
-    Chip c;
-    float now, turn;
-    float man(float3 p, float x, float z, float s) const { p -= float3(x, -3.4, z); p /= s; float a = clamp(p.y, 0.10, 0.36); return min(length(float3(p.x, (p.y - a) * 0.9, p.z)) - 0.062 - 0.02 * smoothstep(0.36, 0.1, p.y), length(p - float3(0.0, 0.50, 0.0)) - 0.052) * s * 0.8; }
-    float map(float3 p) const {
-        float k = clamp(floor(p.x / 3.0) + 0.5, -1.5, 1.5), x = p.x - 3.0 * k, z = p.z - 1.1 * k * k * 0.0 - 1.9 * (k + 1.5) * 0.75;
-        int v = int(k + 1.6);
-        float r = length(float2(x, z)), d;
-        if (r > 1.45) d = r - 1.25;
-        else {
-            float t = now - (8.6 - p.y) * 0.27;
-            if (t < 0.0) d = max(r - 0.42, 0.02);
-            else {
-                float a = atan2(z, x) / TAU + turn, vol = c.info(v, t).y;
-                d = (r - 0.50 - 0.72 * sqrt(vol) * (0.10 + 0.90 * (0.5 + 0.5 * c.wave(v, t, a)))) * 0.42;
-            }
-            d = max(d, p.y - 8.6);
-        }
-        d = min(d, p.y + 3.4);
-        return p.y < -2.9 ? min(d, min(man(p, -2.9, -2.1, 0.62), min(man(p, -2.72, -2.0, 0.60), man(p, 1.6, -0.9, 0.62)))) : d;
-    }
-};
-fragment float4 fs_lathe(VOut in [[stage_in]], constant U& u [[buffer(0)]], CHIP_ARGS) {
-    float2 uv = centred(in.uv, u.res);
-    LatheScene s;
-    s.c = chipOf(cw, ci, cn); s.now = u.st; s.turn = 0.012 * u.beat;
-    float cut = gmod(floor(u.beat / 16.0), 2.0), b = u.beat - 16.0 * floor(u.beat / 16.0);
-    float3 ro = cut < 0.5 ? float3(-6.6 + 0.10 * b, -2.75, -6.4 + 0.08 * b) : float3(7.2 - 0.05 * b, -2.2 + 0.05 * b, -3.6), ta = cut < 0.5 ? float3(0.4, 2.1, 2.6) : float3(-0.4, 3.0, 2.2);
-    ro += float3(4.0 * u.mouse.x, 3.0 * max(u.mouse.y, -0.1), 0.0);
-    float3 rd = camRay(uv, ro, ta, cut < 0.5 ? -0.06 : 0.0, 1.25), l = normalize(float3(-0.80, 0.42, -0.34));
-    float3 back = mix(float3(0.42, 0.41, 0.385), float3(0.20, 0.20, 0.197), smoothstep(-0.05, 0.75, rd.y)), col = back;
-    float tf = rd.y < 0.0 ? (-3.4 - ro.y) / rd.y : 1e4, t = hzMarch(s, ro, rd, 0.2, min(tf, 44.0), 92, 1.0);
-    bool fl = t < 0.0 || t > tf - 0.02 * tf * 0.1;
-    if (fl) t = tf;
-    if (t < 200.0) {
-        fl = fl || (ro + rd * t).y < -3.37 + 0.001 * t;
-        float3 x = ro + rd * t, n = fl ? float3(0.0, 1.0, 0.0) : hzNormal(s, x, 0.010 + 0.0008 * t);
-        float k = clamp(floor(x.x / 3.0) + 0.5, -1.5, 1.5); int v = int(k + 1.6);
-        float at = s.now - (8.6 - x.y) * 0.27, sh = hzShadow(s, x + n * 0.03, l, 0.06, 7.0, 18, 16.0), ao = hzOcc(s, x, n, 0.22);
-        float4 f = s.c.info(v, at);
-        bool folk = !fl && x.y < -2.9 && length(float2(x.x - 3.0 * k, x.z - 1.425 * (k + 1.5))) > 1.3;
-        float3 base = fl ? float3(0.36, 0.35, 0.325) : folk ? INK : PAPER * 0.80;
-        base *= 0.88 + 0.16 * vnoise(x * float3(2.0, 9.0, 2.0));
-        if (!fl && !folk && f.z > 0.5 && f.w < 0.045 && v != 3) base = RED;                       // one course of brick where a note was struck
-        if (!fl && !folk && v == 3 && f.z > 1.5 && f.z < 2.5) base = RED;                         // the snare is all red
-        col = base * (float3(2.1, 2.03, 1.88) * max(dot(n, l), 0.0) * sh + float3(0.23, 0.235, 0.235) * (0.62 + 0.38 * n.y) * ao);
-        col = mix(back, col, exp(-pow(t * 0.030, 2.0)));
-    }
-    return epOut(col);
-}
-
 // 73. GLENZ - four convex solids of smoked glass inside each other, one of them red. Every ray is cut exactly by all of
 // their planes and loses ink at each; what is left of the light after them lies on the paper.
 static float2 gzPlanes(float3 o, float3 d, float a, float b, float e, thread int& f0, thread int& f1) {  // 26-hedron with moving cuts
@@ -167,49 +114,6 @@ fragment float4 fs_kefrens(VOut in [[stage_in]], constant U& u [[buffer(0)]], CH
     return epOut(col * shade);
 }
 
-// 75. SNAKE CHARMER - unlimited bobs, except that each is a plaster ball with weight. Four voices: size is how loud a
-// voice was when the ball passed, height is the note. The melody is the blue one.
-fragment float4 fs_snakes(VOut in [[stage_in]], constant U& u [[buffer(0)]], CHIP_ARGS) {
-    float2 uv = centred(in.uv, u.res);
-    Chip c = chipOf(cw, ci, cn);
-    float cut = gmod(floor(u.beat / 8.0), 4.0), b0 = u.beat - 8.0 * floor(u.beat / 8.0);
-    float ang = 1.9 * cut + 0.03 * b0 + 2.5 * u.mouse.x, el = (cut == 1.0 ? 1.15 : cut == 3.0 ? 0.42 : 0.07) + u.mouse.y, dist = cut == 1.0 ? 7.4 : 5.6;
-    float3 ta = float3(0.0, cut == 1.0 ? -0.6 : 0.10, 0.0), ro = ta + dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el)), rd = camRay(uv, ro, ta, 0.0, 1.95), l = normalize(float3(-0.70, 0.62, -0.35));
-    float ground = -1.35, best = rd.y < 0.0 ? (ground - ro.y) / rd.y : 1e4, floorT = best, occ = 1.0;
-    float3 F = best < 1e3 ? ro + rd * best : float3(0.0), nc = float3(0.0);
-    float shade = 1.0, nr = 1.0; int who = -1;
-    float4 B[40];
-    for (int v = 0; v < 4; v++) for (int k = 0; k < 10; k++) {
-        float fv = float(v), a = fv * TAU / 4.0, late = 0.084 * float(k), t = u.st - late;
-        int id = v * 10 + k;
-        if (t < 0.0) { B[id] = float4(0.0, -99.0, 0.0, 0.01); continue; }
-        float4 f = c.info(v, t);
-        float b = (u.beat - late * u.bpm / 60.0) * 0.42, lift = f.x > 1.0 ? clamp(log2(f.x / (v == 0 ? 90.0 : v == 3 ? 200.0 : 350.0)), -1.0, 1.0) : 0.0;
-        float R = 2.0 + 0.6 * sin(b * 1.7 + a), th = b * (1.0 + 0.12 * fv) + a, r = (0.13 + 0.50 * sqrt(f.y)) * (1.0 - 0.042 * float(k));
-        float3 q = float3(R * cos(th), max(0.55 + 0.80 * lift + 0.55 * sin(b * 2.3 + a * 2.0), ground + r), R * sin(th));
-        B[id] = float4(q, r);
-        float3 o = ro - q; float bb = dot(o, rd), dd = bb * bb - dot(o, o) + r * r;
-        if (dd > 0.0) { float h = -bb - sqrt(dd); if (h > 0.0 && h < best) { best = h; nc = q; nr = r; who = id; } }
-    }
-    float3 back = mix(float3(0.50, 0.485, 0.445), float3(0.30, 0.297, 0.285), smoothstep(-0.1, 0.8, rd.y)), col = back;
-    if (who >= 0 || floorT < 1e3) {
-        float3 x = ro + rd * best, n = who >= 0 ? (x - nc) / nr : float3(0.0, 1.0, 0.0);
-        for (int i = 0; i < 40; i++) {                                                         // exact shadows, exact occlusion, from every ball
-            if (i == who) continue;
-            float3 o = B[i].xyz - x; float r = B[i].w, along = dot(o, l), d2 = dot(o, o);
-            if (along > 0.0) shade = min(shade, smoothstep(0.88, 1.10, sqrt(max(d2 - along * along, 0.0)) / r));
-            occ *= 1.0 - max(dot(n, o), 0.0) / sqrt(d2) * r * r / d2 * 0.9;
-        }
-        int v = who / 10;
-        float3 base = who < 0 ? float3(0.36, 0.35, 0.325) : v == 0 ? INK * 2.4 : v == 1 ? PAPER : v == 2 ? HZ_BLUE : ASH * 1.5;
-        if (who >= 0) occ *= 0.60 + 0.40 * smoothstep(ground, ground + 1.2, x.y);
-        col = base * (float3(1.75, 1.70, 1.58) * max(dot(n, l), 0.0) * shade + float3(0.27, 0.275, 0.275) * (0.60 + 0.40 * n.y) * max(occ, 0.0));
-        if (who >= 0) col += float3(0.10) * pow(max(dot(n, normalize(l - rd)), 0.0), 24.0) * shade;
-        else col = mix(back, col, exp(-dot(x.xz, x.xz) * 0.010));
-    }
-    return epOut(col);
-}
-
 // 76. SIX PLANES - a print pulled apart. Three inks, two screens each: black, red, grey, every sheet a field of single
 // bits. They hang at different depths, scaled so that they register from exactly one place in the room.
 static float3 plPic(float2 p, constant U& u, Chip c) {                                     // coverage of black, red and grey
@@ -251,39 +155,6 @@ fragment float4 fs_planes(VOut in [[stage_in]], constant U& u [[buffer(0)]], CHI
         float3 ink = ch == 0 ? float3(0.055, 0.055, 0.058) : ch == 1 ? float3(0.88, 0.075, 0.035) : float3(0.56, 0.555, 0.54);
         col *= mix(float3(1.0), ink, on * ((k & 1) == 0 ? 0.94 : 0.70));
         col *= 1.0 - away * (0.035 + 0.5 * smoothstep(0.010, 0.004, min(e.x, e.y)));                 // the film itself, and its edge
-    }
-    return epOut(col);
-}
-
-// 77. MINTERMS - the blitter could combine three pictures in 256 ways. Here are all of them on one sheet, and the black of
-// any one of them is made of the whole sheet again. The one the beat is on is printed red.
-static float mtCell(float2 q, int m, constant U& u, Chip c, float px) {                       // q in -0.5..0.5; one of 256 logic functions
-    float2 a = rot2(u.beat * PI / 16.0) * q, b = q - 0.17 * float2(sin(u.beat * PI / 8.0), cos(u.beat * PI / 8.0));
-    float A = 0.27 - max(abs(a.x), abs(a.y)), B = 0.25 + 0.03 * u.kick - length(b);
-    float C = 0.24 * sqrt(c.info(2, u.st).y + c.info(1, u.st).y * 0.5) * c.wave(c.info(2, u.st).y > 0.05 ? 2 : 1, u.st, q.x * 1.02 + 0.5) - q.y;
-    float3 w = smoothstep(float3(-px), float3(px), float3(A, B, C)); float s = 0.0;
-    for (int i = 0; i < 8; i++) if (((m >> i) & 1) == 1) s += ((i & 4) ? w.x : 1.0 - w.x) * ((i & 2) ? w.y : 1.0 - w.y) * ((i & 1) ? w.z : 1.0 - w.z);
-    return s;
-}
-fragment float4 fs_minterms(VOut in [[stage_in]], constant U& u [[buffer(0)]], CHIP_ARGS) {
-    float2 uv = centred(in.uv, u.res);
-    Chip c = chipOf(cw, ci, cn);
-    float cyc = u.beat / 16.0, k = floor(cyc), f = cyc - k, z = pow(16.0, f);                          // one level deeper every four bars
-    float2 aim = float2(4.0 + floor(8.0 * hash11(k + 0.3)), 4.0 + floor(8.0 * hash11(k + 7.7))) + 0.5;
-    float2 p = rot2(0.785 * gmod(k, 2.0) * 0.0 + 0.6 * u.mouse.x) * uv * 7.6, centre = mix(float2(8.0), aim, 1.0 - pow(1.0 - f, 3.0)), x = centre + p / z;
-    float px = 7.6 * 2.0 / (u.res.y * z), mask = 1.0;
-    float3 col = float3(0.0); bool flip = gmod(k, 2.0) > 0.5;
-    float hb = floor(u.beat * 2.0); int now = int(aim.y + floor(5.0 * hash11(hb * 0.71)) - 2.0) * 16 + int(aim.x + floor(5.0 * hash11(hb * 1.37 + 3.0)) - 2.0);
-    for (int lv = 0; lv < 3 && mask > 0.003; lv++) {
-        float2 id = floor(x), q = x - id - 0.5; id = float2(gmod(id.x, 16.0), gmod(id.y, 16.0));
-        int m = int(id.y) * 16 + int(id.x);
-        float vis = smoothstep(0.42, 0.08, px), line = smoothstep(0.462 - px, 0.470, max(abs(q.x), abs(q.y)));
-        float s = mix(0.5, mtCell(q / 0.93, m, u, c, max(px * 1.1, 0.002)), vis) * (1.0 - line);
-        float deep = lv == 0 ? smoothstep(2.0, 9.0, z) : lv == 1 ? smoothstep(20.0, 60.0, z) : 0.0;
-        float3 paper = flip ? INK : PAPER, ink = m == now && lv == 0 ? RED : flip ? PAPER : INK;
-        col += mask * (1.0 - s) * paper + mask * s * (1.0 - deep) * ink;
-        mask *= s * deep; flip = !flip;
-        x = (q + 0.5) * 16.0; px *= 16.0;
     }
     return epOut(col);
 }
@@ -360,60 +231,5 @@ fragment float4 fs_tracker(VOut in [[stage_in]], constant U& u [[buffer(0)]], CH
         if (abs(x.z - 0.02) < 0.022 && abs(x.x) < 3.6) col = RED * 1.4;                          // the play line
     }
     if (far < 1e4) col = mix(back, col, exp(-pow(far / 24.0, 1.6)));
-    return epOut(col);
-}
-
-// 79. SLOW SOUND - what the air would look like if sound took seconds to cross the room. Four voices stand in a black
-// mirror; the rings are their true waveforms, as loud as they were when they left, and they add where they meet.
-struct SoundScene {
-    Chip c; float st, beat;
-    float2 src(int v) const { float a = float(v) * PI * 0.5 + 0.10 * beat; return (2.1 + 0.6 * sin(0.07 * beat + float(v))) * float2(cos(a), sin(a)); }
-    float h(float2 p) const {
-        float s = 0.0;
-        for (int v = 0; v < 4; v++) {
-            float d = length(p - src(v)), t = st - d * 0.26;
-            if (t < 0.0) continue;
-            float4 f = c.info(v, t);
-            float k = v == 0 ? 1.1 : v == 3 ? 0.9 : 1.5 + 0.6 * clamp(log2(max(f.x, 60.0) / 300.0), -1.0, 1.0);
-            s += c.wave(v, t, (st - d * 0.26) * k * 1.9) * f.y * f.y / (0.75 + 0.30 * d);
-        }
-        return 0.15 * s;
-    }
-};
-fragment float4 fs_slowsound(VOut in [[stage_in]], constant U& u [[buffer(0)]], CHIP_ARGS) {
-    float2 uv = centred(in.uv, u.res);
-    SoundScene s;
-    s.c = chipOf(cw, ci, cn); s.st = u.st; s.beat = u.beat;
-    float cut = gmod(floor(u.beat / 16.0), 3.0), b0 = u.beat - 16.0 * floor(u.beat / 16.0);
-    float ang = 0.8 * cut + 0.018 * b0 + 2.5 * u.mouse.x, el = (cut == 1.0 ? 1.18 : cut == 2.0 ? 0.34 : 0.10) + max(u.mouse.y, -0.05), dist = cut == 1.0 ? 9.5 : 7.4;
-    float3 ta = float3(0.0, cut == 1.0 ? 0.0 : 0.75, 0.0), ro = ta + dist * float3(sin(ang) * cos(el), sin(el), -cos(ang) * cos(el)), rd = camRay(uv, ro, ta, 0.0, 1.35);
-    // an overcast sky with one slit of white over the horizon
-    float3 col = mix(float3(0.62, 0.60, 0.555), float3(0.085, 0.086, 0.086), smoothstep(0.0, 0.55, rd.y));
-    float dT = 1e5; float3 pole = float3(0.0); int who = -1;
-    for (int v = 0; v < 4; v++) {                                                            // the voices: black masts, as tall as they are loud
-        float2 q = s.src(v), o = ro.xz - q, d = rd.xz; float a = dot(d, d), b = dot(o, d), r = 0.085, h = b * b - a * (dot(o, o) - r * r);
-        if (h <= 0.0) continue;
-        float t = (-b - sqrt(h)) / a, y = ro.y + rd.y * t, H = 0.35 + 2.7 * sqrt(s.c.info(v, u.st).y);
-        if (t > 0.0 && y > -0.1 && y < H && t < dT) { dT = t; who = v; float2 pn = (o + d * t) / r; pole = float3(pn.x, y / H, pn.y); }
-    }
-    if (rd.y < -0.0005) {
-        float t = -ro.y / rd.y;
-        for (int i = 0; i < 3; i++) { float3 q = ro + rd * t; t += (q.y - s.h(q.xz)) / max(-rd.y, 0.12) * 0.7; }
-        if (t < dT) {
-            who = -1;
-            float3 x = ro + rd * t;
-            float e = 0.022 + 0.0040 * t, h0 = s.h(x.xz), hx = s.h(x.xz + float2(e, 0.0)) - h0, hz = s.h(x.xz + float2(0.0, e)) - h0, calm = exp(-t * 0.075) * 1.25;
-            float3 n = normalize(float3(-hx / e * calm, 1.0, -hz / e * calm)), r = reflect(rd, n); r.y = abs(r.y);
-            float fr = 0.03 + 0.97 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
-            float3 env = mix(float3(0.62, 0.60, 0.555), float3(0.085, 0.086, 0.086), smoothstep(0.0, 0.30, r.y)) + float3(9.0, 8.8, 8.2) * smoothstep(0.55, 0.80, r.y) * smoothstep(-0.05, 0.05, r.x * 0.8 + r.z * 0.6);          // half the sky is lit
-            for (int v = 0; v < 4; v++) {                                                     // the masts, bent in the rings
-                float2 q = s.src(v), o = x.xz - q, d = normalize(r.xz + 1e-5); float b = -dot(o, d), off = abs(o.x * d.y - o.y * d.x), H = 0.35 + 2.7 * sqrt(s.c.info(v, u.st).y);
-                if (b > 0.0 && off < 0.085 && b * r.y / max(length(r.xz), 1e-3) < H) env = v == 2 ? RED : INK;
-            }
-            col = INK * 0.6 + env * fr * 1.05;
-            col = mix(col, float3(0.50, 0.485, 0.45), 1.0 - exp(-pow(t / 34.0, 2.0)));
-        }
-    }
-    if (who >= 0) { float lam = max(dot(normalize(float3(pole.x, 0.0, pole.z)), normalize(float3(-0.8, 0.0, -0.5))), 0.0); col = (who == 2 ? RED : INK * 1.6) * (0.35 + 1.4 * lam); }
     return epOut(col);
 }

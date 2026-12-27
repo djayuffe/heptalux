@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.0.0
+- Forty-eight effects moved to a demo of their own: 1, 3, 6, 8, 10, 13, 16, 17, 20, 21, 23, 26, 27, 33, 35-39, 42, 44, 48, 50, 59-61, 65, 67, 68, 72, 75, 77, 79, 82, 84, 85, 89, 91, 98-100, 103, 104, 111, 114, 116, 123 and 126, with their tunes, modules, MP3s and scores
+- The 85 that stay keep their numbers, keys and file names. A key whose scene has left does nothing
+- The show is a list, `hx_show` in `Sources/Synth.c`. Names are in `Sources/Names.h`
+- Shaders, simulations and buffers only the moved effects used are gone; `--module` uses Long Play as its picture
+
 ## 11.2.0
 - Five scenes, 128-132, each with a new four-voice AHX module: Long Play, Organ, Signal Flags, Array, Airdrop. The modules use filter and pulse sweeps, an echo voice in the gaps of the drums, slides, a shuffled speed and a last verse transposed by the position list. Keys Option+Control+Shift+F1 to F5. Last Raster is now 133
 - Lighter: the eight scenes over 8.3 ms in the 11.1 test (Lighthouse, Engine, Quarry, Five Fingers, Spillway, Music Box, Grand Action, Still Water). The crowd in Five Fingers and the comb of Music Box are found cell by cell and in their own slab instead of in the whole distance field

@@ -7,7 +7,7 @@
 #include "Synth.h"
 #include "Modules.h"
 #include "Names.h"
-#include "Atoms.h"
+#include <math.h>
 
 // Mirrors `struct U` in 00_Common.metal: 26 packed floats.
 typedef struct {
@@ -21,19 +21,14 @@ typedef struct {
 } Uniforms;
 _Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 
-enum { kSparks = 1464 * 1024, kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6,
-       kGrains = 600000, kSilk = 1 << 20, kFire = 480000, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288, kJacobi = 16,
-       SC_LOOM = 2, SC_MYCO = 3, SC_SAND = 7, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21,
-       kFlakes = 9000, kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_FIRE = 22, SC_LAST = HX_SCENES-1,
-       SC_REEF = 6, SC_CELL = 9, SC_SEA = 15, SC_KNOT = 23, SC_QUANTUM = 24, SC_WINDOW = 25, SC_LIQUID = 26,
-       kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, kPaneW = 512, kPaneH = 288, kWallW = 1024, kWallH = 576,
-       kWallPhotons = 1 << 21, SC_FERRO = 1, SC_TUNNEL = 11, SC_NORD = 10, SC_BIO = 12, SC_SOLAR = 14,
-       kOrb = 512, kLandW = 1024, kLandH = 768, kLandSteps = 1500, kSmokeW = 96, kSmokeH = 40, kSmokeD = 88, kBio = 64,
-       SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29, SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 96, kDyeW = 1920, kDyeH = 1080,
-       SC_STORM2 = 33, kSun = 96, kSunCells = 1024, kSunPlasma = 384 * 1024, kSunLines = 192,
-       SC_CONCRETE = 31, kCityW = 224, kCityH = 40, kCityD = 128,
-       SC_GARDEN = 34, kGarden = 28, SC_SHY = 35, SC_BIT = 36, kBuckets = 131072, kBitW = 960, kBitH = 600, kBitL = 512,
-       SC_LAMPS = 37, SC_WIND = 38, SC_TAILS = 39, SC_WAY = 40, SC_NORTH = 42, SC_TYPE = 45, SC_RAIN = 46, SC_HARP = 48, SC_ENDINGS = 50, kComets = 3072, kTail = 128, kWayW = 448, kWayH = 104 };
+enum { kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6, kSilk = 1 << 20, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288,
+       kJacobi = 16, SC_MYCO = 3, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21, kFlakes = 9000,
+       kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_LAST = HX_SCENES-1, SC_REEF = 6, SC_KNOT = 23, SC_QUANTUM = 24,
+       kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, SC_FERRO = 1, SC_TUNNEL = 11, SC_NORD = 10, SC_SOLAR = 14, kOrb = 512,
+       kLandW = 1024, kLandH = 768, kLandSteps = 1500, kSmokeW = 96, kSmokeH = 40, kSmokeD = 88, SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29,
+       SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 96, kDyeW = 1920, kDyeH = 1080, SC_STORM2 = 33, kSun = 96, kSunCells = 1024,
+       kSunPlasma = 384 * 1024, kSunLines = 192, SC_CONCRETE = 31, kCityW = 224, kCityH = 40, kCityD = 128, SC_TAILS = 39, SC_WAY = 40, SC_NORTH = 42,
+       SC_TYPE = 45, SC_RAIN = 46, SC_HARP = 48, SC_ENDINGS = 50, kComets = 3072, kTail = 128, kWayW = 448, kWayH = 104 };
 static const double kMaxPixels = 3840.0 * 2400.0;
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
@@ -72,27 +67,26 @@ static void die(NSString *s) {
 @implementation Renderer {
     id<MTLCommandQueue> _queue;
     NSString *_path;
-    id<MTLRenderPipelineState> _scene[HX_SCENES], _points, _sand, _storm, _fire, _snow, _ribbon, _knot, _loops, _truths, _streak, _field, _post, _postEDR;
+    id<MTLRenderPipelineState> _scene[HX_SCENES], _storm, _snow, _ribbon, _knot, _loops, _truths, _streak, _field, _post, _postEDR;
     id<MTLComputePipelineState> _agents, _diffuse, _down, _up;
-    id<MTLComputePipelineState> _sandStep, _photon, _resolve, _beam, _haze, _react, _cone[4], _meter[2], _echo[4], _cast, _chimera[3], _melt, _trace, _quantum[4], _window[4], _nematic[2], _orbStep[2][2], _orbShow, _sunTrace, _erode, _landShow, _sky[2], _smoke[4], _bio[2], _ink[5];  // velocity, divergence, jacobi, project, dye
-    id<MTLComputePipelineState> _sun[11], _city[2], _plant, _shy[3], _bit[7], _lampK[2], _tailK[2], _way;
+    id<MTLComputePipelineState> _photon, _resolve, _beam, _haze, _react, _cone[4], _meter[2], _echo[4], _cast, _chimera[3], _melt, _trace, _quantum[4], _orbStep[2][2], _orbShow, _sunTrace, _erode, _landShow, _sky[2], _smoke[4], _ink[5];
+    id<MTLComputePipelineState> _sun[11], _city[2], _tailK[2], _way;
     id<MTLRenderPipelineState> _tails, _dust;
     id<MTLComputePipelineState> _harpSetup;
     id<MTLBuffer> _harp, _track[MOD_TRACKS][3], _chip[HX_COLOSSAL - HX_CHIP][3];   // the voices of each AHX module: waveforms, state, pattern
-    id<MTLBuffer> _cells[2], _cubes, _atoms[2], _home, _bitHead, _bitNext, _bitImg, _bitSh, _bitCount;
-    int _bitNow, _atomCount;
+    id<MTLBuffer> _cells[2], _cubes;
     id<MTLBuffer> _sunV, _sunW, _sunA[2], _sunB, _sunSet;
     id<MTLTexture> _sunFlow, _sunMag, _sunCells[2];
     int _sunA0, _sunC0;
     id<MTLBuffer> _bins, _meterBuf, _sea[2], _postBuf, _crystal;
     int _echoCycle, _echoStep, _echoDir, _echoNow;
     unsigned _tick;
-    id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _grainBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3], _paneBuf, _wallBuf;
+    id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3];
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom - 1], _trail[2];
-    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2], _psiTex, _paneTex, _wallTex[2], _order[2];
+    id<MTLTexture> _vel[2], _prs[2], _div, _dye[2], _skin[2], _caustic[2], _hazeTex[2], _psiTex, _order[2];
     id<MTLTexture> _mean[2];
-    id<MTLTexture> _orb[2], _orbTex, _land, _air[2], _airPrs[2], _airDiv, _light[2], _flesh;
-    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _causticIndex, _wallIndex, _orderIndex, _orbIndex, _airIndex, _airPrsIndex, _lightIndex, _simFrame, _lastScene;
+    id<MTLTexture> _orb[2], _orbTex, _land, _air[2], _airPrs[2], _airDiv;
+    int _trailIndex, _velIndex, _prsIndex, _dyeIndex, _skinIndex, _causticIndex, _orderIndex, _orbIndex, _airIndex, _airPrsIndex, _simFrame, _lastScene;
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device resources:(NSString *)path {
@@ -126,7 +120,6 @@ static void die(NSString *s) {
     if (!_queue) die(@"cannot allocate Metal resources");
     _agentBuf = [self buffer:kAgents * 16];
     _depositBuf = [self buffer:kTrailW * kTrailH * 12];
-    _grainBuf = [self buffer:kGrains * 16];
     _photonBuf = [self buffer:kPhotonMap * kPhotonMap * 12];
     _beamBuf = [self buffer:kBeams * 48];
     _harp = [self buffer:8 * 2048];
@@ -137,13 +130,6 @@ static void die(NSString *s) {
     _cells[0] = [self buffer:kCityW * kCityH * kCityD];
     _cells[1] = [self buffer:kCityW * kCityH * kCityD];
     _cubes = [self buffer:kCityW * kCityH * kCityD * 32];
-    _atoms[0] = [self buffer:HX_ATOMS * 16];
-    _atoms[1] = [self buffer:HX_ATOMS * 16];
-    _bitHead = [self buffer:kBuckets * 4];
-    _bitNext = [self buffer:HX_ATOMS * 4];
-    _bitImg = [self buffer:kBitW * kBitH * 4];
-    _bitSh = [self buffer:kBitL * kBitL * 4];
-    _bitCount = [self buffer:16];
     _sunV = [self buffer:kSun * kSun * kSun * 16];
     _sunW = [self buffer:kSun * kSun * kSun * 16];
     _sunB = [self buffer:kSun * kSun * kSun * 16];
@@ -154,10 +140,6 @@ static void die(NSString *s) {
     _psi[0] = [self buffer:kQW * kQH * 4];
     _psi[1] = [self buffer:kQW * kQH * 4];
     _psi[2] = [self buffer:kQW * kQH * 4];
-    _paneBuf = [self buffer:kPaneW * kPaneH * 4];
-    _wallBuf = [self buffer:kWallW * kWallH * 12];
-    _home = [_device newBufferWithLength:HX_ATOMS * 16 options:MTLResourceStorageModeShared]; if (!_home) die(@"out of GPU memory");
-    _atomCount = hx_atoms((uint32_t *)_home.contents);
     _bins = [_device newBufferWithLength:64 * 4 options:MTLResourceStorageModeShared];
     _meterBuf = [_device newBufferWithLength:16 options:MTLResourceStorageModeShared];
     if (!_bins || !_meterBuf) die(@"out of GPU memory");
@@ -169,7 +151,6 @@ static void die(NSString *s) {
     for (int i = 0; i < 2; i++) _prs[i] = [self textureW:kInkW h:kInkH usage:rw];
     for (int i = 0; i < 2; i++) _dye[i] = [self textureW:kDyeW h:kDyeH usage:rw];
     for (int i = 0; i < 2; i++) _skin[i] = [self textureW:kSkinW h:kSkinH usage:rw];
-    for (int i = 0; i < 2; i++) _wallTex[i] = [self textureW:kWallW h:kWallH usage:rw];
     for (int i = 0; i < 2; i++) _order[i] = [self textureW:kInkW h:kInkH usage:rw];
     for (int i = 0; i < 2; i++) _hazeTex[i] = [self textureW:kHazeW h:kHazeH usage:rw];
     for (int i = 0; i < 2; i++) _caustic[i] = [self textureW:kPhotonMap h:kPhotonMap usage:rw];
@@ -178,20 +159,16 @@ static void die(NSString *s) {
     for (int i = 0; i < 2; i++) _sunCells[i] = [self textureW:kSunCells h:kSunCells usage:rw];
     for (int i = 0; i < 2; i++) _air[i] = [self volumeW:kSmokeW h:kSmokeH d:kSmokeD];
     for (int i = 0; i < 2; i++) _airPrs[i] = [self volumeW:kSmokeW h:kSmokeH d:kSmokeD];
-    for (int i = 0; i < 2; i++) _light[i] = [self volumeW:kBio h:kBio d:kBio];
     _orbTex = [self textureW:kOrb h:kOrb usage:rw];
     _land = [self textureW:kLandW h:kLandH usage:rw];
     _psiTex = [self textureW:kQW h:kQH usage:rw];
-    _paneTex = [self textureW:kPaneW h:kPaneH usage:rw];
     _div = [self textureW:kInkW h:kInkH usage:rw];
     _sunFlow = [self volumeW:kSun h:kSun d:kSun];
     _sunMag = [self volumeW:kSun h:kSun d:kSun];
     _airDiv = [self volumeW:kSmokeW h:kSmokeH d:kSmokeD];
-    _flesh = [self volumeW:kBio h:kBio d:kBio];
     id<MTLCommandBuffer> cb = [_queue commandBuffer];
     id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
     [b fillBuffer:_depositBuf range:NSMakeRange(0, kTrailW * kTrailH * 12) value:0];
-    [b fillBuffer:_wallBuf range:NSMakeRange(0, kWallW * kWallH * 12) value:0];
     [b fillBuffer:_photonBuf range:NSMakeRange(0, kPhotonMap * kPhotonMap * 12) value:0];
     [b endEncoding];
     [cb commit];
@@ -281,56 +258,33 @@ static void die(NSString *s) {
 
     NSString *err = nil;
     NSString *const fs[HX_SCENES] = {                                // by effect id; an effect that is not in the show has none
-        [0] = @"fs_horizon",
         [1] = @"fs_ferro",
-        [2] = @"fs_loombg",
         [3] = @"fs_myco",
         [4] = @"fs_prism",
-        [5] = @"fs_city",
         [6] = @"fs_reef",
-        [7] = @"fs_sandbg",
         [8] = @"fs_ink",
-        [9] = @"fs_cell",
         [10] = @"fs_nordlys",
         [11] = @"fs_tunnel",
-        [12] = @"fs_biolume",
         [13] = @"fs_loombg",
         [14] = @"fs_solar",
-        [15] = @"fs_sea",
-        [16] = @"fs_poles",
         [17] = @"fs_turing",
         [18] = @"fs_laser",
-        [19] = @"fs_clock",
-        [20] = @"fs_wormhole",
         [21] = @"fs_soap",
-        [22] = @"fs_night",
         [23] = @"fs_loombg",
         [24] = @"fs_quantum",
-        [25] = @"fs_window",
-        [26] = @"fs_liquid",
         [27] = @"fs_echo",
         [28] = @"fs_loombg",
         [29] = @"fs_chimera",
         [30] = @"fs_melt",
         [31] = @"fs_concrete",
-        [32] = @"fs_operators",
         [33] = @"fs_storm",
-        [34] = @"fs_garden",
-        [35] = @"fs_shy",
-        [36] = @"fs_onebit",
-        [37] = @"fs_lamps",
-        [38] = @"fs_wind",
         [39] = @"fs_tails",
         [40] = @"fs_way",
-        [41] = @"fs_missing_drum",
         [42] = @"fs_borrowed_north",
-        [43] = @"fs_third_shore",
         [44] = @"fs_after_the_undo",
         [45] = @"fs_wild_type",
         [46] = @"fs_second_rain",
-        [47] = @"fs_quorum",
         [48] = @"fs_near_miss",
-        [49] = @"fs_buried_bells",
         [50] = @"fs_three_endings",
         [51] = @"fs_type",
         [52] = @"fs_speakers",
@@ -339,74 +293,49 @@ static void die(NSString *s) {
         [55] = @"fs_domino",
         [56] = @"fs_cables",
         [57] = @"fs_robots",
-        [58] = @"fs_rubber",
-        [59] = @"fs_sheet",
-        [60] = @"fs_seed",
         [61] = @"fs_nave",
         [62] = @"fs_monoliths",
         [63] = @"fs_leviathan",
-        [64] = @"fs_babel",
         [65] = @"fs_ink_mountain",
-        [66] = @"fs_world",
-        [67] = @"fs_silk",
         [68] = @"fs_astrolabe",
         [69] = @"fs_manifesto",
         [70] = @"fs_lanterns",
-        [71] = @"fs_lathe",
         [72] = @"fs_glenz",
         [73] = @"fs_kefrens",
-        [74] = @"fs_snakes",
         [75] = @"fs_planes",
-        [76] = @"fs_minterms",
         [77] = @"fs_tracker",
-        [78] = @"fs_slowsound",
         [79] = @"fs_march",
         [80] = @"fs_viaduct",
-        [81] = @"fs_lighthouse",
         [82] = @"fs_jaws",
-        [83] = @"fs_pendulum",
-        [84] = @"fs_bell",
         [85] = @"fs_blacksun",
         [86] = @"fs_giant",
         [87] = @"fs_archive",
-        [88] = @"fs_engine",
         [89] = @"fs_launch",
-        [90] = @"fs_well",
         [91] = @"fs_mills",
         [92] = @"fs_press",
         [93] = @"fs_umbrellas",
         [94] = @"fs_cards",
         [95] = @"fs_thunder",
         [96] = @"fs_sentence",
-        [97] = @"fs_orrery",
-        [98] = @"fs_fault_lines",
-        [99] = @"fs_paper_nautilus",
         [100] = @"fs_blind_print",
         [101] = @"fs_undertow",
-        [102] = @"fs_relay",
-        [103] = @"fs_crown_glass",
         [104] = @"fs_night_train",
         [105] = @"fs_suture",
         [106] = @"fs_vanishing_point",
         [107] = @"fs_quarry",
         [108] = @"fs_starlings",
         [109] = @"fs_fingers",
-        [110] = @"fs_mirrors",
         [111] = @"fs_spillway",
         [112] = @"fs_towers",
-        [113] = @"fs_spine",
         [114] = @"fs_swings",
-        [115] = @"fs_bridge",
         [116] = @"fs_hourglass",
         [117] = @"fs_musicbox",
         [118] = @"fs_choir",
         [119] = @"fs_ballistics",
         [120] = @"fs_piano",
         [121] = @"fs_port",
-        [122] = @"fs_fireworks",
         [123] = @"fs_chart",
         [124] = @"fs_lifts",
-        [125] = @"fs_cistern",
         [126] = @"fs_typewriter",
         [127] = @"fs_longplay",
         [128] = @"fs_organ",
@@ -426,26 +355,17 @@ static void die(NSString *s) {
         @"meter_count",
         @"meter_read",
         @"turing_step",
-        @"sand_step",
         @"prism_photons",
         @"prism_resolve",
         @"laser_setup",
         @"laser_fog",
         @"reef_cone",
-        @"cell_cone",
-        @"sea_cone",
         @"hall_cone",
         @"light_trace",
         @"quantum_wall",
         @"quantum_re",
         @"quantum_im",
         @"quantum_show",
-        @"window_solve",
-        @"window_show",
-        @"window_photons",
-        @"window_resolve",
-        @"nematic_force",
-        @"nematic_order",
         @"ferro_a",
         @"ferro_b",
         @"sun_a",
@@ -460,8 +380,6 @@ static void die(NSString *s) {
         @"smoke_div",
         @"smoke_press",
         @"smoke_project",
-        @"bio_medium",
-        @"bio_light",
         @"echo_drop",
         @"echo_step",
         @"echo_post",
@@ -485,22 +403,9 @@ static void die(NSString *s) {
         @"storm_haze",
         @"storm_lines",
         @"harp_setup",
-        @"lamp_reach",
-        @"lamp_argue",
         @"tail_move",
         @"tail_foresee",
         @"way_step",
-        @"garden_plant",
-        @"shy_seed",
-        @"shy_grow",
-        @"shy_look",
-        @"bit_start",
-        @"bit_clear",
-        @"bit_link",
-        @"bit_move",
-        @"bit_nudge",
-        @"bit_wipe",
-        @"bit_splat",
         @"ink_velocity",
         @"ink_divergence",
         @"ink_jacobi",
@@ -509,10 +414,7 @@ static void die(NSString *s) {
     ]) { id<MTLComputePipelineState> p = [self kernel:lib name:n error:&err]; if (p) k[n] = p; }
     NSMutableDictionary<NSString *, id<MTLRenderPipelineState>> *d = [NSMutableDictionary dictionary];      // points, lines and ribbons: vertex and fragment function
     for (NSArray<NSString *> *n in @[
-        @[@"vs_loom", @"fs_loom"],
-        @[@"vs_sand", @"fs_loom"],
         @[@"vs_storm", @"fs_loom"],
-        @[@"vs_midnight", @"fs_loom"],
         @[@"vs_snow", @"fs_loom"],
         @[@"vs_beam", @"fs_beam"],
         @[@"vs_knot", @"fs_loom"],
@@ -552,26 +454,17 @@ static void die(NSString *s) {
     _meter[0] = k[@"meter_count"];
     _meter[1] = k[@"meter_read"];
     _react = k[@"turing_step"];
-    _sandStep = k[@"sand_step"];
     _photon = k[@"prism_photons"];
     _resolve = k[@"prism_resolve"];
     _beam = k[@"laser_setup"];
     _haze = k[@"laser_fog"];
     _cone[0] = k[@"reef_cone"];
-    _cone[1] = k[@"cell_cone"];
-    _cone[2] = k[@"sea_cone"];
     _cone[3] = k[@"hall_cone"];
     _trace = k[@"light_trace"];
     _quantum[0] = k[@"quantum_wall"];
     _quantum[1] = k[@"quantum_re"];
     _quantum[2] = k[@"quantum_im"];
     _quantum[3] = k[@"quantum_show"];
-    _window[0] = k[@"window_solve"];
-    _window[1] = k[@"window_show"];
-    _window[2] = k[@"window_photons"];
-    _window[3] = k[@"window_resolve"];
-    _nematic[0] = k[@"nematic_force"];
-    _nematic[1] = k[@"nematic_order"];
     _orbStep[0][0] = k[@"ferro_a"];
     _orbStep[0][1] = k[@"ferro_b"];
     _orbStep[1][0] = k[@"sun_a"];
@@ -586,8 +479,6 @@ static void die(NSString *s) {
     _smoke[1] = k[@"smoke_div"];
     _smoke[2] = k[@"smoke_press"];
     _smoke[3] = k[@"smoke_project"];
-    _bio[0] = k[@"bio_medium"];
-    _bio[1] = k[@"bio_light"];
     _echo[0] = k[@"echo_drop"];
     _echo[1] = k[@"echo_step"];
     _echo[2] = k[@"echo_post"];
@@ -611,31 +502,15 @@ static void die(NSString *s) {
     _sun[9] = k[@"storm_haze"];
     _sun[10] = k[@"storm_lines"];
     _harpSetup = k[@"harp_setup"];
-    _lampK[0] = k[@"lamp_reach"];
-    _lampK[1] = k[@"lamp_argue"];
     _tailK[0] = k[@"tail_move"];
     _tailK[1] = k[@"tail_foresee"];
     _way = k[@"way_step"];
-    _plant = k[@"garden_plant"];
-    _shy[0] = k[@"shy_seed"];
-    _shy[1] = k[@"shy_grow"];
-    _shy[2] = k[@"shy_look"];
-    _bit[0] = k[@"bit_start"];
-    _bit[1] = k[@"bit_clear"];
-    _bit[2] = k[@"bit_link"];
-    _bit[3] = k[@"bit_move"];
-    _bit[4] = k[@"bit_nudge"];
-    _bit[5] = k[@"bit_wipe"];
-    _bit[6] = k[@"bit_splat"];
     _ink[0] = k[@"ink_velocity"];
     _ink[1] = k[@"ink_divergence"];
     _ink[2] = k[@"ink_jacobi"];
     _ink[3] = k[@"ink_project"];
     _ink[4] = k[@"ink_dye"];
-    _points = d[@"vs_loom"];
-    _sand = d[@"vs_sand"];
     _storm = d[@"vs_storm"];
-    _fire = d[@"vs_midnight"];
     _snow = d[@"vs_snow"];
     _ribbon = d[@"vs_beam"];
     _knot = d[@"vs_knot"];
@@ -764,24 +639,6 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [e endEncoding];
 }
 
-// Biolume: light diffusing through the flesh. Warm started, since the animal changes shape slowly.
-- (void)soak:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u iterations:(int)n {
-    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-    [e setBytes:&u length:sizeof u atIndex:0];
-    [e setTexture:_flesh atIndex:0];
-    dispatchVolume(e, _bio[0], _flesh);
-    [e setTexture:_flesh atIndex:2];
-    for (int i = 0; i < n; i++) {
-        u.frame = (float)_simFrame++;
-        [e setBytes:&u length:sizeof u atIndex:0];
-        [e setTexture:_light[_lightIndex] atIndex:0];
-        [e setTexture:_light[1 - _lightIndex] atIndex:1];
-        dispatchVolume(e, _bio[1], _flesh);
-        _lightIndex = 1 - _lightIndex;
-    }
-    [e endEncoding];
-}
-
 - (void)simulate:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u steps:(int)steps {
     if (steps < 1) return;
     id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
@@ -815,18 +672,6 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         .beat = y->beat, .kick = y->kick, .snare = y->snare, .hat = y->hat, .bass = y->bass, .arp = y->arp, .lead = y->lead, .note = y->note,
         .chord = y->chord, .chordBeats = y->chordBeats, .bar = y->bar, .bpm = y->bpm,
         .phase = y->phase, .scene = y->scene, .trans = y->trans, .textLen = (float)_text[(int)y->scene == SC_LAST].length};
-}
-
-- (void)shake:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u steps:(int)steps {
-    if (steps < 1) return;
-    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-    [e setBuffer:_grainBuf offset:0 atIndex:1];
-    for (int i = 0; i < steps; i++) {
-        u.frame = (float)_simFrame++;
-        [e setBytes:&u length:sizeof u atIndex:0];
-        dispatchGrid(e, _sandStep, kGrains, 1);
-    }
-    [e endEncoding];
 }
 
 - (void)photons:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u passes:(int)passes {
@@ -895,30 +740,6 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     }
     [e setTexture:_psiTex atIndex:0];
     dispatchGrid(e, _quantum[3], kQW, kQH);
-    [e endEncoding];
-}
-
-- (void)grind:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u steps:(int)steps {
-    if (steps < 1) return;
-    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-    [e setBuffer:_paneBuf offset:0 atIndex:1];
-    [e setBuffer:_wallBuf offset:0 atIndex:2];
-    for (int i = 0; i < steps; i++) {
-        for (int k = 0; k < 16; k++) {
-            u.frame = (float)(_simFrame * 16 + k);
-            [e setBytes:&u length:sizeof u atIndex:0];
-            dispatchGrid(e, _window[0], kPaneW, kPaneH);
-        }
-        _simFrame++;
-        if ((_simFrame & 1) && i + 1 < steps) continue;  // light at 60 Hz is enough
-        [e setTexture:_paneTex atIndex:0];
-        dispatchGrid(e, _window[1], kPaneW, kPaneH);
-        dispatchGrid(e, _window[2], kWallPhotons, 1);
-        [e setTexture:_wallTex[_wallIndex] atIndex:0];
-        [e setTexture:_wallTex[1 - _wallIndex] atIndex:1];
-        dispatchGrid(e, _window[3], kWallW, kWallH);
-        _wallIndex = 1 - _wallIndex;
-    }
     [e endEncoding];
 }
 
@@ -996,35 +817,6 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [e endEncoding];
 }
 
-// Do Not Look: thirty times a second mark what the camera sees, then let the rest grow. Borrows Solar Storm's volumes.
-- (void)shy:(id<MTLCommandBuffer>)cb time:(double)t mouseX:(float)mx mouseY:(float)my steps:(int)steps {
-    id<MTLTexture> vol[2] = {_sunFlow, _sunMag};
-    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-    [e setBuffer:_sunB offset:0 atIndex:1];
-    BOOL fresh = _simFrame == 0;
-    if (fresh) steps = MAX(steps, 1);
-    for (int i = 0; i < steps; i++) {
-        if (_simFrame++ % 4) continue;
-        HXSync y;
-        Uniforms u = [self uniformsAt:t - (steps - 1 - i) / 120.0 sync:&y];
-        u.mouseX = mx; u.mouseY = my;
-        for (int k = 0; k < (fresh && i == 0 ? 60 : 1); k++) {
-            u.frame = (float)_simFrame;
-            u.trans = fresh && i == 0 ? 1.0f : 0.0f;                          // warming up, unobserved
-            [e setBytes:&u length:sizeof u atIndex:0];
-            [e setTexture:vol[_sunA0] atIndex:0];
-            [e setTexture:vol[1 - _sunA0] atIndex:1];
-            if (fresh && i == 0 && k == 0) dispatchVolume(e, _shy[0], _sunMag);
-            else {
-                if (u.trans == 0.0f) dispatchGrid(e, _shy[2], 256, 144);
-                dispatchVolume(e, _shy[1], _sunMag);
-            }
-            _sunA0 = 1 - _sunA0;
-        }
-    }
-    [e endEncoding];
-}
-
 // Three Lamps, Tails of Tomorrow, One Way Light: small worlds stepped 120 times a second, in memory borrowed from Solar Storm and Mycelium.
 - (void)small:(id<MTLCommandBuffer>)cb scene:(int)scene time:(double)t mouseX:(float)mx mouseY:(float)my steps:(int)steps {
     id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
@@ -1035,17 +827,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         u.mouseX = mx; u.mouseY = my;
         u.frame = (float)_simFrame;
         [e setBytes:&u length:sizeof u atIndex:0];
-        if (scene == SC_LAMPS) {
-            if (_simFrame % 2 == 0) {
-                [e setTexture:_hazeTex[0] atIndex:0];
-                dispatchGrid(e, _lampK[0], kHazeW, kHazeH);
-            }
-            [e setTexture:_sunCells[_sunC0] atIndex:0];
-            [e setTexture:_sunCells[1 - _sunC0] atIndex:1];
-            [e setTexture:_hazeTex[0] atIndex:2];
-            dispatchGrid(e, _lampK[1], kSunCells, kSunCells);
-            _sunC0 = 1 - _sunC0;
-        } else if (scene == SC_TAILS) {
+        if (scene == SC_TAILS) {
             [e setBuffer:_agentBuf offset:0 atIndex:1];
             dispatchGrid(e, _tailK[0], kComets, 1);
         } else {
@@ -1070,44 +852,6 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         [e setBuffer:_lineBuf offset:0 atIndex:2];
         dispatchGrid(e, _tailK[1], kComets, 1);
     }
-    [e endEncoding];
-}
-
-// One Bit: the number of steps done depends on the music alone, so the way back is as long as the way out, to the step.
-- (void)oneBit:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u bar:(double)bar {
-    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-    [e setBytes:&u length:sizeof u atIndex:0];
-    [e setBuffer:_bitHead offset:0 atIndex:3];
-    [e setBuffer:_bitNext offset:0 atIndex:4];
-    [e setBuffer:_home offset:0 atIndex:5];
-    [e setBuffer:_bitImg offset:0 atIndex:6];
-    if (_simFrame == 0) {
-        _bitNow = 1;
-        [e setBuffer:_atoms[0] offset:0 atIndex:1];
-        [e setBuffer:_atoms[1] offset:0 atIndex:2];
-        dispatchGrid(e, _bit[0], _atomCount, 1);
-        _simFrame = 1;
-    }
-    int want = hx_bit_steps(bar) + 1;
-    for (int guard = 0; _simFrame < want && guard < 240; guard++, _simFrame++) {
-        int done = _simFrame - 1;
-        if (done == HX_A || done == HX_B || done == HX_C || done == HX_D) _bitNow = 1 - _bitNow;        // time turns round: before and now change places
-        [e setBuffer:_atoms[1 - _bitNow] offset:0 atIndex:1];
-        [e setBuffer:_atoms[_bitNow] offset:0 atIndex:2];
-        if (done == HX_C) dispatchGrid(e, _bit[4], 1, 1);
-        dispatchGrid(e, _bit[1], kBuckets, 1);
-        dispatchGrid(e, _bit[2], _atomCount, 1);
-        dispatchGrid(e, _bit[3], _atomCount, 1);
-        _bitNow = 1 - _bitNow;
-    }
-    [e setBuffer:_atoms[_bitNow] offset:0 atIndex:2];
-    dispatchGrid(e, _bit[5], kBitW * kBitH, 1);
-    [e setBuffer:_bitSh offset:0 atIndex:6];
-    dispatchGrid(e, _bit[5], kBitL * kBitL, 1);
-    [e setBuffer:_bitImg offset:0 atIndex:6];
-    [e setBuffer:_bitSh offset:0 atIndex:7];
-    [e setBuffer:_bitCount offset:0 atIndex:8];
-    dispatchGrid(e, _bit[6], _atomCount, 1);
     [e endEncoding];
 }
 
@@ -1179,32 +923,6 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         u.frame = (float)_simFrame++;
         [e setBytes:&u length:sizeof u atIndex:0];
         dispatchGrid(e, _melt, kMelt, kMelt);
-    }
-    [e endEncoding];
-}
-
-- (void)nematic:(id<MTLCommandBuffer>)cb time:(double)t mouseX:(float)mx mouseY:(float)my steps:(int)steps {
-    if (steps < 1) return;
-    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-    for (int i = 0; i < steps; i++) {
-        HXSync y;
-        Uniforms u = [self uniformsAt:t - (steps - 1 - i) / 120.0 sync:&y];
-        u.mouseX = mx; u.mouseY = my;
-        for (int k = 0; k < 3; k++) {
-            u.frame = (float)_simFrame++;
-            [e setBytes:&u length:sizeof u atIndex:0];
-            [e setTexture:_vel[_velIndex] atIndex:0];
-            [e setTexture:_vel[1 - _velIndex] atIndex:1];
-            [e setTexture:_order[_orderIndex] atIndex:2];
-            dispatchGrid(e, _nematic[0], kInkW, kInkH);
-            _velIndex = 1 - _velIndex;
-            [self project:e iterations:8];
-            [e setTexture:_order[_orderIndex] atIndex:0];
-            [e setTexture:_order[1 - _orderIndex] atIndex:1];
-            [e setTexture:_vel[_velIndex] atIndex:2];
-            dispatchGrid(e, _nematic[1], kInkW, kInkH);
-            _orderIndex = 1 - _orderIndex;
-        }
     }
     [e endEncoding];
 }
@@ -1286,17 +1004,14 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     int n = _simFrame == 0 ? MAX(steps, 40) : _simFrame < 400 ? steps * 2 : steps;
     if (scene == SC_MYCO) [self simulate:cb uniforms:u steps:n];
     if (scene == SC_SKIN) [self react:cb uniforms:u steps:n];
-    if (scene == SC_SAND) [self shake:cb uniforms:u steps:_simFrame == 0 ? n : steps];
     if (scene == SC_PRISM && (steps > 0 || _simFrame == 0)) [self photons:cb uniforms:u passes:_simFrame == 0 ? 12 : 1];
-    if (scene == SC_REEF || scene == SC_CELL || scene == SC_SEA || scene == SC_TUNNEL) {
+    if (scene == SC_REEF || scene == SC_TUNNEL) {
         double mid = _samples > 1 ? fmax(t - y.sceneTime, t - _shutter * 0.5) : t;  // middle of the open shutter
         HXSync ym;
         Uniforms m = [self uniformsAt:mid sync:&ym];
         m.mouseX = mx; m.mouseY = my;
         id<MTLComputePipelineState> cone = nil;
         if (scene == SC_REEF) cone = _cone[0];
-        if (scene == SC_CELL) cone = _cone[1];
-        if (scene == SC_SEA) cone = _cone[2];
         if (scene == SC_TUNNEL) cone = _cone[3];
         [self cones:cb uniforms:m history:hist with:cone];
     }
@@ -1304,10 +1019,8 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     if (scene == SC_FERRO || scene == SC_SOLAR) [self boil:cb uniforms:u time:t steps:n star:scene == SC_SOLAR];
     if (scene == SC_SOLAR) [self traceLines:cb uniforms:u with:_sunTrace];
     if (scene == SC_LASER) [self smoke:cb time:t steps:_simFrame == 0 ? 120 : steps];
-    if (scene == SC_BIO) [self soak:cb uniforms:u iterations:_simFrame == 0 ? 400 : 12];
     if (scene == SC_NORD) [self stir:cb time:t mouseX:mx mouseY:my steps:n force:_sky[0] dye:_sky[1]];
     if (scene == SC_QUANTUM) [self quantum:cb time:t steps:_simFrame == 0 ? n : steps];
-    if (scene == SC_WINDOW) [self grind:cb uniforms:u steps:_simFrame == 0 ? n : steps];
     if (scene == SC_ECHO) [self mirror:cb uniforms:u beat:y.beat];
     if (scene == SC_TRUTH) {
         id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
@@ -1318,24 +1031,9 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     }
     if (scene == SC_CHIMERA) [self chimera:cb time:t steps:n];
     if (scene == SC_CONCRETE) [self survey:cb uniforms:u];
-    if (scene == SC_GARDEN) {
-        id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-        [e setBytes:&u length:sizeof u atIndex:0];
-        [e setBuffer:_cubes offset:0 atIndex:1];
-        dispatchGrid(e, _plant, kGarden * kGarden, kGarden);
-        [e endEncoding];
-    }
-    if (scene == SC_LAMPS || scene == SC_TAILS || scene == SC_WAY) [self small:cb scene:scene time:t mouseX:mx mouseY:my steps:steps];
-    if (scene == SC_SHY) [self shy:cb time:t mouseX:mx mouseY:my steps:steps];
-    if (scene == SC_BIT) {
-        id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
-        [b fillBuffer:_bitCount range:NSMakeRange(0, 16) value:0];
-        [b endEncoding];
-        [self oneBit:cb uniforms:u bar:y.beat / 4.0];
-    }
+    if (scene == SC_TAILS || scene == SC_WAY) [self small:cb scene:scene time:t mouseX:mx mouseY:my steps:steps];
     if (scene == SC_STORM2) [self storm:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? MAX(steps, 2) : steps];
     if (scene == SC_MELT) [self melt:cb time:t steps:steps];
-    if (scene == SC_LIQUID) [self nematic:cb time:t mouseX:mx mouseY:my steps:n];
     if (scene == SC_LASER) [self beams:cb uniforms:u history:hist];
     if (scene == SC_INK || scene == SC_SOAP) [self stir:cb time:t mouseX:mx mouseY:my steps:_simFrame == 0 ? n : steps force:_ink[0] dye:_ink[4]];
     Uniforms shutter[8];
@@ -1366,41 +1064,27 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [r setFragmentBytes:hist length:sizeof hist atIndex:2];
     if (scene == SC_LASER) { [r setFragmentBuffer:_beamBuf offset:0 atIndex:3]; [r setVertexBuffer:_beamBuf offset:0 atIndex:2]; }
     if (scene == SC_MELT) [r setFragmentBuffer:_crystal offset:0 atIndex:4];
-    if (scene == SC_SAND) [r setVertexBuffer:_grainBuf offset:0 atIndex:1];
     if (scene == SC_KNOT || scene == SC_TRUTH || scene == SC_SOLAR || scene == SC_STORM2 || scene == SC_TAILS) [r setVertexBuffer:_lineBuf offset:0 atIndex:3];
     id<MTLTexture> tex = nil, more = nil;
     if (scene == SC_MYCO) tex = _trail[_trailIndex];
     if (scene == SC_INK || scene == SC_SOAP || scene == SC_NORD) tex = _dye[_dyeIndex];
     if (scene == SC_SKIN) tex = _skin[_skinIndex];
     if (scene == SC_PRISM) tex = _caustic[_causticIndex];
-    if (scene == SC_LASER || scene == SC_REEF || scene == SC_CELL || scene == SC_SEA || scene == SC_TUNNEL) tex = _hazeTex[0];
+    if (scene == SC_LASER || scene == SC_REEF || scene == SC_TUNNEL) tex = _hazeTex[0];
     if (scene == SC_FERRO) tex = _orbTex;
     if (scene == SC_SOLAR) tex = _orb[_orbIndex];
     if (scene == SC_QUANTUM) tex = _psiTex;
-    if (scene == SC_WINDOW) tex = _wallTex[_wallIndex];
     if (scene == SC_ECHO) tex = _psiTex;
-    if (scene == SC_LIQUID || scene == SC_CHIMERA) tex = _order[_orderIndex];
+    if (scene == SC_CHIMERA) tex = _order[_orderIndex];
     if (scene == SC_LASER) more = _hazeTex[1];
-    if (scene == SC_WINDOW) more = _paneTex;
     if (scene == SC_NORD) more = _land;
-    if (scene == SC_INK || scene == SC_SOAP || scene == SC_LIQUID) more = _vel[_velIndex];
+    if (scene == SC_INK || scene == SC_SOAP) more = _vel[_velIndex];
     [r setFragmentTexture:tex atIndex:0];
     [r setFragmentTexture:more atIndex:1];
-    if (scene == SC_BIO) [r setFragmentTexture:_light[_lightIndex] atIndex:2];
     if (scene >= HX_CHIP && scene < HX_COLOSSAL) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_chip[scene - HX_CHIP][i] offset:0 atIndex:5 + i];
     if (scene >= HX_TRACKS && scene < HX_TRACKS + MOD_TRACKS) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_track[scene - HX_TRACKS][i] offset:0 atIndex:5 + i];
-    if (scene == SC_GARDEN) [r setFragmentBuffer:_cubes offset:0 atIndex:5];
-    if (scene == SC_LAMPS) [r setFragmentTexture:_sunCells[_sunC0] atIndex:2];
     if (scene == SC_WAY) [r setFragmentBuffer:_sunA[_sunA0] offset:0 atIndex:5];
     if (scene == SC_TAILS) [r setVertexBuffer:_agentBuf offset:0 atIndex:6];
-    if (scene == SC_SHY) [r setFragmentTexture:_sunA0 ? _sunMag : _sunFlow atIndex:2];
-    if (scene == SC_BIT) {
-        [r setFragmentBuffer:_atoms[_bitNow] offset:0 atIndex:5];
-        [r setFragmentBuffer:_home offset:0 atIndex:6];
-        [r setFragmentBuffer:_bitImg offset:0 atIndex:7];
-        [r setFragmentBuffer:_bitSh offset:0 atIndex:8];
-        [r setFragmentBuffer:_bitCount offset:0 atIndex:9];
-    }
     if (scene == SC_CONCRETE) {
         [r setFragmentBuffer:_cells[1] offset:0 atIndex:5];
         [r setFragmentBuffer:_cubes offset:0 atIndex:6];
@@ -1419,10 +1103,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     id<MTLRenderPipelineState> pts = nil;
     NSUInteger count = 0;
     switch (scene) {
-        case SC_LOOM: pts = _points; count = kSparks; break;
-        case SC_SAND: pts = _sand; count = kGrains; break;
         case SC_STORM: pts = _storm; count = kSilk; break;
-        case SC_FIRE: pts = _fire; count = kFire; break;
         case SC_KNOT: pts = _knot; count = kLines * kLineLen; break;
         case SC_TRUTH: pts = _truths; count = kLines * kLineLen; break;
         case SC_SOLAR: pts = _loops; count = kLines * kLineLen; break;
@@ -1557,7 +1238,7 @@ static double renderShot(Renderer *r, double t, int w, int h, int steps, NSStrin
 // peak checks. The stored RGB components may legitimately be negative.
 static double previewOffset(int i) {
     // Thunder only illuminates the landscape during a lightning strike.
-    return i == SC_SHY ? 10.4 : i == SC_TYPE ? 60.0*32/136 :
+    return i == SC_TYPE ? 60.0*32/136 :
            i == 95 ? 14.0*60/76 + .02 : 12.3;
 }
 
@@ -1610,23 +1291,16 @@ static void selftest(Renderer *r, NSString *dir, int only) {
             || i == SC_MYCO
             || i == SC_INK
             || i == SC_SKIN
-            || i == SC_SAND
             || i == SC_PRISM
             || i == SC_SOAP
             || i == SC_QUANTUM
-            || i == SC_WINDOW
-            || i == SC_LIQUID
             || i == SC_FERRO
             || i == SC_SOLAR
             || i == SC_NORD
             || i == SC_LASER
-            || i == SC_BIO
             || i == SC_CHIMERA
             || i == SC_MELT
             || i == SC_STORM2
-            || i == SC_SHY
-            || i == SC_BIT
-            || i == SC_LAMPS
             || i == SC_TAILS
             || i == SC_WAY;
         for (int k = 0; k < (sim ? 24 : 1); k++) renderShot(r, sim ? t - (24 - k) * 0.25 : t, 1920, 1080, sim ? (i == SC_STORM2 ? 61 : 30) : 0, nil, &lit);  // warm up / grow
@@ -1972,7 +1646,7 @@ int main(int argc, const char **argv) {
         mod_dir([res stringByAppendingPathComponent:@"Modules"].UTF8String);
         if (module) {
             int id = hx_show[scene];
-            if (id < HX_TRACKS || id >= HX_TRACKS + MOD_TRACKS) scene = hx_slot(id = HX_TRACKS + 5);      // a picture that takes any number of voices
+            if (id < HX_TRACKS || id >= HX_TRACKS + MOD_TRACKS) scene = hx_slot(id = HX_TRACKS + 10);     // the record: a picture that takes any number of voices
             mod_external(module.UTF8String, id - HX_TRACKS); selected = YES;
         }
         id<MTLDevice> gpu = MTLCreateSystemDefaultDevice();

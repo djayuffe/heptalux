@@ -247,55 +247,6 @@ fragment float4 fs_leviathan(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     return epOut(col * 0.64);
 }
 
-// 65. BABEL - a forest of towers whose arcade is one endless ramp. Each floor is a semitone of the tune's climb: light
-// runs up the spiral with the arpeggio while the camera falls upwards beside it.
-struct BabelScene {
-    float map(float3 p) const {
-        float2 id = floor(p.xz / 46.0 + 0.5), q = p.xz - 46.0 * id;
-        float r = length(q), edge = 23.0 - max(abs(q.x), abs(q.y)) + 9.0;
-        if (r > 15.0) return min(r - 11.6, edge);
-        float a = atan2(q.y, q.x), y = p.y + 5.0 * a / TAU + 11.0 * hash21(id), lv = floor(y / 5.0), v = y - 5.0 * lv;
-        float n = 26.0, s = TAU / n, b = a - s * (floor(a / s) + 0.5), x = b * r;
-        float wall = r - 9.6, arch = max(epLancet(float2(x, v), 0.86, 2.5), 0.45 - v);
-        wall = max(wall, -max(arch, 7.9 - r));                                               // arcade, 1.7 deep
-        float big = max(epLancet(float2(x, v), 1.02, 2.5), 0.45 - v);
-        wall = max(wall, -max(big, 9.35 - r));                                              // moulding round the arch
-        float road = max(r - 11.0, abs(v - 0.16) - 0.16), rail = max(abs(r - 10.85) - 0.10, abs(v - 0.62) - 0.40);
-        rail = max(rail, -(length(float2(fract(a * 57.2958 * 0.55) - 0.5, (v - 0.62) * 1.5)) - 0.30));
-        float pier = max(length(float2(abs(b) * r - s * 0.5 * r, r - 9.75)) - 0.20, abs(v - 2.3) - 2.3);
-        return min(min(min(wall, road), min(rail, pier)), edge);
-    }
-};
-fragment float4 fs_babel(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
-    float2 uv = centred(in.uv, u.res);
-    BabelScene s;
-    float cut = gmod(floor(u.beat / 16.0), 2.0), ang = 0.055 * u.beat + 2.0 * u.mouse.x, H = 1.25 * u.beat;
-    float3 ro = float3(20.5 * cos(ang), H, 20.5 * sin(ang)), ta = float3(3.0 * sin(ang), H + (cut < 0.5 ? 11.0 : -10.0) + 12.0 * u.mouse.y, -3.0 * cos(ang));
-    float3 rd = camRay(uv, ro, ta, 0.10 * sin(u.beat * TAU / 32.0), 1.05), l = normalize(float3(0.55, 0.38, -0.75));
-    float3 sky = mix(float3(0.70, 0.67, 0.61), float3(0.30, 0.32, 0.33), smoothstep(-0.45, 0.60, rd.y)) + float3(0.5, 0.49, 0.45) * pow(max(dot(rd, l), 0.0), 10.0) * 0.6;
-    float t = hzMarch(s, ro, rd, 0.1, 110.0, 72, 0.86);
-    float3 col = sky;
-    if (t > 0.0) {
-        float3 x = ro + rd * t, n = hzNormal(s, x, 0.006 + 0.0006 * t);
-        float2 id = floor(x.xz / 46.0 + 0.5), q = x.xz - 46.0 * id;
-        float r = length(q), a = atan2(q.y, q.x), y = x.y + 5.0 * a / TAU + 11.0 * hash21(id), lv = floor(y / 5.0), v = y - 5.0 * lv;
-        float ao = hzOcc(s, x, n, 0.5), sh = t < 60.0 ? hzShadow(s, x + n * 0.05, l, 0.1, 6.0, 10, 12.0) : 1.0;
-        float3 stone = mix(float3(0.50, 0.475, 0.43), float3(0.31, 0.295, 0.27), vnoise(float3(q * 0.5, x.y * 1.4))) * (0.85 + 0.25 * hash21(float2(floor(y * 2.4), floor(a * 26.0))));
-        col = stone * (float3(1.9, 1.82, 1.66) * max(dot(n, l), 0.0) * sh + float3(0.26, 0.27, 0.275) * (0.6 + 0.4 * n.y) * ao);
-        float bay = floor(a / TAU * 26.0) + 26.0 * lv;        // a lamp in every arch
-        float4 e = ago(hist, abs(x.y - ro.y) * 0.035);
-        float in1 = smoothstep(9.35, 8.2, r) * step(0.4, v);
-        float run = exp(-abs(gmod(bay - u.beat * 13.0, 104.0) - 4.0) * 0.42);
-        col += mix(float3(0.95, 0.86, 0.66), float3(1.0, 0.04, 0.012), clamp(run * 1.5, 0.0, 1.0)) * 0.7 * in1 * ((0.10 + 1.1 * e.x) * step(0.45, hash11(bay)) + 3.2 * run) * (0.35 + 0.65 * smoothstep(3.6, 0.8, v));
-        col = mix(sky, col, exp(-pow(t * 0.0165, 1.7)));
-    }
-    float2 fl = uv * 9.0 + float2(1.4 * u.beat * 0.3, 0.4 * sin(u.beat * 0.2));                    // birds, far too small
-    float2 bc = floor(fl), bf = fract(fl) - 0.5 - 0.3 * (float2(hash21(bc), hash21(bc + 4.0)) - 0.5);
-    float wing = abs(bf.y - 0.35 * abs(bf.x) * sin(u.time * 9.0 + 40.0 * hash21(bc + 2.0)));
-    if (hash21(bc + 8.0) > 0.86 && (t < 0.0 || t > 45.0)) col = mix(col, float3(0.05, 0.04, 0.05), smoothstep(0.022, 0.008, wing) * smoothstep(0.10, 0.07, abs(bf.x)));
-    return epOut(col * 0.52);
-}
-
 // 66. INK MOUNTAIN - a hand scroll that is painted as it unrolls. Ridges are laid down far to near, one every three
 // beats, with the brush's own dry edge; the snare drops ink on the paper, and it spreads as ink does.
 static float ikRidge(float x, float k) {

@@ -1,36 +1,3 @@
-// 123. FIREWORKS - each note is a shell. It is fired early, climbs for as long as it has, and opens when the note is due. On
-// black, in paper and one red, twice: once in the air and once in the river.
-static float3 fwShells(float2 p, thread const Trk& k, float now, float px, float dim) {
-    float3 sum = float3(0.0); int h = int(k.head(now).y);
-    for (int i = h - 24; i < h + 9; i++) {
-        float4 n = k.note(i); if (n.x < -9.0) continue; float a = now - n.x; int r = tkRole(n); float hs = hash11(float(i) * 1.37 + 0.5), big = r == 1 ? 0.0 : r == 2 ? 0.48 : r == 3 ? 0.12 : r == 4 ? 0.20 : r == 5 ? 0.34 : r == 6 ? 0.44 : 0.62; if (a > 2.6 || a < -1.15) continue;
-        float2 c = float2((hs - 0.5) * 2.9 + 0.12 * (n.y - 3.5), r == 3 || r == 4 ? 0.05 + 0.25 * hash11(hs * 77.0) : -0.06 + clamp((n.z - 45.0) / 42.0, 0.0, 1.0) * 0.82); if (r == 1) c = float2(-1.45 + 0.42 * float(i % 8), -0.50); float3 ink = r > 6 || r == 0 ? RED * 3.4 : r == 6 ? float3(0.95, 0.90, 0.78) : float3(1.0, 0.98, 0.92);
-        if (a < 0.0) {                                                                                   // climbing: decelerates to a stop exactly at the note
-            if (r == 1 || r == 3) continue; float q = 1.0 + a / 1.15; float y0 = -0.56, y = y0 + (c.y - y0) * (1.0 - (1.0 - q) * (1.0 - q)); float x = c.x - 0.10 * (hs - 0.5) * (1.0 - q); float2 d = p - float2(x, y); float tail = d.y < 0.0 ? exp(d.y * 16.0) : 0.0; sum += float3(0.95, 0.88, 0.74) * dim * (0.55 * exp(-dot(d, d) / (px * px * 5.0 + 4e-6)) + 0.30 * tail * smoothstep(px * 1.6 + 0.0015, 0.0, abs(d.x + 0.002 * sin(d.y * 90.0 + now * 30.0)))); continue;
-        }
-        if (r == 1) { float2 d = p - c; float g = max(d.y, 0.0), w = 0.012 + 0.10 * g, fall = 0.34 * (1.0 - exp(-a * 5.0)); if (d.y > -0.02 && g < fall + 0.05) { float sp = vnoise2(float2(d.x / w * 3.0 + float(i), g * 24.0 - a * 26.0)); sum += float3(1.0, 0.95, 0.84) * dim * exp(-a * 3.4) * exp(-d.x * d.x / (w * w)) * smoothstep(fall + 0.04, fall - 0.10, g) * smoothstep(0.45, 0.85, sp) * 2.6; } continue; }
-        float R = big * (0.85 + 0.3 * hash11(hs * 31.0)) * 0.72 * (1.0 - exp(-a * 3.1)); float2 d = p - c; d.y += 0.075 * a * a; float rr = length(d), life = exp(-a * (r == 3 ? 7.0 : r == 4 ? 3.2 : 1.55)); if (rr > R + 0.10) { sum += ink * dim * 0.05 * life * exp(-(rr - R) * 9.0); continue; }
-        float an = atan2(d.x, d.y + 1e-6), N = r == 3 ? 9.0 : r == 4 ? 14.0 : r == 5 ? 11.0 : 26.0; sum += ink * dim * 0.10 * life * exp(-rr * 4.0);
-        for (int q = 0; q < 3; q++) {                                                                    // three latitudes of the sphere
-            float lat = q == 0 ? 1.0 : q == 1 ? 0.74 : 0.40, w = TAU / N, z = an + float(q) * 0.37 * w + hs * 6.0, id = floor(z / w), f = (z - (id + 0.5) * w), j = hash21(float2(id, float(i) * 3.0 + float(q))), L = R * lat * (0.84 + 0.22 * j), s1 = rr * f - (j - 0.5) * 0.25 * w * rr, len = L * (0.20 + 0.42 * exp(-a * 1.6)), wd = px * 1.1 + 0.0016 + 0.0022 * exp(-a * 3.0); float u1 = (L - rr) / max(len, 1e-3);
-            float head = exp(-(s1 * s1 + (rr - L) * (rr - L)) / (wd * wd * 3.0)), trail = u1 > 0.0 && u1 < 1.0 ? (1.0 - u1) * (1.0 - u1) * exp(-s1 * s1 / (wd * wd)) : 0.0, tw = a > 1.0 ? 0.35 + 0.65 * step(0.5, hash21(float2(id + 40.0 * float(q), floor(now * 22.0) + float(i)))) : 1.0; sum += ink * dim * life * tw * (1.9 * head + 0.75 * trail);
-        }
-        sum += float3(1.0, 0.97, 0.90) * dim * 3.0 * exp(-a * 16.0) * exp(-rr * rr * 260.0);
-    }
-    return sum;
-}
-fragment float4 fs_fireworks(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], TRACK_ARGS) {
-    float2 uv = centred(in.uv, u.res) * 1.02 - 0.12 * u.mouse; Trk k = trkOf(cw, ci, ce); float hz0 = -0.56, px = 1.6 / u.res.y; float2 p = uv; float wet = 0.0;
-    if (p.y < hz0) { float dp = hz0 - p.y, w = dp * 22.0; wet = 1.0; p.y = hz0 + dp * 1.25; p.x += (vnoise2(float2(uv.x * 7.0 / (0.12 + dp), 3.0 / (0.03 + dp) + u.beat * 0.8)) - 0.5) * 0.11 * dp * 2.2; p.y += (vnoise2(float2(uv.x * 5.0 / (0.12 + dp) + 9.0, 5.0 / (0.03 + dp) - u.beat * 0.7)) - 0.5) * 0.24 * dp; (void)w; }
-    float lvl = k.head(u.st).z, flash = 0.0; int h = int(k.head(u.st).y); for (int i = h - 6; i < h; i++) { float4 n = k.note(i); int r = tkRole(n); if (n.x > -9.0 && r != 3) flash += exp(-(u.st - n.x) * 4.0) * (r == 2 || r > 5 ? 1.0 : 0.45); } (void)lvl;
-    float smoke = epFbm(p * float2(1.5, 2.4) + float2(0.06 * u.beat, 0.0)) * epFbm(p * 3.1 - 0.03 * u.beat + 5.0); float3 col = float3(0.0095, 0.0094, 0.0092) + float3(0.034, 0.033, 0.031) * exp(-(p.y - hz0) * 2.2) + float3(0.34, 0.32, 0.28) * flash * smoke * 0.20;
-    col += fwShells(p, k, u.st, px * (1.0 + 2.0 * wet), 1.0);
-    float sx = p.x * 13.0, id = floor(sx), hh = hash11(id * 3.7 + 2.0), top = hz0 + 0.035 + 0.115 * hh * hh + (hash11(id + 60.0) > 0.88 ? 0.07 * smoothstep(0.12, 0.06, abs(fract(sx) - 0.5)) : 0.0) + 0.012 * step(0.5, hash11(floor(sx * 3.0) + 9.0)); if (p.y < top) { float2 w = float2(fract(sx * 5.0), fract((p.y - hz0) * 90.0)); float lit = step(0.80, hash21(float2(floor(sx * 5.0), floor((p.y - hz0) * 90.0)))) * step(0.25, w.x) * step(0.35, w.y); col = float3(0.0075) + float3(0.055, 0.052, 0.046) * flash * 0.35 + lit * float3(0.30, 0.27, 0.21); }
-    if (wet > 0.5) col = col * 0.72 + float3(0.018, 0.0175, 0.0165) * smoothstep(-0.70, -1.0, uv.y) + float3(0.004);
-    float x = uv.x * 11.0, i1 = floor(x), hs = hash11(i1 * 1.9), dn = 1.0; float2 q = float2(x - i1 - 0.5 + 0.35 * (hs - 0.5), (uv.y + 1.05 - 0.02 * u.kick * hs) * 11.0) / 3.1; dn = clMan(float3(q, 0.0), 0.75 + 0.28 * hs); if (hs > 0.55) dn = min(dn, hzSeg(q, float2(0.08, 0.55), float2(0.26, 0.98 + 0.05 * u.snare)) - 0.035); col = mix(col, float3(0.0035) + float3(0.10, 0.096, 0.085) * flash * 0.12, smoothstep(2.0 * 11.0 / 3.1 / u.res.y, -2.0 * 11.0 / 3.1 / u.res.y, dn));
-    return epOut(col);
-}
-
 // 124. STRIP CHART - the paper comes out from under the pens and runs to the horizon. What is on it is not a drawing of the
 // sound: the trace at any distance is the wave that voice had when that piece of paper was under its pen.
 fragment float4 fs_chart(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], TRACK_ARGS) {
@@ -87,33 +54,6 @@ fragment float4 fs_lifts(VOut in [[stage_in]], constant U& u [[buffer(0)]], cons
         }
         col = mix(sky, col, exp(-pow(t * 0.0058, 2.4)));
     }
-    return epOut(col);
-}
-
-// 126. STILL WATER - a cistern under a city. Each note is a drop; its ring goes on after the voice has gone on to something
-// else, and they all cross. The columns are in it twice.
-struct CisternScene {
-    float map(float3 p) const {
-        float2 c = float2(9.0, 9.0), q = p.xz - c * floor(p.xz / c) - 0.5 * c; float r = length(q), y = p.y; float col1 = max(r - 0.78 - 0.05 * cos(atan2(q.x, q.y) * 12.0), y - 8.2); col1 = min(col1, max(max(abs(q.x), abs(q.y)) - 1.25, abs(y - 0.35) - 0.75)); float cap = mix(0.9, 1.65, clamp((y - 7.4) / 1.4, 0.0, 1.0)); col1 = min(col1, max(max(abs(q.x), abs(q.y)) - cap, abs(y - 8.1) - 0.7) * 0.85); col1 = min(col1, max(max(abs(q.x), abs(q.y)) - 1.75, abs(y - 9.05) - 0.28));
-        float2 h = 0.5 * c - abs(q); float arch = max(length(float2(h.x - 0.0, max(y - 9.2, 0.0))) , 0.0), ax = min(max(abs(q.y) - 1.15, 3.25 - length(float2(h.x, max(y - 9.3, 0.0)))), max(abs(q.x) - 1.15, 3.25 - length(float2(h.y, max(y - 9.3, 0.0))))); (void)arch; if (y > 9.2) col1 = min(col1, ax * 0.9); float v = 5.3 - length(float2(min(h.x, h.y), max(y - 9.3, 0.0))); return min(col1, max(v, 0.0) + max(12.6 - y, 0.0) * 0.6);
-    }
-};
-fragment float4 fs_cistern(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]], TRACK_ARGS) {
-    float2 uv = centred(in.uv, u.res); Trk k = trkOf(cw, ci, ce); CisternScene s; float now = u.st, cut = gmod(floor(u.beat / 16.0), 3.0), b = gmod(u.beat, 16.0); int h = int(k.head(now).y); float3 ro = cut < 0.5 ? float3(0.0, 2.6, -20.0 + 0.35 * b) : cut < 1.5 ? float3(9.0 - 0.2 * b, 6.6, -9.0) : float3(-18.0 + 0.15 * b, 1.3, -18.0), ta = cut < 0.5 ? float3(0.0, 3.4, 10.0) : cut < 1.5 ? float3(1.0, -1.0, 9.0) : float3(4.0, 3.2, 16.0);
-    ro.xy += float2(3.0 * u.mouse.x, 1.5 * max(u.mouse.y, -0.5)); float3 rd = camRay(uv, ro, ta, 0.0, 1.0), fog = float3(0.016, 0.0158, 0.0152), col = fog, R = rd, X = ro; float mul = 1.0, far = 0.0, t = hzMarch(s, ro, rd, 0.05, 95.0, 60, 0.94), tw = rd.y < -0.0005 ? -ro.y / rd.y : 1e5; bool wet = tw < 1e4 && (t < 0.0 || t > tw), seen = t > 0.0 && !wet; float ring = 0.0; float3 rip = float3(0.0, 1.0, 0.0);
-    if (wet) {
-        X = ro + rd * tw; far = tw; float2 g = float2(0.0); for (int i = h - 22; i < h; i++) { float4 n = k.note(i); if (n.x < -9.0) continue; int r = tkRole(n); float a = now - n.x, amp = r == 3 || r == 4 ? 0.25 : r == 1 ? 1.5 : r == 5 ? 1.2 : 0.85; float2 c = float2((hash11(n.y * 7.0 + 1.0) - 0.5) * 16.0 + (n.z - 64.0) * 0.32, 4.5 + 13.0 * hash11(n.y * 3.0 + 0.3 + floor(n.z) * 0.71)); float2 d = X.xz - c; float L = max(length(d), 0.05), kn = 5.5 - 0.035 * (90.0 - n.z) * 1.0, front = 3.4 * a, z = L - front, en = exp(-z * z * 0.55) * exp(-a * 0.55) * amp / (1.0 + 0.22 * L) * smoothstep(0.0, 0.05, a); g += d / L * en * cos(kn * z) * kn * 0.075; ring += en * max(cos(kn * z), 0.0); }
-        g += 0.006 * float2(vnoise2(X.xz * 1.7 + u.beat * 0.1) - 0.5, vnoise2(X.zx * 1.7 - u.beat * 0.1) - 0.5); float soft = 1.0 / (1.0 + 0.0009 * tw * tw); rip = normalize(float3(-g.x * soft, 1.0, -g.y * soft)); R = reflect(rd, rip); R.y = abs(R.y) + 0.002; mul = 0.05 + 0.95 * pow(1.0 - max(dot(rip, -rd), 0.0), 3.5); float t2 = hzMarch(s, X + float3(0.0, 0.02, 0.0), R, 0.05, 70.0, 38, 0.96); seen = t2 > 0.0; if (seen) { X += R * t2; far += t2; }
-    }
-    if (!wet && seen) { X = ro + rd * t; far = t; }
-    if (seen) {
-        float3 n = hzNormal(s, X, 0.012), acc = float3(0.0); float ao = wet ? 0.85 : hzOcc(s, X, n, 0.7); float3 base = float3(0.44, 0.43, 0.395) * (0.72 + 0.45 * vnoise(X * float3(1.3, 2.2, 1.3))); base *= 1.0 - 0.45 * smoothstep(1.5, 0.2, X.y); if (X.y > 9.4) { float2 g = abs(fract(float2(X.x + X.z, X.y * 2.0) * 0.9) - 0.5); base *= 0.82 * (1.0 - 0.35 * smoothstep(0.45, 0.48, max(g.x, g.y))); }
-        for (int j = 0; j < 3; j++) { float3 lp = j == 0 ? float3(4.5 * 0.0, 5.6, 9.0) : j == 1 ? float3(-18.0, 4.8, 27.0) : float3(18.0, 4.8, 18.0), d = lp - X; float d2 = dot(d, d); d /= sqrt(d2); float dl = dot(n, d), sh = wet || dl < 0.02 || d2 > 700.0 ? 1.0 : hzShadow(s, X + n * 0.05, d, 0.1, sqrt(d2) - 0.2, 8, 10.0); acc += float3(58.0, 55.5, 49.0) * max(dot(n, d), 0.0) * sh / (5.0 + d2); }
-        float ca = X.y < 9.0 || n.y < 0.0 ? smoothstep(0.35, 1.0, vnoise(float3(X.xz * 0.9 + X.y * 0.4, now * 0.8))) * (0.25 + 1.2 * u.lead) * exp(-X.y * 0.10) : 0.0; col = base * (acc + 0.10 * ao + 0.16 * ca); col = mix(fog, col, exp(-pow(far * 0.0215, 1.7)));
-    }
-    for (int j = 0; j < 3; j++) { float3 lp = j == 0 ? float3(0.0, 5.6, 9.0) : j == 1 ? float3(-18.0, 4.8, 27.0) : float3(18.0, 4.8, 18.0); float3 o0 = wet ? ro + rd * tw : ro; float3 o = lp - o0; float q = dot(o, R), g = length(o - R * q), tl = wet ? length(X - o0) : t < 0.0 ? 1e5 : t; if (q > 0.0 && q < tl + 0.3) col += float3(1.0, 0.95, 0.82) * (3.0 * smoothstep(0.24, 0.18, g) + 0.09 / (0.12 + g * g)) * 0.5; }
-    if (wet) { col = float3(0.0035) + col * mul; col += float3(0.17, 0.165, 0.15) * ring * exp(-tw * 0.05); }
-    for (int i = h; i < h + 6; i++) { float4 n = k.note(i); float w = n.x - now; if (n.x < -9.0 || w > 0.75) continue; float2 c = float2((hash11(n.y * 7.0 + 1.0) - 0.5) * 16.0 + (n.z - 64.0) * 0.32, 4.5 + 13.0 * hash11(n.y * 3.0 + 0.3 + floor(n.z) * 0.71)); float3 p = float3(c.x, 11.0 * (1.0 - pow(1.0 - w / 0.75, 2.0)), c.y), o = p - ro; float z = dot(o, rd); if (z < 0.0 || (z > t && t > 0.0)) continue; float3 q = ro + rd * z - p; float px = 0.0012 * z, g = hzSeg(float2(length(q.xz), q.y), float2(0.0), float2(0.0, 0.5)) - 0.05; col = mix(col, tkRole(n) > 6 ? RED * 3.0 : float3(0.9, 0.87, 0.79), smoothstep(px, -px, g)); }
     return epOut(col);
 }
 

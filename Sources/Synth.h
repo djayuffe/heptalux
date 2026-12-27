@@ -13,7 +13,7 @@ extern "C" {
 #define HX_PRINTS 97    /* the ten kinetic prints */
 #define HX_FORCES 107   /* the ten forces */
 #define HX_TRACKS 117   /* ten modules in ten original tracker formats */
-#define HX_SCENES 133
+#define HX_SCENES 133     /* room for this many effect ids; the show has HX_SHOW */
 #define HX_HIST 128          /* sync history length */
 #define HX_HIST_RATE 40.0    /* entries per second  */
 
@@ -27,7 +27,7 @@ typedef struct {
 } HXSync;
 
 double hx_length(void);                                  /* seconds */
-#define HX_SHOW 133      /* how many effects are in the show */
+#define HX_SHOW 85      /* how many effects are in the show */
 extern const unsigned char hx_show[HX_SHOW];             /* their ids, in order */
 int hx_slot(int id);                                     /* place of an effect in the show, -1 if it is not there */
 int hx_number(int slot);                                 /* the number people see */

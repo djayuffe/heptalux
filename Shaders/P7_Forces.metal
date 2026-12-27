@@ -120,38 +120,3 @@ fragment float4 fs_towers(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     }
     return epOut(col);
 }
-
-// 114. SPINE - something very long died here and has not stopped. The ribs hang from a curve that keeps swimming, and
-// the kick goes down it from the skull, vertebra by vertebra.
-struct SpineScene {
-    float beat; constant float4* hist;
-    float2 axis(float z) const { return float2(6.0 * sin(z * 0.055 - beat * PI / 16.0) + 2.0 * sin(z * 0.12 + 1.0), 9.6 + 2.6 * sin(z * 0.073 - beat * PI / 8.0)); }
-    float map(float3 p) const {
-        float2 c = axis(p.z); float3 q = float3(p.xy - c, p.z); float r = length(q.xy); float ground = p.y + 0.9 * sin(p.x * 0.11 + 1.0) * sin(p.z * 0.07);
-        if (r > 11.0) return min(ground, r - 9.2) * 0.9;
-        float w = 2.6, id = floor(q.z / w), f = q.z - (id + 0.5) * w, k = ago(hist, 0.55 + 0.022 * (id + 40.0 - floor((beat * 1.6) / w))).x, S = 1.0 + 0.10 * k;
-        float2 e = q.xy - float2(0.0, 5.2);                                                              // vertebra
-        float body = length(float3(e * float2(1.0, 1.15), f * 0.80)) - 1.02; body = max(body, abs(f) - 1.12); body = ffMin(body, ffCone(float3(abs(e.x), e.y, f), float3(0.5, 0.2, 0.0), float3(2.3, 0.8, -0.5), 0.42, 0.16), 0.4);
-        body = ffMin(body, ffCone(float3(abs(e.x) * 1.8, e.y, f), float3(0.0, 0.7, 0.0), float3(0.0, 2.9 + 0.5 * k, -1.0), 0.45, 0.20), 0.45);
-        float2 v = q.xy / S; float ax = abs(v.x), a = atan2(ax, v.y + 0.3), el = length(float2(ax / 0.88, v.y)) , z = f + 0.35 - 0.9 * a * 0.62 + 0.25 * a * a * 0.4, th = 0.34 * (1.0 - 0.52 * smoothstep(0.6, 2.75, a));
-        float z2 = z - w * floor(z / w + 0.5); float rib = length(float2(el - 5.2, z2 * 0.92)) - th; if (a > 2.66) { float2 tip = float2(sin(2.66), cos(2.66)) * 5.2; rib = length(float3(ax / 0.88 - tip.x, v.y - tip.y, z2)) - th * 0.8; }
-        return min(ground, min(body, rib * 0.86)) * 0.88;
-    }
-};
-fragment float4 fs_spine(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
-    float2 uv = centred(in.uv, u.res);
-    SpineScene s; s.beat = u.beat; s.hist = hist; float cut = gmod(floor(u.beat / 16.0), 3.0), z = u.beat * 1.6; float3 ro, ta; float2 c0 = s.axis(z), c1 = s.axis(z + 14.0);
-    if (cut < 0.5) { ro = float3(c0 + float2(1.0 * sin(u.beat * PI / 16.0), -0.8), z); ta = float3(c1 + float2(0.0, 0.2), z + 14.0); }
-    else if (cut < 1.5) { ro = float3(c0.x - 27.0, 4.2, z - 12.0); ta = float3(c1.x * 0.6, 9.0, z + 14.0); }
-    else { ro = float3(c0.x + 7.5, 1.6, z - 4.0); ta = float3(c1.x - 2.0, 12.5, z + 9.0); }
-    float3 l = normalize(float3(0.42, 0.72, 0.30)), rd = camRay(uv, ro, ta + float3(5.0 * u.mouse, 0.0), cut < 0.5 ? 0.12 * sin(u.beat * PI / 16.0) : 0.0, cut < 0.5 ? 0.85 : 1.1), sky = mix(float3(0.17, 0.166, 0.155), float3(0.018, 0.018, 0.0185), smoothstep(-0.05, 0.55, rd.y)), col = sky;
-    float3 mm = normalize(float3(0.36, 0.40, 1.0)); float2 md = float2(dot(rd, normalize(float3(1.0, 0.0, -0.36))), dot(rd, normalize(cross(mm, float3(1.0, 0.0, -0.36))))); if (dot(rd, mm) > 0.0) { float px = 1.6 / u.res.y, d = length(md); col = mix(col, float3(0.80, 0.77, 0.70) * (0.72 + 0.42 * epFbm(md * 11.0)), smoothstep(px, -px, d - 0.13)); }
-    float t = hzMarch(s, ro, rd, 0.1, 120.0, 92, 0.92); if (t < 0.0 && rd.y < -0.01) t = -ro.y / rd.y;
-    if (t > 0.0) {
-        float3 x = ro + rd * t, n = hzNormal(s, x, 0.012 + 0.0007 * t); float2 c = s.axis(x.z); float r = length(x.xy - c); bool sand = x.y < 1.1 && r > 5.9; float sh = hzShadow(s, x + n * 0.05, l, 0.12, 30.0, 24, 13.0), ao = hzOcc(s, x, n, 0.55); float3 base;
-        if (sand) { float w = sin(x.z * 2.6 + 1.6 * vnoise2(x.xz * 0.5) * 3.0 + 0.5 * x.x); n = normalize(n + float3(0.0, 0.0, 0.11 * w * exp(-t * 0.03))); base = float3(0.36, 0.348, 0.318) * (0.86 + 0.20 * vnoise2(x.xz * 3.0)); }
-        else { base = float3(0.70, 0.672, 0.60) * (0.74 + 0.34 * vnoise(x * float3(2.2, 2.2, 5.0))) * (1.0 - 0.40 * smoothstep(0.60, 0.72, vnoise(x * 1.1 + 9.0))); }
-        col = clLit(base, n, l, sh, ao, 0.82) * float3(1.0, 0.995, 0.98); col = mix(sky, col, exp(-pow(t * 0.0165, 1.9)));
-    }
-    return epOut(col);
-}

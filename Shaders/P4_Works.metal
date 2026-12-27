@@ -52,78 +52,6 @@ fragment float4 fs_archive(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     return epOut(col);
 }
 
-// 89. ENGINE - four pairs of wheels as high as a house. The rods are a true crank train: the big one runs from the third
-// wheel's pin to a piston that can only go straight. One turn is two beats, and the ground goes by at the rim's speed.
-struct EngineScene {
-    float ang, run;
-    float map(float3 p) const {
-        float side = abs(p.z), d = p.y;
-        // The rails and ground extend beyond the locomotive. Test the empty
-        // corridor first, then skip the running gear above the wheel tops.
-        if (side > 5.1) return min(d, side - 5.0);
-        if (p.y < 7.6) {
-        float2 pin = 1.35 * float2(cos(ang), -sin(ang));
-        float k = clamp(floor(p.x / 6.9 + 0.5), -1.0, 2.0); float2 q = float2(p.x - 6.9 * k, p.y - 3.25);
-        float r = length(q), a = atan2(q.y, q.x) + ang, z = side - 2.5;
-        float tyre = max(abs(r - 2.98) - 0.22, abs(z) - 0.33), flange = max(abs(r - 3.12) - 0.14, abs(z + 0.40) - 0.08), hub = max(r - 0.62, abs(z) - 0.46);
-        float sp = a - TAU / 14.0 * floor(a * 14.0 / TAU + 0.5), spoke = max(max(abs(r * sin(sp)) - mix(0.17, 0.10, r / 3.0), abs(z) - 0.13), r - 2.9);
-        float cw = max(max(r - 2.85, 1.55 - r * cos(a - PI)), abs(z) - 0.24);                               // counterweight, opposite the pin
-        d = min(d, min(min(tyre, flange), min(hub, min(spoke * 0.9, cw))));
-        float2 c = float2(p.x, p.y - 3.25) - pin;                            // coupling rod: all pins move alike
-        float zr = side - 3.12, rod = max(length(float2(max(abs(c.x - 3.45) - 10.35, 0.0), c.y)) - 0.21, abs(zr) - 0.10);
-        float bx = c.x - 6.9 * clamp(floor(c.x / 6.9 + 0.5), -1.0, 2.0); rod = min(rod, max(length(float2(bx, c.y)) - 0.40, abs(zr) - 0.17));
-        float2 P = pin + float2(0.0, 3.25);
-        rod = min(rod, max(hzSeg(p.xy, P, float2(P.x - sqrt(169.0 - pin.y * pin.y), 3.25)) - 0.20, abs(side - 3.42) - 0.11));       // connecting rod
-        float hx = P.x - sqrt(169.0 - pin.y * pin.y); rod = min(rod, hzBox(float3(p.x - hx, p.y - 3.25, side - 3.42), float3(0.55, 0.50, 0.26), 0.05));     // crosshead
-        rod = min(rod, max(length(float2(p.y - 3.25, side - 3.42)) - 0.13, max(p.x - hx, -17.2 - p.x)));
-        rod = min(rod, hzBox(float3(p.x + 12.6, abs(p.y - 3.25) - 0.66, side - 3.42), float3(2.5, 0.09, 0.20), 0.02));                                     // slide bars
-        d = min(d, rod);
-        float cyl = max(length(float2(p.y - 3.25, side - 3.42)) - 1.35, abs(p.x + 17.3) - 2.2); cyl = min(cyl, max(length(float2(p.y - 3.25, side - 3.42)) - 1.50, abs(abs(p.x + 17.3) - 2.05) - 0.16)); d = min(d, cyl);
-        } else d = min(d, p.y - 6.6);
-        if (p.y > 4.2) {
-        float boiler = max(length(p.yz - float2(9.6, 0.0)) - 2.75, max(-21.0 - p.x, p.x - 13.5)); float b2 = p.x + 21.0 - 5.6 * floor((p.x + 21.0) / 5.6);
-        boiler = min(boiler, max(length(p.yz - float2(9.6, 0.0)) - 2.85, max(abs(b2 - 2.8) - 0.14, max(-21.0 - p.x, p.x - 13.5))));
-        boiler = min(boiler, max(length(p.yz - float2(9.6, 0.0)) - 2.95, abs(p.x + 20.4) - 0.7));
-        boiler = min(boiler, max(length(p.xz + float2(18.0, 0.0)) - mix(1.05, 1.3, smoothstep(13.6, 14.4, p.y)), max(p.y - 14.5, 11.5 - p.y))); boiler = min(boiler, length((p - float3(-5.0, 12.1, 0.0)) * float3(1.0, 0.75, 1.0)) - 1.2);
-        boiler = min(boiler, hzBox(p - float3(17.0, 9.0, 0.0), float3(3.4, 4.6, 3.1), 0.1)); boiler = min(boiler, hzBox(float3(p.x + 2.0, p.y - 6.55, side - 3.0), float3(19.0, 0.10, 0.75), 0.02));
-        boiler = min(boiler, hzBox(float3(p.x + 1.0, p.y - 5.6, side - 1.75), float3(20.0, 0.9, 0.18), 0.02)); d = min(d, boiler);
-        } else d = min(d, 4.35 - p.y);
-        d = min(d, hzBox(float3(0.0, p.y - 0.10, side - 2.5), float3(1e3, 0.16, 0.16), 0.02));
-        float sx = p.x + run; sx -= 1.9 * floor(sx / 1.9 + 0.5); d = min(d, hzBox(float3(sx, p.y + 0.02, p.z), float3(0.42, 0.10, 4.0), 0.02));
-        if (p.x > 16.0) d = min(d, clMan(float3(p.x - 19.0, p.y - 6.0, p.z - 2.6), 1.55));
-        return d;
-    }
-};
-fragment float4 fs_engine(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
-    float2 uv = centred(in.uv, u.res);
-    EngineScene s; s.ang = -u.beat * PI; s.run = 3.2 * u.beat * PI; s.ang = gmod(s.ang, TAU); s.run = gmod(s.run, 1.9 * 64.0);
-    float cut = gmod(floor(u.beat / 16.0), 4.0), b = u.beat - 16.0 * floor(u.beat / 16.0);
-    float3 ro, ta;
-    if (cut < 0.5) { ro = float3(-25.0 + 0.5 * b, 2.0, -15.0); ta = float3(-6.0 + 0.4 * b, 5.6, -1.0); }
-    else if (cut < 1.5) { ro = float3(3.0 - 0.3 * b, 3.1, -9.6); ta = float3(3.0 - 0.3 * b, 3.5, 0.0); }
-    else if (cut < 2.5) { ro = float3(-34.0 + 0.4 * b, 1.1, -5.2); ta = float3(-10.0, 6.6, 0.6); }
-    else { ro = float3(16.0 - 0.8 * b, 7.5, -21.0); ta = float3(0.0, 6.0, 0.0); }
-    ro += float3(6.0 * u.mouse.x, 3.0 * max(u.mouse.y, -0.2), 0.0); ro.y += 0.035 * sin(u.beat * TAU * 2.0);
-    float3 rd = camRay(uv, ro, ta, 0.0, 1.3), l = normalize(float3(-0.45, 0.62, -0.62)), sky = clSky(rd.y, 1.0), col = sky;
-    float t0 = 0.1; if (ro.z < -5.2 && rd.z > 0.0) t0 = max((-5.0 - ro.z) / rd.z, 0.1);     // nothing stands on this side of the running boards
-    float t = hzMarch(s, ro, rd, rd.y < 0.0 ? min(t0, max(-ro.y / rd.y - 0.5, 0.1)) : t0, 90.0, 60, 0.98);
-    if (t < 0.0 && rd.y < -0.001) t = min(-ro.y / rd.y, 400.0);
-    if (t > 0.0) {
-        float3 x = ro + rd * t; bool fl = x.y < 0.012 + 0.001 * t; float3 n = fl ? float3(0.0, 1.0, 0.0) : hzNormal(s, x, 0.008);
-        float k = clamp(floor(x.x / 6.9 + 0.5), -1.0, 2.0), r = length(float2(x.x - 6.9 * k, x.y - 3.25)), side = abs(x.z);
-        float sh = hzShadow(s, x + n * 0.03, l, 0.06, 12.0, 9, 14.0), ao = hzOcc(s, x, n, 0.5);
-        bool rod = side > 2.99 && side < 3.75 && x.y < 5.2 && x.y > 1.0 && x.x > -14.9, wheel = !rod && r < 3.3 && side > 1.95 && side < 3.0 && x.y < 6.4;
-        float metal = rod || (wheel && r > 2.77) ? 1.0 : 0.0;
-        float3 base = fl ? float3(0.20, 0.194, 0.18) * (0.8 + 0.5 * hash21(floor(float2(x.x + s.run, x.z) * 7.0))) : rod ? float3(0.46, 0.45, 0.42) : wheel ? (r > 2.77 ? float3(0.34, 0.33, 0.31) : RED) : x.y < 0.4 ? float3(0.12, 0.115, 0.108) : INK * 2.6;
-        col = clLit(base, n, l, sh, ao, 1.0) + (fl ? float3(0.0) : (0.06 + 0.5 * metal) * float3(0.9, 0.88, 0.82) * pow(max(dot(n, normalize(l - rd)), 0.0), 30.0) * sh + float3(0.035) * pow(1.0 - max(dot(n, -rd), 0.0), 3.0));
-        col = mix(sky, col, exp(-pow(t * 0.017, 2.0)));
-    }
-    float3 st = float3(0.0); float sum = 0.0;                                                    // exhaust: four beats of steam to the turn
-    for (int i = 0; i < 7; i++) { float a = fract(u.beat * 2.0) + float(i), w = 1.2 + 1.15 * a; float3 c = float3(-18.0 + 6.0 * a + 0.35 * a * a, 15.0 + 3.0 * sqrt(a) * 1.6, 0.0), o = c - ro; float bb = dot(o, rd), d2 = dot(o, o) - bb * bb; if (bb > 0.0 && (t < 0.0 || bb < t)) { float3 x = ro + rd * bb; sum += exp(-d2 / (w * w) * (1.1 + 1.6 * vnoise(x * 0.7 + float3(-6.0 * u.beat * 0.4, float(i), 0.0)))) * exp(-a * 0.36) * 0.75; } }
-    col = mix(col, float3(0.52, 0.505, 0.47), 1.0 - exp(-sum * 1.3));
-    return epOut(col);
-}
-
 // 90. LAUNCH - the bow comes out of the fog and goes on coming. Black above the line, red below it; the figures along its
 // stem are the depth of water it needs.
 struct ShipScene {
@@ -177,41 +105,6 @@ fragment float4 fs_launch(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
         float3 c = float3(cut > 1.5 ? -21.0 : cut > 0.5 ? 3.0 : -7.5, 0.25 + 0.2 * sin(u.beat * PI / 4.0), cut < 0.5 ? 4.0 : 3.0), o = ro - c; float tb = -dot(o.xz, normalize(ro.xz - c.xz)) / dot(rd.xz, normalize(ro.xz - c.xz)); float3 x = ro + rd * tb - c; float lx = dot(x.xz, normalize(float2(-(ro.z - c.z), ro.x - c.x)));
         float bt = max(abs(lx) - 2.3 + 0.7 * max(0.5 - x.y, 0.0), max(x.y - 0.42 - 0.05 * lx * lx, -0.35 - x.y)), px = 0.0016 * tb, mn = min(length(float2(lx - (float(i) * 1.7 - 0.85), x.y - 1.62)) - 0.19, max(abs(lx - (float(i) * 1.7 - 0.85)) - 0.22, abs(x.y - 0.85) - 0.62));
         if (tb > 0.0 && tb < far + 3.0) col = mix(col, INK * 1.2, smoothstep(px, -px, min(bt, mn)));
-    }
-    return epOut(col);
-}
-
-// 91. STAIRWELL - one stair, wound round nothing. Everybody goes down it, a step on every beat, and nobody passes.
-struct WellScene {
-    float beat;
-    float map(float3 p) const {
-        float r = length(p.xz), a = atan2(p.z, p.x) / TAU, pitch = 5.2, y = p.y - pitch * a, lv = floor(y / pitch + 0.5), h = y - pitch * lv;            // h above the ramp of this turn
-        float n = 26.0, s = a * n, st = floor(s), f = s - st, rise = pitch / n, top = rise * (st + 1.0 - s), d;
-        float slab = max(max(3.1 - r, r - 7.6), max(h - top, -0.62 - h + 0.0));                                                                     // treads on a smooth soffit
-        d = max(slab * 0.78, -4.0); d = min(d, 9.0 - r > 0.0 ? 7.6 - r + 0.0 : 9.0); d = r > 7.6 ? min(d, 0.0) : min(d, 7.6 - r);
-        float bal = abs(f - 0.5) * TAU * r / n; d = min(d, max(length(float2(bal, r - 3.25)) - 0.035, abs(h - 0.65) - 0.62)); d = min(d, length(float2(r - 3.25, (h - 1.28) * 0.95)) - 0.085);
-        float g = (s + 26.0 * lv + beat - 0.12 * sin(beat * TAU)) / 3.0, id = floor(g), w = (g - id - 0.5) * 3.0 * TAU * r / n;                                         // the people, three steps apart
-        if (h < 2.4 && h > -0.3) { float k = hash11(id * 0.713 + 0.1); if (k > 0.25) d = min(d, clMan(float3(w, h - top - 0.02 * sin(beat * TAU), r - 4.6 - 1.6 * k), 1.35 + 0.25 * k)); d = min(d, max(1.5 * TAU * r / n - abs(w) + 0.25, 0.25)); }
-        return d;
-    }
-};
-fragment float4 fs_well(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
-    float2 uv = centred(in.uv, u.res);
-    WellScene s; s.beat = u.beat;
-    float cut = gmod(floor(u.beat / 24.0), 3.0), sw = u.beat * TAU / 96.0;
-    float3 ro = cut > 0.5 && cut < 1.5 ? float3(1.9 * cos(-sw * 4.0), -0.62 * u.beat, 1.9 * sin(-sw * 4.0)) : float3(1.1 * cos(sw * 2.0), -0.62 * u.beat, 1.1 * sin(sw * 2.0)), dir = cut < 0.5 ? float3(0.06, -1.0, 0.04) : cut < 1.5 ? float3(cos(-sw * 4.0 + 0.7), -0.85, sin(-sw * 4.0 + 0.7)) : float3(0.05, 1.0, 0.06);
-    dir.xz += 1.2 * u.mouse;
-    float3 rd = camRay(uv, ro, ro + dir, sw * 3.0, cut > 0.5 && cut < 1.5 ? 0.95 : 1.05), l = normalize(float3(0.22, 0.92, 0.30)), back = rd.y > 0.0 ? float3(0.80, 0.78, 0.72) : float3(0.012), col = back;
-    float t = hzMarch(s, ro, rd, 0.05, 80.0, 92, 0.90);
-    if (t > 0.0) {
-        float3 x = ro + rd * t, n = hzNormal(s, x, 0.006 + 0.0005 * t); float r = length(x.xz), a = atan2(x.z, x.x) / TAU, y = x.y - 5.2 * a, lv = floor(y / 5.2 + 0.5), h = y - 5.2 * lv;
-        float g = (a * 26.0 + 26.0 * lv + u.beat - 0.12 * sin(u.beat * TAU)) / 3.0, id = floor(g), k = hash11(id * 0.713 + 0.1), st = a * 26.0, top = 0.2 * (floor(st) + 1.0 - st), w = (g - id - 0.5) * 3.0 * TAU * r / 26.0;
-        bool man = h < 2.4 && h > -0.3 && k > 0.25 && clMan(float3(w, h - top - 0.02 * sin(u.beat * TAU), r - 4.6 - 1.6 * k), 1.35 + 0.25 * k) < 0.02 + 0.001 * t, rail = r < 3.36 && h > 0.0, wall = r > 7.5;
-        float ao = hzOcc(s, x, n, 0.4), key = 0.30 + 0.70 * smoothstep(7.6, 2.4, r);
-        float3 base = man ? (gmod(id, 11.0) < 0.5 ? RED * 1.2 : INK) : rail ? INK * 1.5 : wall ? float3(0.40, 0.389, 0.36) : n.y > 0.6 ? float3(0.46, 0.447, 0.415) : float3(0.27, 0.262, 0.243);
-        col = clLit(base, n, l, wall ? 0.35 : 1.0, ao, key); if (n.y < -0.3) col += base * 0.13 * ao;                                                                 // light from below, thrown up by the treads
-        col *= 1.0 + 0.10 * ago(hist, 0.02 * t).x;
-        col = mix(back, col, exp(-pow(t * 0.021, 1.8)));
     }
     return epOut(col);
 }

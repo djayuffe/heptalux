@@ -5,8 +5,8 @@ Christmas Eve 2026. Twelve were searched on the web, one search each; the other 
 
 | # | Idea | Result | |
 |---|---|---|---|
-| 1 | Three lamps whose light obeys rock-paper-scissors, cut out by shadows | the automaton is well known, nothing found with lamps and shadows | **built: 38** |
-| 2 | Light carried by the wind, with a drain it cannot climb out of | mathematics papers only (Zermelo, Randers), no pictures found | **built: 39** |
+| 1 | Three lamps whose light obeys rock-paper-scissors, cut out by shadows | the automaton is well known, nothing found with lamps and shadows | built, now in another demo |
+| 2 | Light carried by the wind, with a drain it cannot climb out of | mathematics papers only (Zermelo, Randers), no pictures found | built, now in another demo |
 | 3 | Comets whose tails are their own future, rewritten by every beat | nothing found | **built: 40** |
 | 4 | A sign whose light can only run one way round | known in physics, shown with real gyroscopes in 2015; no artwork found | **built: 41** |
 | 5 | A landscape that is carved by its own shadows | penitentes are known and modelled; no artwork found | reserve |

@@ -7,60 +7,7 @@ static float ptFill(float d) {
 }
 static float2 ptUV(VOut v, constant U& u) { return centred(v.uv,u.res)-u.mouse*.24; }
 static float2 ptUnit(float a) { return float2(cos(a),sin(a)); }
-static float ptAngle(float2 p) { return dot(p,p)<1e-12 ? 0.0 : atan2(p.y,p.x); }
 static float ptRepeat(float v) { return abs(fract(v+.5)-.5); }
-
-// 98. A clock in which each planet casts a moving shadow on the next dial.
-fragment float4 fs_orrery(VOut v [[stage_in]], constant U& u [[buffer(0)]]) {
-    float2 p=ptUV(v,u);
-    float3 c=INK+ASH*.1;
-    for(int i=0;i<8;i++) {
-        float k=float(i), r=1.14-.125*k, t=u.beat*PI/(4+k)+k*2.4;
-        float2 q=rot2(.21*k+.12*u.st)*p;
-        q.y*=1.13+.25*sin(k+.21*u.st);
-        q.x+=.16*r;
-        float d=length(q)-r;
-        float tooth=ptRepeat(ptAngle(q)*(90-7*k)/TAU+t);
-        c=mix(c,PTBRASS*(.5+.34*q.y),ptFill(abs(d)-.007));
-        c+=PAPER*ptFill(max(abs(d+.023)-.012,tooth-.055))*.6;
-        float2 m=q-r*ptUnit(t);
-        float rad=.065+.03*cos(k*4)+.024*u.kick;
-        c*=1-.78*ptFill(length(m+float2(.023,.035))-rad);
-        float l=saturate(.5+dot(m,float2(-.25,.5))/rad);
-        c=mix(c,(i%3==0 ? RED : PAPER)*(.11+1.45*l)+pow(l,9.0)*u.arp,ptFill(length(m)-rad));
-    }
-    return float4(c+PTBRASS*ptFill(length(p)-.09)*2,1);
-}
-
-// 99. Each ridge hears a progressively earlier drum hit.
-fragment float4 fs_fault_lines(VOut v [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
-    float2 p=ptUV(v,u);
-    float3 c=mix(PAPER,RED*1.6,ptFill(length(p-float2(.54,.44))-.32));
-    for(int i=0;i<15;i++) {
-        float k=float(i), hit=ago(hist,k*.135).x;
-        float x=p.x+.015*k*u.st+.13*hit*sign(p.x+.25*sin(k));
-        float h=.51-.112*k+.37*vnoise2(float2(x*2,k))+.14*vnoise2(float2(x*9,k))+.032*vnoise2(float2(x*54,k));
-        float d=p.y-h+.12*step(.2*sin(k),x);
-        float3 pigment=mix(ASH*2.6,INK,k/14.0);
-        c=mix(c,pigment*(.38+.55*exp(min(d,0.0)*5.0))+(PAPER+hit*RED)*ptFill(abs(d)-.004),ptFill(d));
-    }
-    return float4(c,1);
-}
-
-// 100. The two edges of each chamber are successive turns of one logarithmic spiral.
-fragment float4 fs_paper_nautilus(VOut v [[stage_in]], constant U& u [[buffer(0)]]) {
-    float2 p=ptUV(v,u)*float2(.82,1);
-    float a=ptAngle(p)/TAU+.028*u.beat, r=max(.001,length(p));
-    float s=log(r)*1.32-a, wall=fract(s), rib=18*(a+floor(s))+.37*sin(PI*wall);
-    float tip=-.11-.19*cos(u.beat*TAU/16.0);
-    float3 c=PTBLUE*.13;
-    float edge=min(wall,1-wall);
-    float3 shell=PAPER*(.1+.84*sqrt(wall)*(.68+.32*sin(PI*fract(rib))));
-    shell+=PAPER*(.7+u.arp)*ptFill(min(edge,ptRepeat(rib))-.033);
-    shell=mix(shell,PTBRASS,ptFill(abs(rib-floor(18*tip)+.5)-.48));
-    c=mix(c,shell,ptFill(a+floor(s)-tip)*smoothstep(.005,.06,r));
-    return float4(c,1);
-}
 
 // 101. The holes in the second screen change phase inside the type.
 constant uchar PTWORD[6]={'S','I','G','N','A','L'};
@@ -91,39 +38,6 @@ fragment float4 fs_undertow(VOut v [[stage_in]], constant U& u [[buffer(0)]]) {
         return float4(mix(INK,PAPER*.48+RED*1.45*(1-smoothstep(.34,.39,s)),step(band,.26+.17*w)*(.35+.62*step(s,.38)+.2*u.bass)),1);
     }
     return float4(mix(c,RED*(1.4+.35*u.lead),sun),1);
-}
-
-// 103. Pulse trains traverse paired quarter-circle tracks in rotating switch tiles.
-fragment float4 fs_relay(VOut v [[stage_in]], constant U& u [[buffer(0)]]) {
-    float2 p=rot2(.14*sin(u.st*.38))*ptUV(v,u)*4.4+float2(.4*u.beat,0);
-    float2 id=floor(p), q=fract(p)-.5;
-    float seed=hash21(id);
-    q=rot2(PI*.5*(step(.5,seed)+smoothstep(.1,.94,fract(u.beat*.25))*2))*q;
-    float2 a=q-.5*sign(q.x+q.y);
-    float d=abs(length(a)-.5);
-    float pulse=ptRepeat(ptAngle(a)*4/TAU-u.beat*.5+seed);
-    float3 c=mix(INK,ASH*.36,step(.5,seed));
-    c=mix(c,PAPER,ptFill(d-.125));
-    c=mix(c,INK,ptFill(d-.086));
-    c+=PTBRASS*(1+2*u.arp)*ptFill(max(d-.052,pulse-.14));
-    c+=RED*1.8*ptFill(length(q)-.075-.04*u.snare);
-    return float4(c,1);
-}
-
-// 104. Cut-glass rosette. Intersect a sequence of tilted planes along the eye ray.
-fragment float4 fs_crown_glass(VOut v [[stage_in]], constant U& u [[buffer(0)]]) {
-    float2 p=ptUV(v,u);
-    float3 c=INK;
-    for(int i=0;i<7;i++) {
-        float k=float(i),t=.21*u.st+k*.74;
-        float2 q=rot2(t)*(p/max(.1,1.0+.18*dot(p,ptUnit(t))));
-        float a=ptAngle(q)*(7+k)+sin(u.beat*.49+k);
-        float r=length(q), d=r-(.87-.099*k)*(.81+.23*cos(a)+.09*u.bass);
-        float3 dye=mix(PTBLUE,PAPER,.5+.48*sin(a+18*d));
-        c=mix(c,dye*(.46+.33*cos(a)),ptFill(abs(d)-.098)*.86);
-        c+=PAPER*ptFill(abs(d)-.005)*(.68+u.lead);
-    }
-    return float4(c,1);
 }
 
 // 105. A commuter train lit from inside, cut by faster foreground wires.

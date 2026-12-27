@@ -44,60 +44,6 @@ fragment float4 fs_swings(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     return epOut(col);
 }
 
-// 116. CANTILEVER - two halves of a bridge, begun from two shores by people who have only ever written to each other. A
-// bay flies up into its place on every second beat; they meet in the middle, or they had better.
-struct BridgeScene {
-    float beat, train;
-    float depth(float x) const { float a = abs(abs(x) - 60.0) / 60.0; return mix(27.0, 5.0, 1.0 - (1.0 - a) * (1.0 - a)); }
-    float truss(float2 p, float z) const {                                                               // one plane of it, p in bridge coordinates
-        float s = abs(p.x), o = s - 60.0, k = clamp(floor(abs(o) / 4.0), 0.0, 14.0), sg = o < 0.0 ? -1.0 : 1.0;
-        float age = (beat - 6.0 - 2.0 * k) * 0.5; if (age <= 0.0) return 1e3; p.y += 34.0 * (1.0 - hzEase(age * 1.4)) * step(age, 1.6);
-        float x0 = 60.0 + sg * 4.0 * k, x1 = x0 + sg * 4.0, d0 = depth(x0), d1 = depth(x1), f = (s - x0) / (x1 - x0), top = mix(d0, d1, f) * 0.62, bot = -mix(d0, d1, f) * 0.38;
-        float2 q = float2(s, p.y); float r = min(abs(p.y - top), abs(p.y - bot)) * 0.96 - 0.42; r = min(r, abs(p.y) - 0.34);
-        r = min(r, min(hzSeg(q, float2(x0, d0 * 0.62), float2(x0, -d0 * 0.38)), hzSeg(q, float2(x1, d1 * 0.62), float2(x1, -d1 * 0.38))) - 0.26);
-        r = min(r, min(hzSeg(q, float2(x0, d0 * 0.62), float2(x1, -d1 * 0.38)), hzSeg(q, float2(x0, -d0 * 0.38), float2(x1, d1 * 0.62))) - 0.17);
-        float hang = min(min(x0, x1) - s, s - max(x0, x1)); return length(max(float2(r, abs(z) - 0.26), float2(0.0))) + max(hang, 0.0) * 0.0 + min(max(r, abs(z) - 0.26), 0.0);
-    }
-    float map(float3 p) const {
-        float3 q = p - float3(0.0, 40.0, 0.0); float side = abs(q.z), lean = 5.0 + 0.10 * q.y, d = 1e3;
-        float bd = max(max(side - 8.5, abs(q.x) - 121.0), max(q.y - 18.0, -q.y - 46.0));
-        if (bd > 4.0) d = bd; else {
-            d = truss(q.xy, side - lean) * 0.95;
-            float s = abs(q.x), k = clamp(floor(abs(s - 60.0) / 4.0), 0.0, 14.0); float age = (beat - 6.0 - 2.0 * k) * 0.5;
-            if (age > 0.0) { float yy = q.y + 34.0 * (1.0 - hzEase(age * 1.4)) * step(age, 1.6), sx = s - 4.0 * floor(s / 4.0 + 0.5); d = min(d, max(max(abs(yy) - 0.16, side - 4.8), -(abs(sx) + 0.0) - 1.0)); float dp = depth(s); d = min(d, max(max(abs(sx) - 0.16, abs(yy - dp * 0.62) - 0.18), side - lean)); }
-            float px = s - 60.0; d = min(d, max(hzBox(float3(px, q.y + 31.0, side - 6.2), float3(3.0 - 0.03 * (q.y + 45.0), 20.5, 2.6), 0.2), -1e3) * 0.97); d = min(d, hzBox(float3(px, q.y + 3.0, q.z), float3(0.7, 20.0, lean + 0.3), 0.1) > 0.0 ? max(abs(abs(px) - 0.0) - 0.6, max(abs(side - lean) - 0.55, max(q.y - 17.6, -11.0 - q.y))) : max(abs(px) - 0.6, max(abs(side - lean) - 0.55, max(q.y - 17.6, -11.0 - q.y))));
-            float tx = q.x - train, lx = tx - 9.4 * floor(tx / 9.4 + 0.5), id = floor(tx / 9.4 + 0.5); if (abs(id) < 5.5) d = min(d, hzBox(float3(lx, q.y - 2.35, q.z), float3(4.4, 1.6, 1.6), 0.25)); else d = min(d, max(abs(tx) - 50.0, 1.0));
-        }
-        float bank = 121.0 - abs(p.x) + 9.0 * (vnoise(float3(p.x * 0.05, p.y * 0.09, p.z * 0.05)) - 0.4) - 0.42 * max(38.0 - p.y, 0.0) * 1.1; bank = max(bank, p.y - 39.4 - 4.0 * vnoise2(p.xz * 0.04) * smoothstep(7.0, 22.0, side)); d = min(d, bank * 0.72);
-        return d;
-    }
-};
-fragment float4 fs_bridge(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
-    float2 uv = centred(in.uv, u.res);
-    BridgeScene s; s.beat = u.beat; s.train = -230.0 + 12.0 * max(u.beat - 38.0, 0.0);
-    float cut = gmod(floor(u.beat / 16.0), 4.0), b = gmod(u.beat, 16.0); float3 ro, ta;
-    if (cut < 0.5) { ro = float3(-26.0 + 0.7 * b, 9.0, -88.0); ta = float3(-16.0 + 0.7 * b, 33.0, 0.0); }
-    else if (cut < 1.5) { ro = float3(30.0 - 0.5 * b, 5.0, -24.0); ta = float3(48.0 - 0.6 * b, 42.0, 0.0); }
-    else if (cut < 2.5) { ro = float3(6.0, 62.0 - 0.8 * b, -84.0); ta = float3(0.0, 38.0, 0.0); }
-    else { ro = float3(-64.0 + 1.0 * b, 47.0, -26.0); ta = float3(20.0, 41.0, 4.0); }
-    ro += float3(14.0 * u.mouse.x, 8.0 * max(u.mouse.y, -0.3), 0.0);
-    float3 rd = camRay(uv, ro, ta, 0.0, cut > 1.5 && cut < 2.5 ? 1.25 : 1.0), l = normalize(float3(0.56, 0.52, -0.62)), sky = clSky(rd.y, 1.25), col = sky; float sd = length(cross(rd, normalize(float3(-0.12, 0.20, 1.0)))); if (rd.z > 0.05) { float px = 1.6 / u.res.y; col = mix(col, float3(0.86, 0.83, 0.76), smoothstep(px, -px, sd - 0.17)); } sky = col;
-    float t = hzMarch(s, ro, rd, 0.5, 330.0, 104, 0.95), tw = rd.y < -0.001 ? -ro.y / rd.y : 1e5; bool sea = tw < 1e4 && (t < 0.0 || t > tw); float3 R = rd, X = ro + rd * max(t, 0.0); float mul = 1.0; bool seen = t > 0.0 && !sea; float foam = 0.0;
-    if (sea) {                                                                                           // the river gives it back upside down
-        X = ro + rd * tw; float2 q = X.xz * float2(0.35, 0.8); float k = 0.9 / (1.0 + 0.03 * tw); float3 n = normalize(float3(0.13 * k * (vnoise2(q + u.beat * 0.25) - 0.5), 1.0, 0.24 * k * (vnoise2(q * 1.7 - u.beat * 0.2) - 0.5))); R = reflect(rd, n); R.y = abs(R.y) + 0.002; mul = 0.10 + 0.90 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
-        float3 y = X + float3(0.0, 0.05, 0.0); float t2 = hzMarch(s, y + R * 1.0, R, 0.5, 200.0, 56, 1.0); if (t2 > 0.0) { X = y + R * (t2 + 1.0); seen = true; } foam = 0.0;
-    }
-    float3 body = sea ? clSky(R.y, 1.1) : sky; float far = sea ? tw : max(t, 0.0);
-    if (seen) {
-        float3 q = X - float3(0.0, 40.0, 0.0), n = hzNormal(s, X, 0.02 + 0.0004 * far); float sh = sea ? 1.0 : ffShadow(s, X + n * 0.10, l, 0.3, 90.0, 18, 14.0), ao = sea ? 0.9 : hzOcc(s, X, n, 0.9), s1 = abs(q.x); bool train = abs(q.x - s.train) < 47.5 && abs(q.z) < 2.0 && q.y > 0.5 && q.y < 4.4, pier = abs(s1 - 60.0) < 5.0 && q.y < -10.6 && abs(q.z) < 10.0, bank = s1 > 96.0 && (abs(q.z) > 8.6 || q.y < -1.0) && !pier && (q.y < -0.5 || abs(q.z) > 8.6 || s1 > 122.0);
-        float3 base = train ? RED * 1.15 : pier ? float3(0.42, 0.41, 0.38) * (0.85 + 0.20 * hash21(floor(X.xy / float2(2.4, 1.3)))) : bank ? float3(0.24, 0.233, 0.215) * (0.6 + 0.7 * vnoise(X * float3(0.2, 0.7, 0.2))) : INK * 2.6;
-        if (train) { float lx = q.x - s.train; lx -= 9.4 * floor(lx / 9.4 + 0.5); if (abs(q.y - 2.75) < 0.42 && abs(lx) < 4.0 && abs(fract(lx / 1.5) - 0.5) < 0.34) base = float3(0.95, 0.90, 0.78); }
-        body = clLit(base, n, l, sh, ao, 1.0) + (bank || pier ? float3(0.0) : float3(0.07) * pow(max(dot(n, normalize(l - R)), 0.0), 16.0) * sh); body = mix(clSky(R.y, 1.1), body, exp(-pow(length(X - ro) * 0.0050, 2.6)));
-    }
-    col = sea ? float3(0.020, 0.0198, 0.019) + body * mul : body; if (sea) col = mix(sky, col, exp(-pow(far * 0.0052, 2.0)));
-    return epOut(col);
-}
-
 // 117. HOURGLASS - a town stands on the sand it is running out of. What sinks above is buried below, and when the last
 // of it has gone the whole thing is turned over and the town has to begin again.
 struct GlassScene {
