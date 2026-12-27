@@ -103,6 +103,7 @@ fragment float4 fs_sf_drum(VOut in [[stage_in]], constant U& u [[buffer(0)]], TR
         float an = asin(clamp(y / R, -1.0, 1.0)), lit = cos(an), when = u.st + (an + 0.75) * 0.9;
         float lane = (uv.x + W) / (2.0 * W) * 48.0, stripe = 0.93 + 0.07 * step(0.5, fract(lane * 0.5));
         col = PAPER * (0.08 + 0.55 * lit * lit) * stripe * (0.94 + 0.12 * vnoise2(float2(uv.x * 160.0, when * 3.0)));
+        float beats = fract(when / b.per); col = mix(col, lit * (gmod(floor(when / b.per), 4.0) < 1.0 ? RED * 0.9 : INK * 1.5), 1.0 - smoothstep(0.012, 0.03, min(beats, 1.0 - beats) * b.per));
         int h = int(k.head(u.st).y);
         for (int i = max(h - 16, 0); i < h + 40; i++) {
             float4 e = k.note(i); if (e.x < -9.0) break; int r = tkRole(e);
@@ -141,18 +142,19 @@ fragment float4 fs_sf_flaps(VOut in [[stage_in]], constant U& u [[buffer(0)]], T
         float delay = float(col_) * 0.05 + float(4 - rowi) * 0.11 + 0.03 * hash21(id);
         int want = rowi == 2 ? sfWord(int(page), col_) : 0, had = rowi == 2 ? sfWord(int(page) + 9, col_) : 0;
         float flips = 9.0 + floor(hash21(id + page) * 5.0), pr = (since - delay) / 0.07; float n = floor(clamp(pr, 0.0, flips)), fr = pr < 0.0 || pr >= flips ? 1.0 : fract(pr);
-        if (rowi != 2) { float wv = k.now(rowi < 2 ? rowi : 2, u.st - abs(float(col_) - 4.5) * 0.03).y; n = 0.0; fr = 1.0; had = 0; want = 0; if (rowi == 0 || rowi == 4) { fr = 1.0 - exp(-b.hat * 10.0) * step(0.6, hash21(id + float(b.drum))); } if (fract(float(col_) * 0.1 + 0.05) < wv * 0.9) want = 27; }
+        if (rowi == 3 || rowi == 1) { int next_ = sfWord(int(page) + (rowi == 3 ? 9 : 1), col_); n = flips; pr = flips; fr = 1.0; had = next_; want = next_; }
+        else if (rowi != 2) { float wv = k.now(rowi < 2 ? rowi : 2, u.st - abs(float(col_) - 4.5) * 0.03).y; n = 0.0; fr = 1.0; had = 0; want = 0; if (rowi == 0 || rowi == 4) { fr = 1.0 - exp(-b.hat * 10.0) * step(0.6, hash21(id + float(b.drum))); } if (fract(float(col_) * 0.1 + 0.05) < wv * 0.9) want = 27; }
         int cur = pr >= flips ? want : n < 0.5 ? had : 1 + int(gmod(n * 7.0 + float(col_ * 3), 26.0)), prev = pr >= flips ? want : n < 1.5 ? had : 1 + int(gmod((n - 1.0) * 7.0 + float(col_ * 3), 26.0));
         bool top = f.y > 0.5; float flap = fr;                                     // the new top is uncovered as the old flap falls
         int show = cur; float squash = 1.0;
         if (flap < 0.5) { if (!top) show = prev; else { squash = 1.0 - flap * 2.0; if (f.y - 0.5 < 0.46 * squash) show = prev; else squash = 1.0; } }
         else if (flap < 1.0 && !top) { squash = (flap - 0.5) * 2.0; if (0.5 - f.y > 0.46 * squash) { show = prev; squash = 1.0; } }
         float yy = 0.5 + (f.y - 0.5) / max(squash, 0.05);
-        float3 face = INK * (top ? 2.6 : 2.0);
+        float3 face = INK * (top ? 2.6 : 2.0); float dim = rowi == 1 || rowi == 3 ? 0.28 : 1.0;
         bool block = show == 27; float2 t = float2((f.x - 0.17) / 0.66 * 5.0, (0.86 - yy) / 0.72 * 6.0);
         float on = block ? step(0.14, f.x) * step(f.x, 0.86) * step(0.12, yy) * step(yy, 0.88) : sfGlyph(show, int(floor(t.x)), int(floor(t.y)));
         float3 ink = block ? (rowi == 2 ? PAPER : rowi < 2 ? RED * 1.6 : PAPER * 0.8) : PAPER * (1.05 + 0.8 * b.s);
-        col = mix(face, ink, on) * (0.35 + 0.65 * clamp(squash, 0.0, 1.0));
+        col = mix(face, ink * dim, on) * (0.35 + 0.65 * clamp(squash, 0.0, 1.0));
         col *= 1.0 - 0.75 * (1.0 - smoothstep(0.0, px.y * 2.0, abs(f.y - 0.5)));
         if (rowi == 2 && f.y < 0.08) col = RED * (1.2 + 2.0 * b.k);
     }

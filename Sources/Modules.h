@@ -17,7 +17,7 @@ void mod_load(void);                              /* once, before audio starts *
 double mod_since(const Module *m, double t, int from, int to, int *note);   /* seconds since an instrument in from..to was struck */
 /* Scenes 118-132: one file each from the Modules folder, read when the show starts. */
 #include "Tracker.h"
-enum { MOD_TRACKS = 57 };
+enum { MOD_TRACKS = 67 };
 void mod_dir(const char *path);                   /* where those files are; before mod_load */
 void mod_external(const char *path, int slot);    /* play this file in that slot instead */
 const Track *mod_track(int i);

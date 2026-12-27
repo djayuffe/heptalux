@@ -92,9 +92,13 @@ static inline void sidCycle(Sid *s, const uint8_t *r, float *direct, float *filt
         if (r[0x17] & (1 << i)) *filtered += x; else if (!(i == 2 && (r[0x18] & 0x80))) *direct += x;
     }
 }
-/* the filter, once per output sample group: dt cycles of input already averaged */
+/* The filter, once per output sample group: dt cycles of input already averaged. Corner frequency against the cutoff register's
+   high byte, damping against resonance and the 0.84 passband gain were measured with filtered noise from libsidplayfp's 6581. */
 static inline float sidFilter(Sid *s, const uint8_t *r, float in, int dt) {
-    float fc = (float)((r[0x16] << 3) | (r[0x15] & 7)) / 2047.0f, hz = 220.0f + 11000.0f * fc * fc, w = 2.0f * sinf(3.14159265f * hz * dt / 985248.0f), damp = 1.4f - (r[0x17] >> 4) / 15.0f * 1.15f;
+    static const float at[13] = {0, 8, 16, 32, 48, 64, 80, 96, 112, 128, 160, 192, 256}, hzAt[13] = {355, 390, 465, 645, 1350, 2370, 4130, 6270, 8680, 9500, 13200, 16600, 19000};
+    float fc = r[0x16] + (r[0x15] & 7) / 8.0f; int i = 0; while (i < 11 && fc >= at[i + 1]) i++;
+    float hz = hzAt[i] + (hzAt[i + 1] - hzAt[i]) * (fc - at[i]) / (at[i + 1] - at[i]), res = (r[0x17] >> 4) / 15.0f;
+    float w = 2.0f * sinf(3.14159265f * hz * dt / 985248.0f), damp = 1.8f - res * (1.95f - 0.67f * res);
     s->lp += w * s->bp; float hp = in - s->lp - damp * s->bp; s->bp += w * hp;
-    return (r[0x18] & 0x10 ? s->lp : 0) + (r[0x18] & 0x20 ? s->bp : 0) + (r[0x18] & 0x40 ? hp : 0);
+    return 0.84f * ((r[0x18] & 0x10 ? s->lp : 0) + (r[0x18] & 0x20 ? s->bp : 0) + (r[0x18] & 0x40 ? hp : 0));
 }

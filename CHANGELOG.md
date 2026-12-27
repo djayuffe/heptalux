@@ -1,5 +1,12 @@
 # Changelog
 
+## 14.1.0
+- Ten new scenes, 175-184: Kugeltanz, Gummiwuerfel, Juliamenge, Brennglas, Glutnest, Quecksilber, Sternentor, Spiegelsee, Radkurven, Schwamm (`Shaders/PI_Sid2.metal`)
+- Ten new three-voice SID tunes with their own drum patterns, bass figures and forms, adding ring modulation and hard sync (`tools/make-sid-songs2.py`)
+- The SID filter's cutoff and resonance now follow measurements of libsidplayfp's 6581, so all SID tunes sound different from 13.2 and 14.0
+- 167 Spielwalze shows the beats engraved on the drum; 168 Fallblatt fills two more rows of its board
+- Keys Control+Shift+Z X C V B N M , . /
+
 ## 14.0.0
 - Scene 174, Maximum: a cracktro in seven acts (`Shaders/PH_Maximum.metal`); run it alone with `--cracktro`
 - Three layers a frame: ground, 262 144 particles computed on the GPU that re-form between acts, and glenz vectors, scopes, logo and scroller in front
