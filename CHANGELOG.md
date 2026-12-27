@@ -1,5 +1,10 @@
 # Changelog
 
+## 12.5.0
+- The 40k intro is a cracktro in twelve parts: a logo that drops in, sine scroller, copper bars, warp stars
+- New psytrance track at 145 BPM, synthesised at start: kick and rolling bass, acid line through a resonant filter, chip arpeggios, supersaw pads and lead, snare rolls and risers into the drops, echo
+- Two new scenes of 16384 blocks each, in the intro only: Colossus and Megalopolis (`intro40k/extra.metal`)
+
 ## 12.4.0
 - HEPTALUX 40K (`intro40k/`, `./build40k.sh run`): the ten lift and shaft scenes as one packed executable of at most 40960 bytes. Its own synth and patterns, no files or samples; the shader is cut from the show's by `tools/make-40k.py`
 - Airdrop: trees, limbs and canopies drawn with about half the vertices, coarser still for their shadows

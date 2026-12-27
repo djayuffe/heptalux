@@ -18,20 +18,10 @@ out = ["#include <metal_stdlib>\nusing namespace metal;\n",
        morph[:morph.index("fragment float4 fs_mf_bloom")],
        "fragment float4 fs_sky(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant MfF* fr [[buffer(10)]]) { return epOut(mfSkyOf(in.uv, u, fr)); }\n",
        morph[morph.index("fragment float4 fs_mf_mesh"):],
-       """// names and fades, over everything
-fragment float4 fs_text(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant uchar* s [[buffer(1)]]) {
-    float fade = 1.0 - smoothstep(0.0, 0.35, u.st) * smoothstep(0.0, 0.35, u.time - u.st), on = 0.0;    // u.time: how long this scene lasts
-    float px = max(floor(u.res.y / 180.0), 2.0); float2 p = (in.uv * u.res - float2(px * 8.0, u.res.y - px * 16.0)) / px; int i = int(floor(p.x / 6.0)), n = int(u.textLen);
-    if (u.st < 3.0 && p.x >= 0.0 && i < n && p.y >= 0.0 && p.y < 7.0) on = glyphBit(uint(s[i]), float2(floor(p.x - 6.0 * float(i)), floor(p.y)));
-    return float4(PAPER * on, max(on, fade));
-}
-""",
        part(common, "// 5x7 column font", "// cell: x 0..6")]
 src = "".join(out)
-# the font has to stand before its user
-font = out[-1]; glyph = common[common.index("// cell: x 0..6"):]
-glyph = glyph[:glyph.index("\n}") + 3]
-src = src[:-len(font)].replace("// names and fades, over everything", font + glyph + "// names and fades, over everything")
+# the font and the glyphs stand before the intro's own code, which comes last
+src = "".join(out[:-1]) + out[-1] + part(common, "// cell: x 0..6", "\n}") + "\n}\n" + open(os.path.join(ROOT, "intro40k", "extra.metal")).read()
 src = re.sub(r"//[^\n]*", "", src)
 src = "\n".join(l.strip() for l in src.split("\n") if l.strip()) + "\n"
 src = re.sub(r"[ \t]+", " ", src)
