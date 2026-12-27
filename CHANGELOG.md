@@ -1,5 +1,11 @@
 # Changelog
 
+## 13.0.0
+- Ten new scenes, 144-153, one night in Berlin: Turbine Hall, Untergrund, Plattenbau, Menge, Subdruck, Rille, Interferenz, Gitter, Rohrpost, Sechzehn (`Shaders/PE_Berlin.metal`)
+- Ten new techno tracks for them, 126-141 BPM, ten-voice XM with rumble bass, dub stabs and breakdowns (`tools/make-berlin-modules.py`)
+- Every picture is driven by the strikes of its own track
+- Keys Option+Control+Shift+Q W E R T Y U I O P
+
 ## 12.5.0
 - The 40k intro is a cracktro in twelve parts: a logo that drops in, sine scroller, copper bars, warp stars
 - New psytrance track at 145 BPM, synthesised at start: kick and rolling bass, acid line through a resonant filter, chip arpeggios, supersaw pads and lead, snare rolls and risers into the drops, echo

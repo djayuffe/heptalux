@@ -383,6 +383,16 @@ static void die(NSString *s) {
         [140] = @"fs_mf_deep",
         [141] = @"fs_mf_deep",
         [142] = @"fs_mf_deep",
+        [143] = @"fs_bl_halle",
+        [144] = @"fs_bl_tunnel",
+        [145] = @"fs_bl_block",
+        [146] = @"fs_bl_crowd",
+        [147] = @"fs_bl_pool",
+        [148] = @"fs_bl_record",
+        [149] = @"fs_bl_moire",
+        [150] = @"fs_bl_fence",
+        [151] = @"fs_bl_pipes",
+        [152] = @"fs_bl_slabs",
     };
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = fs[i] ? [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err] : nil;
@@ -1219,7 +1229,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
 
     if (scene == HX_AIRDROP) {
         [self airdrop:cb uniforms:u];
-    } else if (scene >= HX_MORPH) {
+    } else if (scene >= HX_MORPH && scene < HX_BERLIN) {
         [self lifts:cb uniforms:u scene:scene];
     } else {
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -1751,6 +1761,8 @@ static void selftest(Renderer *r, NSString *dir, int only) {
     for (int i = 5; i < 10; i++) if (e.keyCode == fkeys[i] && (e.modifierFlags & all3) == all3) go = HX_MORPH + i - 5;
     static const unsigned short zxcvb[5] = {6, 7, 8, 9, 11};
     for (int i = 0; i < 5; i++) if (e.keyCode == zxcvb[i] && (e.modifierFlags & all3) == all3) go = HX_MORPH + 5 + i;
+    static const unsigned short top[10] = {12,13,14,15,17,16,32,34,31,35};     // Q W E R T Y U I O P
+    for (int i = 0; i < 10; i++) if (e.keyCode == top[i] && (e.modifierFlags & all3) == all3) go = HX_BERLIN + i;
     if (go >= 0) { if (hx_slot(go) >= 0) [self seek:hx_scene_start(hx_slot(go))]; }
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
@@ -1808,9 +1820,9 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-143] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-153] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
-                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-143 picks the picture\n"
+                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-153 picks the picture\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"

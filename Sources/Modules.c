@@ -38,6 +38,16 @@ static const char *const kFiles[MOD_TRACKS] = {
     [23] = "141-iris-gate.xm",
     [24] = "142-shrapnel.xm",
     [25] = "143-grinder.xm",
+    [26] = "144-turbine-hall.xm",
+    [27] = "145-untergrund.xm",
+    [28] = "146-plattenbau.xm",
+    [29] = "147-menge.xm",
+    [30] = "148-subdruck.xm",
+    [31] = "149-rille.xm",
+    [32] = "150-interferenz.xm",
+    [33] = "151-gitter.xm",
+    [34] = "152-rohrpost.xm",
+    [35] = "153-sechzehn.xm",
 };
 static Track TK[MOD_TRACKS];
 static char dir[1024] = "Modules", ext[1024];
