@@ -44,6 +44,7 @@ enum { K, B, CL, HH, OH, AC, AR, PD, LD, ROLL, RISER, CRASH };
 // One note into the mix. duck: the kick pushes everything else down at the start of every beat.
 static void play(int kind, double at, float len, float note, float amp, float pan, float cut, int duck) {
     long s0 = (long)(at * RATE), n = (long)(len * RATE); if (s0 + n > frames) n = frames - s0;
+    if (!(SC[(int)((at + .001) / (BEATS * 60.0 / BPM))].what & KICK) && kind != CRASH) amp *= 2.6f;     // breakdowns: no kick to carry them
     float f = hz(note), ph[7] = {0}, low = 0, band = 0, last = 0, beat = RATE * 60.f / BPM; unsigned r = 22222u + (unsigned)s0;
     for (long i = 0; i < n; i++) {
         float t = (float)i / RATE, u = (float)i / n, x = 0, fc = 0, q = 0; r = r * 196314165u + 907633515u; float noise = (int)r * (1.f / 2147483648.f);
