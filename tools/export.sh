@@ -13,18 +13,14 @@ fi
 command -v ffmpeg >/dev/null
 mkdir -p "$out" build
 cc -std=gnu11 -w -O3 -ISources tools/track.c Sources/Synth.c Sources/Modules.c Sources/Tracker.c third_party/hivelytracker/*.c -lm -o build/track
-titles=()
-while IFS= read -r name; do titles+=("$name"); done < <(
-    sed -n '/static NSString \*const kNames/,/};/p' Sources/main.m |
-    grep -o '@"[^"]*"' | cut -d '"' -f 2)
-[[ ${#titles[@]} == 133 ]] || { echo "Check scene titles" >&2; exit 1; }
-for ((i=first; i<=last; i++)); do
-    title=${titles[i-1]}
+build/track list > build/names.tsv
+while IFS=$'\t' read -r i title; do
+    ((i >= first && i <= last)) || continue
     file=$(printf '%02d-%s.mp3' "$i" "$(echo "$title" | tr ' A-Z' '-a-z')")
     echo "$file"
     build/track "$i" | ffmpeg -v error -nostdin -y -f f32le -ar 48000 -ac 2 -i - \
         -c:a libmp3lame -b:a 320k -id3v2_version 3 -metadata title="$title" \
-        -metadata artist="HEPTALUX" -metadata album="HEPTALUX 10" -metadata track="$i/133" \
+        -metadata artist="HEPTALUX" -metadata album="HEPTALUX" -metadata track="$i" \
         -f mp3 "$out/$file.tmp"
     mv "$out/$file.tmp" "$out/$file"
-done
+done < build/names.tsv

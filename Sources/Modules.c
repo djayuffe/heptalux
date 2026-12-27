@@ -1,4 +1,5 @@
 #include "Modules.h"
+#include "Synth.h"
 #include "ModuleData.h"
 #include "../third_party/hivelytracker/hvl_replay.h"
 #include <math.h>
@@ -13,9 +14,23 @@ void hvl_mixchunk(struct hvl_tune *ht, uint32 samples, int8 *buf1, int8 *buf2, i
 
 static Module M[HX_MODULES];
 static int loaded;
-static const char *const kFiles[MOD_TRACKS] = {"118-music-box.thx", "119-stone-choir.hvl", "120-ballistics.mod", "121-grand-action.mod", "122-container-port.mod",
-    "123-fireworks.mod", "124-strip-chart.s3m", "125-lifts.xm", "126-still-water.it", "127-typewriter.stm",
-    "128-long-play.ahx", "129-organ.ahx", "130-signal-flags.ahx", "131-array.ahx", "132-airdrop.ahx"};
+static const char *const kFiles[MOD_TRACKS] = {
+    [0] = "118-music-box.thx",
+    [1] = "119-stone-choir.hvl",
+    [2] = "120-ballistics.mod",
+    [3] = "121-grand-action.mod",
+    [4] = "122-container-port.mod",
+    [5] = "123-fireworks.mod",
+    [6] = "124-strip-chart.s3m",
+    [7] = "125-lifts.xm",
+    [8] = "126-still-water.it",
+    [9] = "127-typewriter.stm",
+    [10] = "128-long-play.ahx",
+    [11] = "129-organ.ahx",
+    [12] = "130-signal-flags.ahx",
+    [13] = "131-array.ahx",
+    [14] = "132-airdrop.ahx",
+};
 static Track TK[MOD_TRACKS];
 static char dir[1024] = "Modules", ext[1024];
 static int extSlot = -1;
@@ -27,6 +42,7 @@ int mod_is_external(int i) { return i == extSlot && i >= 0; }
 const Track *mod_track(int i) { return i >= 0 && i < MOD_TRACKS && TK[i].pcm ? &TK[i] : 0; }
 static int hively(int i) { return i < 2 || i > 9 || i == extSlot; }                    /* that replayer is not made for threads */
 static void one(int i) {
+    if (hx_slot(HX_TRACKS + i) < 0) return;
     char p[2100]; snprintf(p, sizeof p, "%s/%s", dir, kFiles[i]);
     if (i == extSlot) tr_file(ext, 0, &TK[i]); else tr_file(p, 1, &TK[i]);
 }
@@ -81,7 +97,7 @@ void mod_load(void) {
     if (loaded) return;
     loaded = 1;
     hvl_InitReplayer();
-    for (int i = 0; i < HX_MODULES; i++) if (!render(i)) memset(&M[i], 0, sizeof M[i]);
+    for (int i = 0; i < HX_MODULES; i++) if (hx_slot(HX_CHIP + i) >= 0 && !render(i)) memset(&M[i], 0, sizeof M[i]);
     pthread_t t[4]; int n = 0; while (n < 4 && !pthread_create(&t[n], 0, worker, 0)) n++;
     for (int i = 0; i < MOD_TRACKS; i++) if (hively(i)) one(i);
     worker(0); while (n) pthread_join(t[--n], 0);

@@ -1,8 +1,9 @@
 /* Writes the music as files other programs can open: MIDI for every scene, and an XM module for every scene the synth plays.
    Notes come from the same tables the show plays from; the instruments of an XM are recorded from the same synth, one part at a time.
-   usage: export-scores OUTDIR names.txt [first last] */
+   usage: export-scores OUTDIR [first last] */
 #define HX_TUNE_CONST
 #include "../Sources/Synth.c"
+#include "Names.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,7 +48,7 @@ static Rec record(int k, int part, int semi, const int *chord, double sec) {    
     if (part == P_LEAD) { s->leadLen = 64; for (int i = 0; i < 64; i++) s->leadPat[i] = H; s->key = semi - 24; bar = s->bars / 4 > 0 ? s->bars / 4 : 1; s->leadPat[bar * s->beats * 2 % 64] = 0; }      /* a quarter in: its overtone at half strength */
     if (part == P_PAD) { s->key = semi - 12; s->chordBars = s->bars; bar = 0; }
     b0 = bar * s->beats; if (part == P_ROLL) b0 = s->bars * s->beats - 0.25;
-    double spb = 60.0 / s->bpm, start = hx_scene_start(k), end = start + s->bars * s->beats * spb; int n = (int)(sec * 48000) + 64, pre = part == P_PAD ? (int)(5.6 * 48000) : 0;                                    /* the pad filter is at its mean there */
+    double spb = 60.0 / s->bpm, start = hx_scene_start(hx_slot(k)), end = start + s->bars * s->beats * spb; int n = (int)(sec * 48000) + 64, pre = part == P_PAD ? (int)(5.6 * 48000) : 0;                                    /* the pad filter is at its mean there */
     float *l = calloc((size_t)(n > pre ? n : pre) + 128, 4), *r = calloc((size_t)(n > pre ? n : pre) + 128, 4); Rec q = {0};
     if (start + b0 * spb + sec > end - 0.001) n = (int)((end - start - b0 * spb) * 48000) - 8;
     memset(&S, 0, sizeof S); S.rng = 0x1234567u + (uint32_t)k; S.trim = kTrim[k]; S.gain = 0.85f; S.bassHz = (float)hz(semi); S.leadHz = (float)hz(semi);
@@ -170,17 +171,17 @@ static int midi_file(const char *mod, int k, const char *path, const char *title
     tr_free(&t); return save(path, &o);
 }
 int main(int argc, char **argv) {
-    if (argc < 3) { fprintf(stderr, "usage: export-scores OUTDIR names.txt [first last]\n"); return 2; }
-    FILE *f = fopen(argv[2], "r"); char name[HX_SCENES][64], p[1200], src[300], slug[64], title[80]; if (!f) return 1;
-    for (int i = 0; i < HX_SCENES; i++) { if (!fgets(name[i], 64, f)) return 1; name[i][strcspn(name[i], "\r\n")] = 0; } fclose(f);
-    int a = argc > 4 ? atoi(argv[3]) : 1, b = argc > 4 ? atoi(argv[4]) : HX_SCENES; SR = 48000;
+    if (argc < 2) { fprintf(stderr, "usage: export-scores OUTDIR [first last]\n"); return 2; }
+    char p[1200], src[300], slug[64], title[80];
+    int a = argc > 3 ? atoi(argv[2]) : 1, b = argc > 3 ? atoi(argv[3]) : HX_SCENES; SR = 48000;
     static const char *const ahx[] = {"72-lathe", "73-glenz", "74-kefrens-silk", "75-snake-charmer", "76-six-planes", "77-minterms", "78-tracker", "79-slow-sound"};
-    for (int i = a - 1; i < b; i++) {
-        int c = 0; for (const char *s = name[i]; *s; s++) slug[c++] = *s == ' ' ? '-' : (char)tolower((unsigned char)*s); slug[c] = 0; snprintf(title, sizeof title, "%s", name[i]); int own = (i >= HX_CHIP && i < HX_COLOSSAL) || (i >= HX_TRACKS && i < HX_TRACKS + MOD_TRACKS);
-        snprintf(p, sizeof p, "%s/MIDI/%02d-%s.mid", argv[1], i + 1, slug);
+    for (int slot = 0; slot < HX_SHOW; slot++) {
+        int i = hx_show[slot], number = hx_number(slot); if (number < a || number > b) continue;
+        int c = 0; for (const char *s = kNames[i]; *s; s++) slug[c++] = *s == ' ' ? '-' : (char)tolower((unsigned char)*s); slug[c] = 0; snprintf(title, sizeof title, "%s", kNames[i]); int own = (i >= HX_CHIP && i < HX_COLOSSAL) || (i >= HX_TRACKS && i < HX_TRACKS + MOD_TRACKS);
+        snprintf(p, sizeof p, "%s/MIDI/%02d-%s.mid", argv[1], number, slug);
         if (own) { snprintf(src, sizeof src, i < HX_COLOSSAL ? "Modules/%s.ahx" : "Modules/%s", i < HX_COLOSSAL ? ahx[i - HX_CHIP] : mod_file(i - HX_TRACKS)); if (!midi_file(src, i, p, title)) { fprintf(stderr, "failed: %s\n", p); return 1; } continue; }
         if (!midi_synth(i, p, title)) { fprintf(stderr, "failed: %s\n", p); return 1; }
-        snprintf(p, sizeof p, "%s/XM/%02d-%s.xm", argv[1], i + 1, slug); if (!xm(i, p, title)) { fprintf(stderr, "failed: %s\n", p); return 1; }
+        snprintf(p, sizeof p, "%s/XM/%02d-%s.xm", argv[1], number, slug); if (!xm(i, p, title)) { fprintf(stderr, "failed: %s\n", p); return 1; }
     }
     return 0;
 }

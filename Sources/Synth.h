@@ -27,7 +27,12 @@ typedef struct {
 } HXSync;
 
 double hx_length(void);                                  /* seconds */
-double hx_scene_start(int scene);                        /* scene HX_SCENES gives the total length */
+#define HX_SHOW 133      /* how many effects are in the show */
+extern const unsigned char hx_show[HX_SHOW];             /* their ids, in order */
+int hx_slot(int id);                                     /* place of an effect in the show, -1 if it is not there */
+int hx_number(int slot);                                 /* the number people see */
+int hx_find(int number);                                 /* slot of that number, or -1 */
+double hx_scene_start(int slot);                         /* slot HX_SHOW gives the total length */
 void   hx_sync(double t, HXSync *out);
 void   hx_history(double t, float *out);                 /* HX_HIST x (kick, snare, lead, hat), newest first */
 void   hx_start(double sampleRate);
