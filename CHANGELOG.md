@@ -1,5 +1,11 @@
 # Changelog
 
+## 13.1.0
+- Ten new scenes, 154-163: Wellenberg, Wellenrohr, Gitterwerk, Lochstreifen, Segmente, Woelbung, Pendelwerk, Kreisel, Rasterpunkt, Spiegelsaal (`Shaders/PF_Thx.metal`)
+- Their music is ten native AHX (THX1) modules, four chip voices and no samples, played by the HivelyTracker replayer (`tools/make-thx-modules.py`)
+- Waveforms in the pictures are the replayer's own
+- Keys Option+Control+Shift+A S D F G H J K L ;
+
 ## 13.0.0
 - Ten new scenes, 144-153, one night in Berlin: Turbine Hall, Untergrund, Plattenbau, Menge, Subdruck, Rille, Interferenz, Gitter, Rohrpost, Sechzehn (`Shaders/PE_Berlin.metal`)
 - Ten new techno tracks for them, 126-141 BPM, ten-voice XM with rumble bass, dub stabs and breakdowns (`tools/make-berlin-modules.py`)

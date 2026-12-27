@@ -4,10 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=${1:-Soundtrack}
 first=${2:-42}
-last=${3:-153}
+last=${3:-163}
 if ! [[ $first =~ ^[1-9][0-9]*$ && $last =~ ^[1-9][0-9]*$ ]] ||
-   ((first > last || last > 153)); then
-    echo 'Usage: tools/export.sh [directory [first last]] (1..153)' >&2
+   ((first > last || last > 163)); then
+    echo 'Usage: tools/export.sh [directory [first last]] (1..163)' >&2
     exit 2
 fi
 command -v ffmpeg >/dev/null

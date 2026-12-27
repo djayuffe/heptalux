@@ -1,6 +1,6 @@
 # HEPTALUX
 
-105 beat-synced Metal effects, 68 synth scores and thirty-seven modules in nine original tracker formats. The 71-minute show loops. All music and graphics are generated live.
+115 beat-synced Metal effects, 68 synth scores and forty-seven modules in nine original tracker formats. The 81-minute show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
@@ -139,6 +139,16 @@ The show contains flashing imagery and rapidly changing scenes.
 | 151 | [Gitter](Soundtrack/151-gitter.mp3) | Wire fences bowing on the kick, floodlights behind | FastTracker 2 XM, ten voices, 141 BPM |
 | 152 | [Rohrpost](Soundtrack/152-rohrpost.mp3) | Pipes under the club; every note leaves as a lit ring | FastTracker 2 XM, ten voices, 133 BPM |
 | 153 | [Sechzehn](Soundtrack/153-sechzehn.mp3) | Sixteen concrete slabs, one to a step; the step that plays drops | FastTracker 2 XM, ten voices, 140 BPM |
+| 154 | [Wellenberg](Soundtrack/154-wellenberg.mp3) | Forty-eight waves behind one another, drawn with the chip's own waveforms | AHX, four chip voices, 132 BPM |
+| 155 | [Wellenrohr](Soundtrack/155-wellenrohr.mp3) | A tube whose cross-section is the wave that was playing | AHX, four chip voices, 136 BPM |
+| 156 | [Gitterwerk](Soundtrack/156-gitterwerk.mp3) | A flight through an endless scaffold; each kick goes out as a shell | AHX, four chip voices, 141 BPM |
+| 157 | [Lochstreifen](Soundtrack/157-lochstreifen.mp3) | The song punched into tape; a hole reaches the red bar as it sounds | AHX, four chip voices, 125 BPM |
+| 158 | [Segmente](Soundtrack/158-segmente.mp3) | A wall of seven-segment digits that counts the kicks | AHX, four chip voices, 125 BPM |
+| 159 | [Woelbung](Soundtrack/159-woelbung.mp3) | A black and white field that bulges | AHX, four chip voices, 130 BPM |
+| 160 | [Pendelwerk](Soundtrack/160-pendelwerk.mp3) | Twenty-four pendulums that agree every thirty-two beats | AHX, four chip voices, 125 BPM |
+| 161 | [Kreisel](Soundtrack/161-kreisel.mp3) | Nine rings on their own axes, snapping on with the kick | AHX, four chip voices, 141 BPM |
+| 162 | [Rasterpunkt](Soundtrack/162-rasterpunkt.mp3) | Solids printed in coarse dots | AHX, four chip voices, 136 BPM |
+| 163 | [Spiegelsaal](Soundtrack/163-spiegelsaal.mp3) | The waves in a kaleidoscope | AHX, four chip voices, 143 BPM |
 | 127 | [Typewriter](Soundtrack/127-typewriter.mp3) | Every note types one letter, the tune in red | Scream Tracker 2 STM, 150 BPM |
 | 128 | [Long Play](Soundtrack/128-long-play.mp3) | The whole module cut into one record; the needle is now, and the groove wall is the wave | AHX, 125 BPM, shuffled, A minor |
 | 129 | [Organ](Soundtrack/129-organ.mp3) | Forty-eight pipes; the one that speaks opens a red mouth and lets go of its breath | AHX, 107 BPM, D minor, a toccata |
@@ -158,7 +168,7 @@ data, are handed to the shaders, so those pictures are drawn from what the chip 
 original modules. `tools/export-scores.sh` writes them from the tables the show plays from.
 
 ## Tracker formats
-Scenes 118-122, 124, 125, 127-132 and 134-153 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` `tools/make-lift-modules.py` `tools/make-shaft-modules.py` and `tools/make-berlin-modules.py` write them: the songs and
+Scenes 118-122, 124, 125, 127-132 and 134-163 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` `tools/make-lift-modules.py` `tools/make-shaft-modules.py` , `tools/make-berlin-modules.py` and `tools/make-thx-modules.py` write them: the songs and
 every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.
 
 | Format | Files |
@@ -186,7 +196,7 @@ Esc quits. The build prints the size and fails above 40960 bytes. It unpacks its
 ## Keys
 A key whose scene has moved out does nothing.
 
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132, and Option+Control+Shift+F6 through F10 select 134–138. Option+Control+Shift+Z, X, C, V and B select 139–143. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause, Option+Control+Shift+Q W E R T Y U I O P select 144–153.
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132, and Option+Control+Shift+F6 through F10 select 134–138. Option+Control+Shift+Z, X, C, V and B select 139–143. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause, Option+Control+Shift+Q W E R T Y U I O P select 144–153, and with A S D F G H J K L ; 154–163.
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
@@ -194,7 +204,7 @@ F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload s
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
     ./tools/export.sh                    # regenerate the MP3s in Soundtrack/
-    ./tools/export.sh build/album 1 153  # all scenes, one file each
+    ./tools/export.sh build/album 1 163  # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.

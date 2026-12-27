@@ -13,7 +13,7 @@ extern "C" {
 #define HX_PRINTS 97    /* the ten kinetic prints */
 #define HX_FORCES 107   /* the ten forces */
 #define HX_TRACKS 117   /* ten modules in ten original tracker formats */
-#define HX_SCENES 153     /* room for this many effect ids; the show has HX_SHOW */
+#define HX_SCENES 163     /* room for this many effect ids; the show has HX_SHOW */
 #define HX_HIST 128          /* sync history length */
 #define HX_HIST_RATE 40.0    /* entries per second  */
 
@@ -30,8 +30,9 @@ double hx_length(void);                                  /* seconds */
 #define HX_LAST 132       /* Last Raster; the Lifts family follows it in id, not in the show */
 #define HX_MORPH 133      /* five scenes after Lifts, 133-137 */
 #define HX_BERLIN 143     /* ten rooms with Berlin techno, 143-152 */
+#define HX_THX 153        /* ten pictures of ten native AHX modules, 153-162 */
 #define HX_IS_TRACK(k) ((k) >= HX_TRACKS && (k) < HX_TRACKS + MOD_TRACKS && (k) != HX_LAST)
-#define HX_SHOW 105     /* how many effects are in the show */
+#define HX_SHOW 115     /* how many effects are in the show */
 extern const unsigned char hx_show[HX_SHOW];             /* their ids, in order */
 int hx_slot(int id);                                     /* place of an effect in the show, -1 if it is not there */
 int hx_number(int slot);                                 /* the number people see */

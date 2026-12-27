@@ -48,6 +48,16 @@ static const char *const kFiles[MOD_TRACKS] = {
     [33] = "151-gitter.xm",
     [34] = "152-rohrpost.xm",
     [35] = "153-sechzehn.xm",
+    [36] = "154-wellenberg.ahx",
+    [37] = "155-wellenrohr.ahx",
+    [38] = "156-gitterwerk.ahx",
+    [39] = "157-lochstreifen.ahx",
+    [40] = "158-segmente.ahx",
+    [41] = "159-woelbung.ahx",
+    [42] = "160-pendelwerk.ahx",
+    [43] = "161-kreisel.ahx",
+    [44] = "162-rasterpunkt.ahx",
+    [45] = "163-spiegelsaal.ahx",
 };
 static Track TK[MOD_TRACKS];
 static char dir[1024] = "Modules", ext[1024];
