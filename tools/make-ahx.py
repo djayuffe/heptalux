@@ -101,13 +101,14 @@ def build(song):
     text = b"\0".join(x.encode() for x in ["HEPTALUX " + name] + [n for n, _ in I]) + b"\0"
     return b"THX\1" + head.to_bytes(2, "big") + (0x8000 | (m - 1) << 13 | phrases).to_bytes(2, "big") + b"\0\0" + bytes([64, len(tracks) - 1, len(I), 0]) + body + text
 
-out = ["/* Written by tools/make-ahx.py. The same bytes as Modules/ *.ahx. */"]
-for i, s in enumerate(SONGS):
-    d = build(s)
-    fn = "%02d-%s.ahx" % (72 + i, s[0].lower().replace(" ", "-"))
-    open(ROOT + "/Modules/" + fn, "wb").write(d)
-    out.append("static const unsigned char kAHX%d[%d] = {%s};" % (i, len(d), ",".join(map(str, d))))
-    print(fn, len(d), "bytes, %.2f BPM, %d bars" % (750.0 * s[1] / s[2], s[14] * 4))
-out.append("#define HX_MODULES %d" % len(SONGS))
-out.append("static const struct { const unsigned char *d; int n, mult, speed, rows; } kModules[HX_MODULES] = {%s};" % ", ".join("{kAHX%d, %d, %d, %d, %d}" % (i, len(build(s)), s[1], s[2], s[14] * 64) for i, s in enumerate(SONGS)))
-open(ROOT + "/Sources/ModuleData.h", "w").write("\n".join(out) + "\n")
+if __name__ == "__main__":
+    out = ["/* Written by tools/make-ahx.py. The same bytes as Modules/ *.ahx. */"]
+    for i, s in enumerate(SONGS):
+        d = build(s)
+        fn = "%02d-%s.ahx" % (72 + i, s[0].lower().replace(" ", "-"))
+        open(ROOT + "/Modules/" + fn, "wb").write(d)
+        out.append("static const unsigned char kAHX%d[%d] = {%s};" % (i, len(d), ",".join(map(str, d))))
+        print(fn, len(d), "bytes, %.2f BPM, %d bars" % (750.0 * s[1] / s[2], s[14] * 4))
+    out.append("#define HX_MODULES %d" % len(SONGS))
+    out.append("static const struct { const unsigned char *d; int n, mult, speed, rows; } kModules[HX_MODULES] = {%s};" % ", ".join("{kAHX%d, %d, %d, %d, %d}" % (i, len(build(s)), s[1], s[2], s[14] * 64) for i, s in enumerate(SONGS)))
+    open(ROOT + "/Sources/ModuleData.h", "w").write("\n".join(out) + "\n")

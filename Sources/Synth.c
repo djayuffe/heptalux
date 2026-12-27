@@ -845,7 +845,18 @@ static const Tune T[HX_SCENES] = {
  A_BELL,36,S4(0,3,6,8)|S2(11,14),.12f,
  L_BELL,64,{24,H,H,H,23,H,H,H, 19,H,H,H,18,H,H,H, 19,H,H,H,16,H,H,H, 14,H,H,H,H,H,H,H, 16,H,H,H,19,H,H,H, 23,H,H,H,21,H,H,H, 18,H,H,H,16,H,H,H, 18,H,H,H,22,H,H,H},.20f,
  .24f,.05f,1.0f,.60f,1.4f,1.0f,{2,4,1,0,0,2,0,1}},
-/* 118 LAST RASTER: 150, C major, the happy ending every demo deserves */
+/* 118-127 come from the files in Modules/: only their tempo and length stand here */
+{750.0/7,4,20,0,1},
+{750.0/8,4,16,0,1},
+{140,4,32,0,1},
+{132,4,32,0,1},
+{116,4,32,0,1},
+{126,4,32,0,1},
+{136,4,32,0,1},
+{122,4,32,0,1},
+{84,4,28,0,1},
+{150,4,32,0,1},
+/* 128 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -866,14 +877,18 @@ static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f,
     0.66f, 0.76f, 0.62f, 0.77f, 0.62f, 0.60f, 0.65f, 0.73f,
     0.69f, 0.80f, 0.62f, 0.62f, 0.62f, 0.85f, 0.68f, 0.74f, 0.62f, 0.67f,
     .78f,.81f,.68f,.79f,.69f,.83f,.73f,.79f,.76f,.78f,
-    0.69f, 0.60f, 1.10f, 0.64f, 0.70f, 0.64f, 0.55f, 0.90f, 0.78f, 0.56f, 0.84f};
+    0.69f, 0.60f, 1.10f, 0.64f, 0.70f, 0.64f, 0.55f, 0.90f, 0.78f, 0.56f,
+    0.97f, 1.00f, 1.00f, 1.03f, 0.97f, 1.01f, 1.04f, 0.96f, 1.05f, 1.03f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;
 static _Atomic int g_paused = 0;
 static _Atomic float g_gain = 0.85f;
 
-static double tune_seconds(const Tune *s) { return s->bars * s->beats * 60.0 / s->bpm; }
+static double tune_seconds(const Tune *s) {
+    int i = (int)(s - T) - HX_TRACKS;
+    if (i >= 0 && mod_is_external(i) && mod_track(i)) return mod_track(i)->seconds;
+    return s->bars * s->beats * 60.0 / s->bpm; }
 double hx_scene_start(int k) {
     double t = 0;
     for (int i = 0; i < k && i < HX_SCENES; i++) t += tune_seconds(&T[i]);
@@ -955,6 +970,19 @@ static void sync_at(int k, double in, HXSync *o) {
         o->arp = (float)exp(-mod_since(m, in, MI_ARP, MI_ARP3, 0) * 9.0);
         o->lead = (float)exp(-mod_since(m, in, MI_LEAD, MI_LEAD2, &note) * 3.0);
         o->note = (float)fmin(fmax((note - 24) / 24.0, 0.0), 1.0);
+    }
+    const Track *tr = k >= HX_TRACKS && k < HX_TRACKS + MOD_TRACKS ? mod_track(k - HX_TRACKS) : 0;
+    if (tr) {                                                 /* any tracker file: beats are rows / 4, whatever its tempo does */
+        int note = 0;
+        b = tr_rows(tr, in) / 4.0; o->beat = (float)b;
+        if (mod_is_external(k - HX_TRACKS)) o->bpm = (float)fmax((tr_rows(tr, in + 0.5) - tr_rows(tr, in - 0.5)) * 15.0, 20.0);
+        o->kick = (float)exp(-tr_since(tr, in, TR_KICK, 0) * 9.0);
+        o->snare = (float)exp(-tr_since(tr, in, TR_SNARE, 0) * 11.0);
+        o->hat = (float)fmax(exp(-tr_since(tr, in, TR_HAT, 0) * 28.0) * 0.5, exp(-tr_since(tr, in, TR_OPEN, 0) * 12.0));
+        o->bass = (float)exp(-tr_since(tr, in, TR_BASS, 0) * 5.0);
+        o->arp = (float)exp(-tr_since(tr, in, TR_CHORD, 0) * 9.0);
+        o->lead = (float)exp(-tr_since(tr, in, TR_LEAD, &note) * 3.0);
+        o->note = (float)fmin(fmax((note - 55) / 30.0, 0.0), 1.0);
     }
     int bar = (int)(b / s->beats);
     o->bar = (float)bar;
@@ -1066,17 +1094,18 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         double in = now - start;
         const Tune *s = &T[k];
-        if (k >= HX_CHIP && k < HX_COLOSSAL) {              /* four voices of AHX and nothing else: no reverb, no echo */
+        if ((k >= HX_CHIP && k < HX_COLOSSAL) || (k >= HX_TRACKS && k < HX_TRACKS + MOD_TRACKS)) {   /* four voices of AHX and nothing else: no reverb, no echo */
             if (S.chip != k) {
                 S.chip = k;
                 memset(S.eL, 0, sizeof S.eL); memset(S.eR, 0, sizeof S.eR); memset(S.cb, 0, sizeof S.cb); memset(S.ap, 0, sizeof S.ap);
             }
-            const Module *m = mod_get(k - HX_CHIP);
+            const Module *m = k < HX_TRACKS ? mod_get(k - HX_CHIP) : 0; const Track *y = k < HX_TRACKS ? 0 : mod_track(k - HX_TRACKS);
+            const int16_t *pcm = m ? m->pcm : y ? y->pcm : 0; int64_t frames = m ? m->frames : y ? y->len : 0;
             float l = 0, rr = 0;
             double at = in * MOD_RATE; int64_t i0 = (int64_t)at;
-            if (m && i0 >= 0 && i0 + 1 < m->frames) {
-                const int16_t *p = m->pcm + i0 * 2; float f = (float)(at - (double)i0), g = kTrim[k] / 32768.0f;
-                g *= (float)fmin(fmin(in, m->frames / (double)MOD_RATE - in) * 200.0, 1.0);
+            if (pcm && i0 >= 0 && i0 + 1 < frames) {
+                const int16_t *p = pcm + i0 * 2; float f = (float)(at - (double)i0), g = kTrim[k] / 32768.0f;
+                g *= (float)fmin(fmin(in, frames / (double)MOD_RATE - in) * 200.0, 1.0);
                 l = (p[0] + (p[2] - p[0]) * f) * g; rr = (p[1] + (p[3] - p[1]) * f) * g;
             }
             S.gain += (target - S.gain) * 0.0005f;
@@ -1107,7 +1136,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
         }
         if ((q = since(s, s->drum[OPEN], OPEN, b) * spb) < 0.4) drums += hpn * (float)exp(-q * 16.0) * 0.10f * s->drumLv[OPEN];
         if ((q = since(s, s->drum[PERC], PERC, b) * spb) < 0.5) {   /* struck metal / wood */
-            static const float strike[HX_CHIP-HX_STUDIES+HX_SCENES-1-HX_COLOSSAL] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
+            static const float strike[HX_CHIP-HX_STUDIES+HX_TRACKS-HX_COLOSSAL] = {311, 990, 466, 771, 1230, 587, 370, 880, 233, 659,
                                                                   440, 698, 587, 523, 784, 494, 659, 1047, 622, 740,
                                                                   294, 196, 185, 659, 880, 175, 392, 494, 466, 587,
                                                                   294, 659, 247, 523, 784, 175, 440, 139,
@@ -1198,7 +1227,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
                 if (k >= HX_STUDIES && k < HX_SCENES - 1) {
                     // Each study has a distinct overtone and stereo answer.
                     // In the middle phrase it steps out from behind the melody.
-                    static const float ratios[HX_CHIP-HX_STUDIES+HX_SCENES-1-HX_COLOSSAL] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
+                    static const float ratios[HX_CHIP-HX_STUDIES+HX_TRACKS-HX_COLOSSAL] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,
                                                                        2, 3, 2, 4, 3.01f, 2, 3, 4, 2.01f, 2,
                                                                        2, 2, 3, 2, 3.01f, 2, 2.01f, 4, 3, 2,
                                                                        2, 2, 2.01f, 3, 3, 2.76f, 2, 1.5f,

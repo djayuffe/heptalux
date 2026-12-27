@@ -1,10 +1,10 @@
 # HEPTALUX
 
-118 beat-synced Metal effects, 110 synth scores and eight AHX modules. The 67-minute, 54-second show loops. All music and graphics are generated live.
+128 beat-synced Metal effects, 110 synth scores, eight AHX modules and ten modules in ten original tracker formats. The 77-minute, 30-second show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-118](docs/preview.jpg)
+![Scenes 1-128](docs/preview.jpg)
 
 ## Getting started
 
@@ -24,6 +24,8 @@ Alternatively, the build script can launch the app directly:
     ./build.sh test     # render each scene to selftest/*.png with GPU timings
     ./build.sh run --scene 98 --window   # start the ten prints
     ./build.sh run --scene 108 --window  # start the ten forces
+    ./build.sh run --scene 118 --window  # start the ten tracker files
+    ./build.sh run --module ~/Music/song.xm   # play your own module
     ./build.sh hdr      # test the new scenes at 1x, 2x, 4x and 8x headroom
     ./build.sh dev      # windowed on the live Shaders folder, R reloads
 ```
@@ -154,7 +156,17 @@ The show contains flashing imagery and rapidly changing scenes.
 | 115 | [Chairoplane](Soundtrack/115-chairoplane.mp3) | Three crowns against each other; each chain hangs at its real angle for the speed | 152 in 3/4, A major, organ |
 | 116 | [Cantilever](Soundtrack/116-cantilever.mp3) | Two halves of a bridge meet, bay by bay, and a train crosses | 116 BPM, E flat major |
 | 117 | [Hourglass](Soundtrack/117-hourglass.mp3) | A town sinks into the sand it stands on, until the glass is turned over | 120 BPM, B minor, seconds |
-| 118 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 118 | [Music Box](Soundtrack/118-music-box.mp3) | A drum the size of a gasometer; every pin is a note of the file and reaches the comb when it sounds | THX, four voices, 107 BPM |
+| 119 | [Stone Choir](Soundtrack/119-stone-choir.mp3) | Eight heads, one voice each; the mouth opens as far as the voice is loud | HVL, eight voices, 94 BPM |
+| 120 | [Ballistics](Soundtrack/120-ballistics.mp3) | One ball per voice; gravity throws it from the plate of one note to the plate of the next | Soundtracker, 15 samples, 140 BPM |
+| 121 | [Grand Action](Soundtrack/121-grand-action.mp3) | Among the hammers of a grand piano; the hammer leaves early to be on time | ProTracker M.K., 132 BPM |
+| 122 | [Container Port](Soundtrack/122-container-port.mp3) | Every note played is a container, one crane to a voice | StarTrekker FLT8, 116 BPM |
+| 123 | [Fireworks](Soundtrack/123-fireworks.mp3) | Each shell climbs until its note is due, and opens on it | FastTracker 8CHN, 126 BPM |
+| 124 | [Strip Chart](Soundtrack/124-strip-chart.mp3) | Eight pens draw the real waveforms on paper that runs to the horizon | Scream Tracker 3 S3M, 136 BPM |
+| 125 | [Lifts](Soundtrack/125-lifts.mp3) | A building cut open; a voice is a lift and a note is a floor | FastTracker 2 XM, ten voices, 122 BPM |
+| 126 | [Still Water](Soundtrack/126-still-water.mp3) | Drops in a flooded cistern; the rings cross long after the notes | Impulse Tracker IT, 84 BPM |
+| 127 | [Typewriter](Soundtrack/127-typewriter.mp3) | Every note types one letter, the tune in red | Scream Tracker 2 STM, 150 BPM |
+| 128 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## AHX modules
 Scenes 72-79 play real AHX (THX) modules, `Modules/*.ahx`: four channels, no samples, no effects added. They open in AHX or
@@ -162,16 +174,34 @@ HivelyTracker. `tools/make-ahx.py` writes them and `Sources/ModuleData.h`. The r
 contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's waveforms, pitches and volumes, and the pattern
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
+## Tracker formats
+Scenes 118-127 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py` writes them: the songs and
+every sample are calculated there. The files open in the trackers they are named after, and in OpenMPT, MilkyTracker, Schism or HivelyTracker.
+
+| Format | Files |
+|---|---|
+| THX, AHX, HVL | AHX 1 and 2, HivelyTracker with up to 16 voices (HivelyTracker replayer) |
+| MOD | Soundtracker with 15 samples, ProTracker and NoiseTracker, StarTrekker FLT4/FLT8, Oktalyzer-style CD81/OKTA, xCHN and xxCH |
+| STM, S3M | Scream Tracker 2 and 3 (samples; AdLib instruments are silent) |
+| XM | FastTracker 2: envelopes, volume column, auto vibrato, linear and Amiga pitch |
+| IT | Impulse Tracker: new note actions, filters, envelopes, 2.14 and 2.15 compressed samples |
+
+    ./build.sh run --module ~/Music/song.it --scene 126    # your file, that picture, looped
+
+`Sources/Tracker.c` is the replayer for everything from MOD to IT. It is written from the format descriptions and keeps, for each fiftieth of a
+second, what every voice was playing. The shaders draw from that and from the list of notes. Not supported: OctaMED, Future Composer and other
+formats with a replayer of their own, MIDI macros in IT, and stereo samples.
+
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, and Option+Shift+F1 through F10 select 108–117. The [ key jumps to Last Raster (118). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127. The [ key jumps to Last Raster (128). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-117 in Soundtrack/
-    ./tools/export.sh build/album 1 118   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-127 in Soundtrack/
+    ./tools/export.sh build/album 1 128   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -241,7 +271,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 118.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 128.
 
 ## Copyright and permissions
 

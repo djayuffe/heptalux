@@ -15,4 +15,11 @@ enum { MI_KICK = 1, MI_SNARE, MI_HAT, MI_OPEN, MI_BASS, MI_ARP, MI_ARP2, MI_ARP3
 const Module *mod_get(int i);                     /* 0 if it could not be loaded */
 void mod_load(void);                              /* once, before audio starts */
 double mod_since(const Module *m, double t, int from, int to, int *note);   /* seconds since an instrument in from..to was struck */
+/* Scenes 118-127: one file each from the Modules folder, read when the show starts. */
+#include "Tracker.h"
+enum { MOD_TRACKS = 10 };
+void mod_dir(const char *path);                   /* where those files are; before mod_load */
+void mod_external(const char *path, int slot);    /* play this file in that slot instead */
+const Track *mod_track(int i);
+int mod_is_external(int i);
 #endif

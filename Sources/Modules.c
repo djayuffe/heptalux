@@ -2,6 +2,9 @@
 #include "ModuleData.h"
 #include "../third_party/hivelytracker/hvl_replay.h"
 #include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,6 +13,22 @@ void hvl_mixchunk(struct hvl_tune *ht, uint32 samples, int8 *buf1, int8 *buf2, i
 
 static Module M[HX_MODULES];
 static int loaded;
+static const char *const kFiles[MOD_TRACKS] = {"118-music-box.thx", "119-stone-choir.hvl", "120-ballistics.mod", "121-grand-action.mod", "122-container-port.mod",
+    "123-fireworks.mod", "124-strip-chart.s3m", "125-lifts.xm", "126-still-water.it", "127-typewriter.stm"};
+static Track TK[MOD_TRACKS];
+static char dir[1024] = "Modules", ext[1024];
+static int extSlot = -1;
+static atomic_int nextTrack;
+void mod_dir(const char *path) { snprintf(dir, sizeof dir, "%s", path); }
+void mod_external(const char *path, int slot) { snprintf(ext, sizeof ext, "%s", path); extSlot = slot; }
+int mod_is_external(int i) { return i == extSlot && i >= 0; }
+const Track *mod_track(int i) { return i >= 0 && i < MOD_TRACKS && TK[i].pcm ? &TK[i] : 0; }
+static int hively(int i) { return i < 2 || i == extSlot; }                    /* that replayer is not made for threads */
+static void one(int i) {
+    char p[2100]; snprintf(p, sizeof p, "%s/%s", dir, kFiles[i]);
+    if (i == extSlot) tr_file(ext, 0, &TK[i]); else tr_file(p, 1, &TK[i]);
+}
+static void *worker(void *u) { (void)u; for (int i; (i = atomic_fetch_add(&nextTrack, 1)) < MOD_TRACKS;) if (!hively(i)) one(i); return 0; }
 
 static int render(int i) {
     Module *m = &M[i];
@@ -61,6 +80,9 @@ void mod_load(void) {
     loaded = 1;
     hvl_InitReplayer();
     for (int i = 0; i < HX_MODULES; i++) if (!render(i)) memset(&M[i], 0, sizeof M[i]);
+    pthread_t t[4]; int n = 0; while (n < 4 && !pthread_create(&t[n], 0, worker, 0)) n++;
+    for (int i = 0; i < MOD_TRACKS; i++) if (hively(i)) one(i);
+    worker(0); while (n) pthread_join(t[--n], 0);
 }
 const Module *mod_get(int i) { return i >= 0 && i < HX_MODULES && M[i].pcm ? &M[i] : 0; }
 double mod_since(const Module *m, double t, int from, int to, int *note) {

@@ -12,7 +12,8 @@ extern "C" {
 #define HX_WORKS 87     /* zero-based first of the ten great works */
 #define HX_PRINTS 97    /* the ten kinetic prints */
 #define HX_FORCES 107   /* the ten forces */
-#define HX_SCENES 118
+#define HX_TRACKS 117   /* ten modules in ten original tracker formats */
+#define HX_SCENES 128
 #define HX_HIST 128          /* sync history length */
 #define HX_HIST_RATE 40.0    /* entries per second  */
 

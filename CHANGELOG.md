@@ -1,5 +1,10 @@
 # Changelog
 
+## 11.0.0
+- A replayer for the original tracker formats: Soundtracker, ProTracker, StarTrekker, FastTracker MOD, STM, S3M, XM and IT, next to THX, AHX and HVL
+- `--module FILE` plays your own module, looped, with any of the pictures 118-127
+- Ten scenes, 118-127, each with an original module in another format: Music Box, Stone Choir, Ballistics, Grand Action, Container Port, Fireworks, Strip Chart, Lifts, Still Water, Typewriter. They are drawn from what the voices play and from the notes to come. Keys Option+Control+F1 to F10. Last Raster is now 128
+
 ## 10.5.0
 - Ten forces, 108-117: Quarry, Starlings, Five Fingers, Mirror Room, Spillway, Cooling Towers, Spine, Chairoplane, Cantilever, Hourglass. Each with its own tune and MP3. Keys Option+Shift+F1 to F10. Last Raster is now 118
 - New ways of drawing: exact grid walking (Quarry), layered cells steered by a density field (Starlings), up to twenty real reflections per ray (Mirror Room), and shadows that reach across a whole plaza

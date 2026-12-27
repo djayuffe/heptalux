@@ -49,7 +49,8 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
     @"PROCESSION", @"VIADUCT", @"LIGHTHOUSE", @"TWO CITIES", @"PENDULUM", @"BELL", @"BLACK SUN", @"GIANT",
     @"ARCHIVE", @"ENGINE", @"LAUNCH", @"STAIRWELL", @"MILLS", @"PRESS", @"UMBRELLAS", @"CARD STUNT", @"THUNDER", @"SENTENCE",
     @"ORRERY", @"FAULT LINES", @"PAPER NAUTILUS", @"BLIND PRINT", @"UNDERTOW", @"RELAY", @"CROWN GLASS", @"NIGHT TRAIN", @"SUTURE", @"VANISHING POINT",
-    @"QUARRY", @"STARLINGS", @"FIVE FINGERS", @"MIRROR ROOM", @"SPILLWAY", @"COOLING TOWERS", @"SPINE", @"CHAIROPLANE", @"CANTILEVER", @"HOURGLASS", @"LAST RASTER"};
+    @"QUARRY", @"STARLINGS", @"FIVE FINGERS", @"MIRROR ROOM", @"SPILLWAY", @"COOLING TOWERS", @"SPINE", @"CHAIROPLANE", @"CANTILEVER", @"HOURGLASS",
+    @"MUSIC BOX", @"STONE CHOIR", @"BALLISTICS", @"GRAND ACTION", @"CONTAINER PORT", @"FIREWORKS", @"STRIP CHART", @"LIFTS", @"STILL WATER", @"TYPEWRITER", @"LAST RASTER"};
 
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
@@ -94,7 +95,7 @@ static void die(NSString *s) {
     id<MTLComputePipelineState> _sun[11], _city[2], _plant, _shy[3], _bit[7], _lampK[2], _tailK[2], _way;
     id<MTLRenderPipelineState> _tails, _dust;
     id<MTLComputePipelineState> _harpSetup;
-    id<MTLBuffer> _harp, _chip[HX_COLOSSAL - HX_CHIP][3];   // the voices of each AHX module: waveforms, state, pattern
+    id<MTLBuffer> _harp, _track[MOD_TRACKS][3], _chip[HX_COLOSSAL - HX_CHIP][3];   // the voices of each AHX module: waveforms, state, pattern
     id<MTLBuffer> _cells[2], _cubes, _atoms[2], _home, _bitHead, _bitNext, _bitImg, _bitSh, _bitCount;
     int _bitNow, _atomCount;
     id<MTLBuffer> _sunV, _sunW, _sunA[2], _sunB, _sunSet;
@@ -130,6 +131,15 @@ static void die(NSString *s) {
         _chip[i][1] = [device newBufferWithBytes:m->info length:((NSUInteger)m->ticks * 4 + 1) * 16 options:MTLResourceStorageModeShared];
         _chip[i][2] = [device newBufferWithBytes:m->notes length:(NSUInteger)m->rows * 16 options:MTLResourceStorageModeShared];
         if (!_chip[i][0] || !_chip[i][1] || !_chip[i][2]) die(@"cannot allocate module buffers");
+    }
+    for (int i = 0; i < MOD_TRACKS; i++) {
+        const Track *t = mod_track(i);
+        if (!t) die(mod_is_external(i) ? @"that module could not be played: not a tracker file, or damaged" : @"a tracker module could not be loaded from the Modules folder");
+        if (mod_is_external(i)) fprintf(stderr, "%s \"%s\": %d voices, %d notes, %.0f s\n", t->format, t->title, t->voices, t->events, t->seconds);
+        _track[i][0] = [device newBufferWithBytes:t->wave length:(NSUInteger)t->frames * (NSUInteger)t->voices * TR_WAVE options:MTLResourceStorageModeShared];
+        _track[i][1] = [device newBufferWithBytes:t->info length:((NSUInteger)t->frames * (NSUInteger)(1 + 2 * t->voices) + 2) * 16 options:MTLResourceStorageModeShared];
+        _track[i][2] = [device newBufferWithBytes:t->ev length:(NSUInteger)t->events * 16 options:MTLResourceStorageModeShared];
+        if (!_track[i][0] || !_track[i][1] || !_track[i][2]) die(@"cannot allocate module buffers");
     }
     _agentBuf = [device newBufferWithLength:kAgents * 16 options:MTLResourceStorageModePrivate];
     _depositBuf = [device newBufferWithLength:kTrailW * kTrailH * 12 options:MTLResourceStorageModePrivate];
@@ -295,7 +305,8 @@ static void die(NSString *s) {
     @"fs_march", @"fs_viaduct", @"fs_lighthouse", @"fs_jaws", @"fs_pendulum", @"fs_bell", @"fs_blacksun", @"fs_giant",
     @"fs_archive", @"fs_engine", @"fs_launch", @"fs_well", @"fs_mills", @"fs_press", @"fs_umbrellas", @"fs_cards", @"fs_thunder", @"fs_sentence",
     @"fs_orrery", @"fs_fault_lines", @"fs_paper_nautilus", @"fs_blind_print", @"fs_undertow", @"fs_relay", @"fs_crown_glass", @"fs_night_train", @"fs_suture", @"fs_vanishing_point",
-    @"fs_quarry", @"fs_starlings", @"fs_fingers", @"fs_mirrors", @"fs_spillway", @"fs_towers", @"fs_spine", @"fs_swings", @"fs_bridge", @"fs_hourglass", @"fs_last"};
+    @"fs_quarry", @"fs_starlings", @"fs_fingers", @"fs_mirrors", @"fs_spillway", @"fs_towers", @"fs_spine", @"fs_swings", @"fs_bridge", @"fs_hourglass",
+    @"fs_musicbox", @"fs_choir", @"fs_ballistics", @"fs_piano", @"fs_port", @"fs_fireworks", @"fs_chart", @"fs_lifts", @"fs_cistern", @"fs_typewriter", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
@@ -1113,6 +1124,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [r setFragmentTexture:scene == SC_LASER ? _hazeTex[1] : scene == SC_WINDOW ? _paneTex : scene == SC_NORD ? _land : _vel[_velIndex] atIndex:1];
     [r setFragmentTexture:_light[_lightIndex] atIndex:2];
     if (scene >= HX_CHIP && scene < HX_COLOSSAL) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_chip[scene - HX_CHIP][i] offset:0 atIndex:5 + i];
+    if (scene >= HX_TRACKS && scene < HX_TRACKS + MOD_TRACKS) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_track[scene - HX_TRACKS][i] offset:0 atIndex:5 + i];
     if (scene == SC_GARDEN) [r setFragmentBuffer:_cubes offset:0 atIndex:5];
     if (scene == SC_LAMPS) [r setFragmentTexture:_sunCells[_sunC0] atIndex:2];
     if (scene == SC_WAY) [r setFragmentBuffer:_sunA[_sunA0] offset:0 atIndex:5];
@@ -1218,7 +1230,8 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
 
     u.resX = (float)outW; u.resY = (float)outH;  // post runs at output resolution
     char title[32] = {0};
-    snprintf(title, sizeof title, "%d %s", scene + 1, kNames[scene].UTF8String);
+    const Track *own = mod_is_external(scene - HX_TRACKS) ? mod_track(scene - HX_TRACKS) : 0;
+    snprintf(title, sizeof title, "%d %s", scene + 1, own && own->title[0] ? @(own->title).uppercaseString.UTF8String : kNames[scene].UTF8String);
     if (_info) { snprintf(title, sizeof title, "%s", _info.UTF8String); u.sceneTime = 3; }  // the card stands still between typing and wiping
     id<MTLRenderCommandEncoder> p = [cb renderCommandEncoderWithDescriptor:pass];
     u.edr = edr ? (float)fmax(1.0, _headroom) : 0.0f;
@@ -1596,7 +1609,7 @@ static void selftest(Renderer *r, NSString *dir, int only) {
     if (c == 'e') go = 40;
     if (c == '[') go = SC_LAST;
     static const unsigned short fkeys[10] = {122,120,99,118,96,97,98,100,101,109};  // F1-F10
-    for (int i = 0; i < 10; i++) if (e.keyCode == fkeys[i]) go = e.modifierFlags & NSEventModifierFlagOption ? (e.modifierFlags & NSEventModifierFlagShift ? HX_FORCES : HX_PRINTS) + i : e.modifierFlags & NSEventModifierFlagShift ? HX_WORKS + i : i < 8 ? HX_COLOSSAL + i : go;
+    for (int i = 0; i < 10; i++) if (e.keyCode == fkeys[i]) go = e.modifierFlags & NSEventModifierFlagOption ? (e.modifierFlags & NSEventModifierFlagControl ? HX_TRACKS : e.modifierFlags & NSEventModifierFlagShift ? HX_FORCES : HX_PRINTS) + i : e.modifierFlags & NSEventModifierFlagShift ? HX_WORKS + i : i < 8 ? HX_COLOSSAL + i : go;
     if (e.modifierFlags & NSEventModifierFlagOption) {
         static const unsigned short studies[10] = {18,19,20,21,23,22,26,28,25,29};
         NSEventModifierFlags both = NSEventModifierFlagControl | NSEventModifierFlagShift;
@@ -1644,7 +1657,7 @@ int main(int argc, const char **argv) {
     @autoreleasepool {
         int scene = 0, fps = 0;  // 0 = the refresh rate of the display, up to 120
         BOOL windowed = NO, mute = NO, loop = NO, hdrTest = NO, selected = NO;
-        NSString *res = [NSBundle mainBundle].resourcePath, *test = nil, *device = nil;
+        NSString *res = [NSBundle mainBundle].resourcePath, *module = nil, *test = nil, *device = nil;
         for (int i = 1; i < argc; i++) {
             NSString *a = @(argv[i]), *v = i + 1 < argc ? @(argv[i + 1]) : nil;
             if ([a isEqualToString:@"--test-hdr"]) hdrTest = YES;
@@ -1654,27 +1667,34 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--scene"] && v.intValue >= 1 && v.intValue <= HX_SCENES) { scene = v.intValue - 1; selected = YES; i++; }
             else if ([a isEqualToString:@"--fps"] && v.intValue >= 24 && v.intValue <= 240) { fps = v.intValue; i++; }
             else if ([a isEqualToString:@"--resources"] && v) { res = v; i++; }
+            else if ([a isEqualToString:@"--module"] && v) { module = v; loop = YES; i++; }
             else if ([a isEqualToString:@"--device"] && v) { device = v; i++; }
             else if ([a isEqualToString:@"--list-devices"]) { ao_list(); return 0; }
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-118] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-128] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
+                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-127 picks the picture\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"
-                       "         [--test-hdr]  check scenes 42-117 at 1x, 2x, 4x and 8x headroom\n"
+                       "         [--test-hdr]  check scenes 42-127 at 1x, 2x, 4x and 8x headroom\n"
                        "         [--selftest OUTDIR]  render scenes to PNG with GPU timings, then exit\n");
                 return [a isEqualToString:@"--help"] ? 0 : 1;
             }
+        }
+        mod_dir([res stringByAppendingPathComponent:@"Modules"].UTF8String);
+        if (module) {
+            if (scene < HX_TRACKS || scene >= HX_TRACKS + MOD_TRACKS) scene = HX_TRACKS + 5;       // Fireworks takes any number of voices
+            mod_external(module.UTF8String, scene - HX_TRACKS); selected = YES;
         }
         id<MTLDevice> gpu = MTLCreateSystemDefaultDevice();
         if (!gpu) die(@"no Metal device");
         Renderer *r = [[Renderer alloc] initWithDevice:gpu resources:res];
         if (hdrTest) {
             if (selected && (scene < HX_STUDIES || scene == SC_LAST))
-                die(@"--test-hdr accepts study scenes 42 through 117");
+                die(@"--test-hdr accepts study scenes 42 through 127");
             for (int i = 0; i < HX_SCENES; ++i) {
                 if (selected ? i != scene : i < HX_STUDIES || i == SC_LAST) continue;
                 for (int peak = 1; peak <= 8; peak *= 2) @autoreleasepool {
