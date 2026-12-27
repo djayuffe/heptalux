@@ -378,6 +378,11 @@ static void die(NSString *s) {
         [135] = @"fs_mf_deep",
         [136] = @"fs_mf_weight",
         [137] = @"fs_mf_melt",
+        [138] = @"fs_mf_deep",
+        [139] = @"fs_mf_deep",
+        [140] = @"fs_mf_deep",
+        [141] = @"fs_mf_deep",
+        [142] = @"fs_mf_deep",
     };
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = fs[i] ? [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err] : nil;
@@ -1084,7 +1089,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [r setFragmentBytes:&u length:sizeof u atIndex:0];
     [r setVertexBuffer:_mfFrame offset:0 atIndex:10];
     [r setFragmentBuffer:_mfFrame offset:0 atIndex:10];
-    [r setRenderPipelineState:_mfSky[var]];
+    [r setRenderPipelineState:_mfSky[var >= 5 ? 2 : var]];
     [r setDepthStencilState:_adBack];
     [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [r setDepthStencilState:_adZ];
@@ -1744,6 +1749,8 @@ static void selftest(Renderer *r, NSString *dir, int only) {
         for (int i = 0; i < 9; i++) if (e.keyCode == row[i]) go = 15 + i;
     const NSEventModifierFlags all3 = NSEventModifierFlagOption | NSEventModifierFlagControl | NSEventModifierFlagShift;
     for (int i = 5; i < 10; i++) if (e.keyCode == fkeys[i] && (e.modifierFlags & all3) == all3) go = HX_MORPH + i - 5;
+    static const unsigned short zxcvb[5] = {6, 7, 8, 9, 11};
+    for (int i = 0; i < 5; i++) if (e.keyCode == zxcvb[i] && (e.modifierFlags & all3) == all3) go = HX_MORPH + 5 + i;
     if (go >= 0) { if (hx_slot(go) >= 0) [self seek:hx_scene_start(hx_slot(go))]; }
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
@@ -1801,9 +1808,9 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-138] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-143] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
-                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-138 picks the picture\n"
+                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-143 picks the picture\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"

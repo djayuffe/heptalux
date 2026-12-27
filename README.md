@@ -1,6 +1,6 @@
 # HEPTALUX
 
-90 beat-synced Metal effects, 68 synth scores and twenty-two modules in nine original tracker formats. The 57-minute, 43-second show loops. All music and graphics are generated live.
+95 beat-synced Metal effects, 68 synth scores and twenty-seven modules in nine original tracker formats. The 61-minute, 30-second show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
@@ -124,6 +124,11 @@ The show contains flashing imagery and rapidly changing scenes.
 | 136 | [Deep Shaft](Soundtrack/136-deep-shaft.mp3) | Down the shaft: square, round, star and three-cornered, twisting | FastTracker 2 XM, ten voices, 150 BPM |
 | 137 | [Counterweight](Soundtrack/137-counterweight.mp3) | Four thousand weights: a sea, a lattice, a whirl, a sphere with waves | FastTracker 2 XM, ten voices, 100 BPM |
 | 138 | [Melt](Soundtrack/138-melt.mp3) | One great skin, tower, knot, drop and shell, with its blocks in orbit | FastTracker 2 XM, ten voices, 136 BPM |
+| 139 | [Hammer Shaft](Soundtrack/139-hammer-shaft.mp3) | Deep Shaft harder: every kick drives a new set of pistons into the bore | FastTracker 2 XM, ten voices, 172 BPM |
+| 140 | [Rifled Bore](Soundtrack/140-rifled-bore.mp3) | Eight raised lands wound down the barrel, snapped round by the snare | FastTracker 2 XM, ten voices, 165 BPM |
+| 141 | [Iris Gate](Soundtrack/141-iris-gate.mp3) | Gates of blades that the kick throws open in front of you | FastTracker 2 XM, ten voices, 178 BPM |
+| 142 | [Shrapnel](Soundtrack/142-shrapnel.mp3) | The wall is blown apart on the kick and drawn together again | FastTracker 2 XM, ten voices, 174 BPM |
+| 143 | [Grinder](Soundtrack/143-grinder.mp3) | A toothed cage turning against the shaft, biting on the bass | FastTracker 2 XM, ten voices, 160 BPM |
 | 127 | [Typewriter](Soundtrack/127-typewriter.mp3) | Every note types one letter, the tune in red | Scream Tracker 2 STM, 150 BPM |
 | 128 | [Long Play](Soundtrack/128-long-play.mp3) | The whole module cut into one record; the needle is now, and the groove wall is the wave | AHX, 125 BPM, shuffled, A minor |
 | 129 | [Organ](Soundtrack/129-organ.mp3) | Forty-eight pipes; the one that speaks opens a red mouth and lets go of its breath | AHX, 107 BPM, D minor, a toccata |
@@ -139,11 +144,11 @@ contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's w
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Scores
-[Scores/](Scores/) has the music as files: MIDI for all 90 scenes, XM modules with sampled instruments for the 68 the synth plays, and the 22
+[Scores/](Scores/) has the music as files: MIDI for all 95 scenes, XM modules with sampled instruments for the 68 the synth plays, and the 27
 original modules. `tools/export-scores.sh` writes them from the tables the show plays from.
 
 ## Tracker formats
-Scenes 118-122, 124, 125, 127-132 and 134-138 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` and `tools/make-lift-modules.py` write them: the songs and
+Scenes 118-122, 124, 125, 127-132 and 134-143 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` `tools/make-lift-modules.py` and `tools/make-shaft-modules.py` write them: the songs and
 every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.
 
 | Format | Files |
@@ -163,7 +168,7 @@ formats with a replayer of their own, MIDI macros in IT, and stereo samples.
 ## Keys
 A key whose scene has moved out does nothing.
 
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132, and Option+Control+Shift+F6 through F10 select 134–138. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132, and Option+Control+Shift+F6 through F10 select 134–138. Option+Control+Shift+Z, X, C, V and B select 139–143. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
@@ -171,7 +176,7 @@ F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload s
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
     ./tools/export.sh                    # regenerate the MP3s in Soundtrack/
-    ./tools/export.sh build/album 1 138  # all scenes, one file each
+    ./tools/export.sh build/album 1 143  # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.

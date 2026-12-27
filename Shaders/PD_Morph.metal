@@ -7,7 +7,9 @@
 //   136 DEEP SHAFT    down the shaft itself: square - round - star - three-cornered, twisting
 //   137 COUNTERWEIGHT four thousand weights: a sea - a lattice - a whirl - a sphere with waves
 //   138 MELT          one great skin: tower - knot - drop - shell, with its blocks in orbit
-struct MfF { float3 ro, r, up, f; float zoom, m, pulse, spin; int sa, sb, V, var; float lift[12]; float arr[12]; };
+//   139-143           Deep Shaft five times over, harder: HAMMER, RIFLE, IRIS, SHRAPNEL, GRINDER
+// Everything is driven by the notes as they play: the last kick, snare, hat, bass and lead are read from the module every frame.
+struct MfF { float3 ro, r, up, f; float zoom, m, pulse, spin, travel, roll, dk, ds, dh, db, dl, kage, sage, beatNo; int sa, sb, V, var; float lift[12]; float arr[12]; };
 struct MfX { float3 p, x, y, e; float round; };
 struct MfV { float4 pos [[position]]; float3 w; float3 n; float3 col; float2 q; float hot; float kind; };
 constant int MF_N = 4096;
@@ -50,20 +52,64 @@ static MfX mfShape(int var, int s, int i, float t, float pulse) {
     float3 n = mfFib(i, MF_N); float w = sin(acos(clamp(n.y, -1.0, 1.0)) * 11.0 - t * 5.0); n = mfRot(n, up, t * 0.22); return mfMake(n * (23.0 + 3.6 * w * (0.4 + pulse)), cross(up, n), n, float3(0.6, 0.4 + 1.3 * max(w, 0.0), 0.6), 0.2);
 }
 
+// ---------------------------------------------------------------- the shaft, five more ways
+static float mfSection(int s, float a) {                                        // the four cross-sections of Deep Shaft
+    if (s == 0) return 10.0 / max(abs(cos(a)), abs(sin(a)));
+    if (s == 2) return 8.5 + 7.0 * pow(abs(cos(a * 2.5)), 3.0);
+    if (s == 3) { float w = gmod(a + PI / 3.0, TAU / 3.0) - PI / 3.0; return 8.0 / cos(w); }
+    return 11.0;
+}
+static MfX mfShaft(int var, int s, int i, float travel, float roll, float dk, float ds, float db, float beatNo, thread float& struck) {
+    int seg = i % 64, ring = i / 64; float h = hash11(float(i) * 0.713 + 1.0); float z = gmod(float(ring) * 3.0 - travel, 192.0) - 12.0;
+    float a = (float(seg) + (ring % 2 == 0 ? 0.0 : 0.5)) / 64.0 * TAU, rad = mfSection(s, a), width = rad * 0.047, deep = 0.5 + 1.4 * pow(h, 4.0), tilt = 0.0, out = 0.0; struck = 0.0;
+    float3 Z = float3(0.0, 0.0, 1.0);
+    if (var == 5) {                                                             // HAMMER: every kick a new set of pistons comes in
+        float pick = step(0.72, hash21(float2(float(seg / 4), float(ring / 2)) + beatNo * 7.31)); struck = pick * dk; deep = 0.7 + 5.5 * struck; a += roll * 0.196;
+    } else if (var == 6) {                                                      // RIFLE: eight raised lands wound down the bore, snapped round by the snare
+        float land = seg % 8 < 2 ? 1.0 : 0.0; deep = 0.35 + land * (2.6 + 2.2 * db); a += z * 0.055 + roll * 0.393; struck = land * (seg / 8 == int(gmod(beatNo, 8.0)) ? 1.0 : 0.0); width *= 1.05;
+    } else if (var == 7) {                                                      // IRIS: every fourth ring is a gate that the kick throws open
+        if (ring % 4 == 0) { float reach = rad * 0.82 * (1.0 - 0.85 * dk); deep = max(reach * 0.5, 0.4); tilt = 0.75; width = 0.62; struck = seg % 8 == 0 ? dk : 0.0; z += float(seg % 4) * 0.24; a += roll * 0.393 + float(ring) * 0.11; }
+        else { deep = 0.4 + 0.5 * h; a -= roll * 0.196; }
+    } else if (var == 8) {                                                      // SHRAPNEL: the wall is blown out by the kick and drawn together again
+        out = dk * dk * (1.0 + 7.0 * hash11(h * 17.0 + beatNo)); deep = 1.0 + 3.5 * h * h; width *= 0.55; a += z * 0.02 + roll * 0.1; struck = step(0.9, hash11(h * 5.0 + beatNo)) * dk;
+    } else {                                                                    // GRINDER: a toothed cage inside the shaft, turning against it
+        if (ring % 2 == 0 && seg % 2 == 0) { rad = 5.2 + (seg % 8 == 0 ? -1.2 * db : 0.0); a = float(seg) / 64.0 * TAU - roll * 0.9 + z * 0.04; deep = 0.5 + (seg % 8 == 0 ? 1.6 * db : 0.0); width = 0.42; struck = seg % 8 == 0 ? db : 0.0; }
+        else { rad *= 1.3; a += roll * 0.45 - z * 0.015; deep = 0.6 + 2.2 * pow(h, 3.0); width = rad * 0.047; struck = ds * step(0.93, h); }
+    }
+    float3 n = float3(cos(a), sin(a), 0.0), tg = float3(-n.y, n.x, 0.0), ax = -n * cos(tilt) + tg * sin(tilt);
+    float3 p = var == 7 && tilt > 0.0 ? float3(n.x * rad, n.y * rad, z) + ax * deep : float3(n.x * (rad + deep * 0.5 + out), n.y * (rad + deep * 0.5 + out), z);
+    float3 x = Z, y = ax;
+    if (var == 8) { float3 spin = normalize(float3(h - 0.5, hash11(h * 3.0) - 0.5, 0.4)); x = mfRot(Z, spin, dk * dk * (h - 0.5) * 9.0); y = mfRot(ax, spin, dk * dk * (h - 0.5) * 9.0); }
+    return mfMake(p, x, y, float3(var == 7 && tilt > 0.0 ? 0.35 : 1.15, deep, width), var == 8 ? 0.06 : 0.12);
+}
+
 // ---------------------------------------------------------------- once a frame
 kernel void mf_prepare(constant U& u [[buffer(0)]], TRACK_ARGS, device MfF* out [[buffer(1)]], uint id [[thread_position_in_grid]]) {
     Trk k = trkOf(cw, ci, ce); MfF F; F.var = int(u.scene + 0.5) - 133; F.V = clamp(k.voices(), 1, 12);
-    float now = u.st, phr = u.beat / 8.0; F.sa = int(floor(phr)) % 4; F.sb = (F.sa + 1) % 4; F.m = clamp((fract(phr) * 8.0 - 5.0) / 3.0, 0.0, 1.0); F.pulse = u.kick; F.spin = now;
+    float now = u.st, phr = u.beat / 8.0; F.sa = int(floor(phr)) % 4; F.sb = (F.sa + 1) % 4; F.m = clamp((fract(phr) * 8.0 - 5.0) / 3.0, 0.0, 1.0); F.spin = now; bool deepV = F.var == 2 || F.var >= 5;
+    // the last of each kind of note: age in seconds, straight from the module
+    float age[5]; for (int j = 0; j < 5; j++) age[j] = 99.0;
+    int head = int(k.head(now).y), found = 0;
+    for (int n = head - 1; n >= 0 && n > head - 160 && found < 5; n--) {
+        float4 e = k.note(n); int role = tkRole(e), j = role == 1 ? 0 : role == 2 ? 1 : role == 3 || role == 4 ? 2 : role == 5 ? 3 : role == 7 ? 4 : -1;
+        if (j >= 0 && e.x <= now && age[j] > 90.0) { age[j] = now - e.x; found++; }
+    }
+    F.dk = exp(-age[0] * 8.0); F.ds = exp(-age[1] * 6.0); F.dh = exp(-age[2] * 22.0); F.db = exp(-age[3] * 9.0); F.dl = exp(-age[4] * 5.0); F.kage = age[0]; F.sage = age[1]; F.pulse = F.dk; F.beatNo = floor(u.beat);
+    // the shaft lurches a step on every beat; the roll snaps on every second one, where the snare is
+    float lurch = floor(u.beat) + (1.0 - exp(-6.0 * fract(u.beat))) / (1.0 - exp(-6.0)); F.travel = lurch * (F.var == 2 ? 6.0 : 7.5);
+    float two = max(u.beat - 1.0, 0.0) / 2.0; F.roll = floor(two) + (1.0 - exp(-14.0 * fract(two))) / (1.0 - exp(-14.0));
     for (int i = 0; i < 12; i++) { int v = i % F.V; float4 a = k.now(v, now), nx = k.next(v, now); float A = clamp((nx.z - 40.0) / 44.0, 0.0, 1.0), B = nx.y > 0.5 ? clamp((nx.y - 40.0) / 44.0, 0.0, 1.0) : A; if (nx.z < 0.5) A = B; float go = min(0.45, 0.75 * (a.w + nx.x)), q = nx.x < go ? 1.0 - nx.x / max(go, 0.02) : 0.0; q = q * q * (3.0 - 2.0 * q); F.lift[i] = mix(A, B, q); F.arr[i] = nx.z > 0.5 ? exp(-a.w * 4.0) : 0.0; }
-    float cut = gmod(floor(u.beat / 16.0), 3.0), b = gmod(u.beat, 16.0), an = now * 0.16 + cut * 2.1; float3 ro, ta = float3(0.0); float zoom = 1.5, roll = 0.0;
-    if (F.var == 2) { ro = float3(sin(now * 0.7) * 3.0, cos(now * 0.53) * 3.0, -6.0); ta = float3(sin(now * 0.7 + 1.0) * 2.0, cos(now * 0.53 + 1.0) * 2.0, 40.0); zoom = cut == 1.0 ? 0.8 : 1.15; roll = now * 0.22 + 0.5 * sin(u.beat * PI / 8.0); if (cut == 2.0) { ro = float3(-5.0, -3.0, -6.0); ta = float3(2.0, 2.0, 30.0); zoom = 0.95; } }
+    float span = F.var >= 5 ? 8.0 : 16.0, cut = gmod(floor(u.beat / span), 3.0), b = gmod(u.beat, span), an = now * 0.16 + cut * 2.1; float3 ro, ta = float3(0.0); float zoom = 1.5, roll = 0.0;
+    if (deepV) { ro = float3(sin(now * 0.7) * 3.0, cos(now * 0.53) * 3.0, -6.0); ta = float3(sin(now * 0.7 + 1.0) * 2.0, cos(now * 0.53 + 1.0) * 2.0, 40.0); zoom = cut == 1.0 ? 0.8 : 1.15; roll = now * 0.22 + 0.5 * sin(u.beat * PI / 8.0); if (cut == 2.0) { ro = float3(-5.0, -3.0, -6.0); ta = float3(2.0, 2.0, 30.0); zoom = 0.95; } }
     else {
         float dist = cut < 0.5 ? 74.0 - 1.0 * b : cut < 1.5 ? 52.0 + 0.6 * b : 66.0, hgt = cut < 0.5 ? 14.0 : cut < 1.5 ? -18.0 + 1.6 * b : 56.0 - b;
         if (F.var == 3) { hgt = cut < 0.5 ? 30.0 : cut < 1.5 ? 15.0 + 0.6 * b : 66.0; dist = cut < 1.5 ? 56.0 - b : 30.0; ta = float3(0.0, -4.0, 0.0); }
         ro = float3(sin(an) * dist, hgt, -cos(an) * dist); zoom = 1.55; roll = cut == 1.0 ? 0.18 * sin(now * 0.6) : 0.0;
     }
-    ro += float3(14.0 * u.mouse.x, 10.0 * u.mouse.y, 0.0) * (F.var == 2 ? 0.2 : 1.0);
-    F.ro = ro; F.f = normalize(ta - ro); F.r = normalize(cross(float3(sin(roll), cos(roll), 0.0), F.f)); F.up = cross(F.f, F.r); F.zoom = zoom * (1.0 + 0.04 * u.kick); out[id] = F;
+    ro += float3(14.0 * u.mouse.x, 10.0 * u.mouse.y, 0.0) * (deepV ? 0.2 : 1.0);
+    ro += float3(hash11(F.beatNo * 3.1) - 0.5, hash11(F.beatNo * 5.7) - 0.5, 0.0) * F.dk * (deepV ? 1.6 : 3.0);        // the kick hits the camera
+    zoom *= 1.0 - (deepV ? 0.16 : 0.07) * F.dk; roll += deepV ? 0.07 * F.ds * (gmod(F.beatNo, 4.0) < 2.0 ? 1.0 : -1.0) : 0.0;
+    F.ro = ro; F.f = normalize(ta - ro); F.r = normalize(cross(float3(sin(roll), cos(roll), 0.0), F.f)); F.up = cross(F.f, F.r); F.zoom = zoom; out[id] = F;
 }
 
 static float4 mfProject(thread const MfF& F, float3 p, constant U& u) { float3 d = p - F.ro; float x = dot(d, F.r), y = dot(d, F.up), z = dot(d, F.f); return float4(x * F.zoom * u.res.y / u.res.x, y * F.zoom, (z - 0.5) * 2000.0 / 1999.5, z); }
@@ -72,26 +118,38 @@ static float4 mfProject(thread const MfF& F, float3 p, constant U& u) { float3 d
 vertex MfV vs_mf_block(uint vid [[vertex_id]], uint iid [[instance_id]], constant U& u [[buffer(0)]], constant MfF* fr [[buffer(10)]]) {
     MfF F = fr[0]; int i = int(iid), var = F.var; float h = hash11(float(i) * 0.713 + 1.0);
     float mi = clamp(F.m * 1.7 - 0.7 * hash11(h * 63.0), 0.0, 1.0); mi = mi * mi * (3.0 - 2.0 * mi);
-    MfX A = mfShape(var, F.sa, i, F.spin, F.pulse), o = A;
+    bool deepV = var == 2 || var >= 5; float struck = 0.0, struckB = 0.0, tm = var == 2 ? F.travel / 17.0 : F.spin;
+    MfX A; if (var >= 5) A = mfShaft(var, F.sa, i, F.travel, F.roll, F.dk, F.ds, F.db, F.beatNo, struck); else A = mfShape(var, F.sa, i, tm, F.pulse);
+    MfX o = A;
     if (mi > 0.0) {                                                                                     // on the way: between two places, thrown about in the middle
-        MfX B = mfShape(var, F.sb, i, F.spin, F.pulse); float mid = sin(mi * PI); float3 p = mix(A.p, B.p, mi); p += mfTurb(p, F.spin * 2.0 + h * 2.0) * mid * (var == 2 ? 1.2 : 4.5);
+        MfX B; if (var >= 5) B = mfShaft(var, F.sb, i, F.travel, F.roll, F.dk, F.ds, F.db, F.beatNo, struckB); else B = mfShape(var, F.sb, i, tm, F.pulse);
+        float mid = sin(mi * PI); float3 p = mix(A.p, B.p, mi); p += mfTurb(p, F.spin * 2.0 + h * 2.0) * mid * (deepV ? 1.2 : 4.5);
         o = mfMake(p, mfRot(mix(A.x, B.x, mi), normalize(float3(h - 0.5, 0.7, 0.2)), mid * (h - 0.5) * 6.0), mfRot(mix(A.y, B.y, mi) + float3(1e-3, 2e-3, 0.0), normalize(float3(h - 0.5, 0.7, 0.2)), mid * (h - 0.5) * 6.0), mix(A.e, B.e, mi) * (1.0 - 0.3 * mid), mix(mix(A.round, B.round, mi), 0.55, mid));
-        if (var == 2) o.e *= 1.0 - 0.75 * mid * (1.0 - smoothstep(2.0, 30.0, p.z));                      // nothing big tumbles through the lens
+        if (deepV) o.e *= 1.0 - 0.75 * mid * (1.0 - smoothstep(2.0, 30.0, p.z));                      // nothing big tumbles through the lens
     }
     // whose lift, which floor
-    int col = var == 2 ? (i % 64) / 8 : var == 1 ? i % 8 : var == 3 ? (i % 64) * F.V / 64 : (i % 16) * F.V / 16; int v = col % F.V;
-    float floorAt = var == 2 ? fract((float(i / 64) * 3.0 - F.spin * 17.0) / 96.0) : var == 1 ? fract(float(i / 8) / 64.0) : var == 3 ? float(i / 64) / 64.0 : float((i / 16) % 64) / 64.0;
+    int col = deepV ? (i % 64) / 8 : var == 1 ? i % 8 : var == 3 ? (i % 64) * F.V / 64 : (i % 16) * F.V / 16; int v = col % F.V;
+    float floorAt = deepV ? fract((float(i / 64) * 3.0 - F.travel) / 96.0) : var == 1 ? fract(float(i / 8) / 64.0) : var == 3 ? float(i / 64) / 64.0 : float((i / 16) % 64) / 64.0;
     float hot = smoothstep(0.038, 0.012, abs(floorAt - F.lift[v])) * (0.65 + 0.35 * F.arr[v]);
-    o.e *= 1.0 + 0.35 * hot + 0.55 * hot * F.arr[v]; o.p += o.y * hot * (var == 2 ? 2.6 : 1.4);
+    hot = max(hot, struck * 0.8);
+    if (deepV) hot = max(hot, exp(-pow((o.p.z - F.sage * 120.0) * 0.45, 2.0)) * F.ds);          // the snare sends a red ring down the shaft
+    else { float beatOn = hash11(float(i) * 4.7 + F.beatNo); o.e *= 1.0 + F.dk * 0.6 * step(0.7, beatOn); o.p += o.y * F.ds * 2.2 * step(0.8, fract(beatOn * 7.0)); }
+    if (deepV) hot *= smoothstep(3.0, 19.0, o.p.z);                                             // no screenful of red right at the lens
+    o.e *= 1.0 + 0.35 * hot + 0.55 * hot * F.arr[v]; if (var < 5) o.p += o.y * hot * (var == 2 ? 2.6 : 1.4);
     int q = int(vid) / 6, c = int(vid) % 6, face = q / 9, iu = q % 9 % 3, iv = q % 9 / 3; int du = c == 1 || c == 4 || c == 5 ? 1 : 0, dv = c == 2 || c == 3 || c == 5 ? 1 : 0;
     float rr = clamp(o.round, 0.04, 0.96), in1 = 1.0 - rr; float su = float(iu + du), sv = float(iv + dv); float cu = su < 0.5 ? -1.0 : su < 1.5 ? -in1 : su < 2.5 ? in1 : 1.0, cv = sv < 0.5 ? -1.0 : sv < 1.5 ? -in1 : sv < 2.5 ? in1 : 1.0;
     float s = face % 2 == 0 ? 1.0 : -1.0; int ax = face / 2; float3 cube = ax == 0 ? float3(s, cu, cv) : ax == 1 ? float3(cv, s, cu) : float3(cu, cv, s);
     float3 inner = clamp(cube, float3(-in1), float3(in1)), nl = cube - inner; nl = normalize(nl); float3 pl = inner + nl * rr;
     float3 z = cross(o.x, o.y), w = o.p + o.x * pl.x * o.e.x + o.y * pl.y * o.e.y + z * pl.z * o.e.z;
     float3 nw = o.x * nl.x / max(o.e.x, 0.05) + o.y * nl.y / max(o.e.y, 0.05) + z * nl.z / max(o.e.z, 0.05);
-    float tone = hash11(float(i) * 2.17 + 3.0); float3 col3 = tone < 0.55 ? PAPER * 0.82 : tone < 0.80 ? float3(0.20, 0.195, 0.178) : INK * 4.0; if (var == 1) col3 = v % 2 == 0 ? PAPER * 0.85 : float3(0.11, 0.107, 0.10); if (var == 4) col3 = tone < 0.7 ? INK * 5.0 : PAPER * 0.7;
-    col3 = mix(col3, RED * 1.5, clamp(hot * 1.4, 0.0, 1.0));
-    MfV out; out.w = w; out.n = nw; out.col = col3; out.q = float2(ax == 1 ? cube.x : cube.x + cube.z, ax == 1 ? cube.z : cube.y); out.hot = hot * F.arr[v]; out.kind = ax == 1 ? 1.0 : 0.0; out.pos = mfProject(F, w, u); return out;
+    float tone = hash11(float(i) * 2.17 + 3.0); float3 col3 = tone < 0.55 ? PAPER * 0.82 : tone < 0.80 ? float3(0.20, 0.195, 0.178) : INK * 4.0;
+    if (var == 5) col3 = struck > 0.05 ? PAPER : tone < 0.6 ? INK * 6.0 : float3(0.22, 0.21, 0.19);
+    if (var == 6) col3 = (i % 64) % 8 < 2 ? PAPER * 0.9 : INK * 5.0;
+    if (var == 7) col3 = i / 64 % 4 == 0 ? PAPER * 0.55 : float3(0.09, 0.088, 0.082);
+    if (var == 9) col3 = (i / 64) % 2 == 0 && i % 2 == 0 ? PAPER * 0.9 : tone < 0.5 ? INK * 7.0 : float3(0.18, 0.17, 0.155);
+    if (var == 1) col3 = v % 2 == 0 ? PAPER * 0.85 : float3(0.11, 0.107, 0.10); if (var == 4) col3 = tone < 0.7 ? INK * 5.0 : PAPER * 0.7;
+    col3 = mix(col3, RED * 1.5, deepV ? smoothstep(0.22, 0.42, hot) : clamp(hot * 1.4, 0.0, 1.0));            // red or not: half red is pink
+    MfV out; out.w = w; out.n = nw; out.col = col3; out.q = float2(ax == 1 ? cube.x : cube.x + cube.z, ax == 1 ? cube.z : cube.y); out.hot = max(hot * F.arr[v], deepV ? smoothstep(0.22, 0.42, hot) * 0.18 : 0.0); out.kind = ax == 1 ? 1.0 : 0.0; out.pos = mfProject(F, w, u); return out;
 }
 
 // ---------------------------------------------------------------- the skin (138)
@@ -119,11 +177,11 @@ static float3 mfBack(int var, float2 uv, float beat, float kick, float3 rd) {
     float2 p = uv; float grain = epFbm(p * 2.2 + float2(beat * 0.03, 0.0));
     if (var == 0) return float3(0.50, 0.485, 0.445) * (0.55 + 0.55 * smoothstep(1.7, 0.0, length(p)) + 0.12 * grain);                                   // paper
     if (var == 1) { float band = step(0.5, fract(p.y * 9.0 + beat * 0.25)); return float3(0.115, 0.112, 0.105) * (0.6 + 0.3 * band * smoothstep(0.2, 1.4, abs(p.x)) + 0.6 * grain); }
-    if (var == 2) return float3(0.012, 0.012, 0.012) + float3(0.55, 0.53, 0.48) * exp(-length(p) * 7.0) * (0.6 + 0.8 * kick);                               // the light at the bottom
+    if (var == 2 || var >= 5) return float3(0.012, 0.012, 0.012) + float3(0.55, 0.53, 0.48) * exp(-length(p) * 7.0) * (0.6 + 0.8 * kick);                               // the light at the bottom
     if (var == 3) return mix(float3(0.11, 0.108, 0.10), float3(0.40, 0.39, 0.36), smoothstep(-0.6, 0.9, rd.y + 0.15 * grain));
     float sun = smoothstep(0.012, 0.0, length(p - float2(0.85, 0.30)) - 0.55 - 0.03 * kick); return mix(float3(0.020, 0.019, 0.018) * (1.0 + grain), RED * (0.75 + 0.25 * grain), sun);
 }
-static float3 mfSkyOf(float2 uv, constant U& u, constant MfF* fr) { MfF F = fr[0]; float2 p = centred(uv, u.res); float3 rd = normalize(p.x * F.r + p.y * F.up + F.zoom * F.f); return mfBack(F.var, p, u.beat, u.kick, rd); }
+static float3 mfSkyOf(float2 uv, constant U& u, constant MfF* fr) { MfF F = fr[0]; float2 p = centred(uv, u.res); float3 rd = normalize(p.x * F.r + p.y * F.up + F.zoom * F.f); float3 c = mfBack(F.var, p, u.beat, F.dk, rd); return F.var == 2 || F.var >= 5 ? c + RED * F.ds * exp(-length(p) * 3.5) * 1.4 + float3(0.10, 0.096, 0.088) * F.dk * exp(-length(p) * 2.0) : c; }
 fragment float4 fs_mf_bloom(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant MfF* fr [[buffer(10)]]) { return epOut(mfSkyOf(in.uv, u, fr)); }
 fragment float4 fs_mf_pater(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant MfF* fr [[buffer(10)]]) { return epOut(mfSkyOf(in.uv, u, fr)); }
 fragment float4 fs_mf_deep(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant MfF* fr [[buffer(10)]]) { return epOut(mfSkyOf(in.uv, u, fr)); }
@@ -136,15 +194,15 @@ fragment float4 fs_mf_mesh(MfV in [[stage_in]], constant U& u [[buffer(0)]], con
     if (in.kind > 1.5) {                                                                                // the skin: floors, mullions and windows, lit where a lift is
         float2 g = fract(in.q); float frame = step(g.x, 0.12) + step(g.y, 0.18), win = step(0.5, hash21(floor(in.q) + floor(u.beat) * 0.0));
         col *= frame > 0.5 ? 1.0 : win > 0.5 ? 0.10 : 0.42; if (frame < 0.5 && in.hot > 0.05) col = RED * 2.4;
-    } else if (in.kind < 0.5) { float2 a = abs(in.q); if (a.x < 0.55 && a.y < 0.45) col *= var == 2 ? 0.45 : 0.30; if (a.x < 0.05 && a.y < 0.45) col *= 2.4; }       // a door to every block
+    } else if (in.kind < 0.5) { float2 a = abs(in.q); if (a.x < 0.55 && a.y < 0.45) col *= var == 2 || var >= 5 ? 0.45 : 0.30; if (a.x < 0.05 && a.y < 0.45) col *= 2.4; }       // a door to every block
     float lit = max(dot(n, l), 0.0), back = max(dot(n, normalize(float3(0.7, -0.25, 0.5))), 0.0), rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
     float3 c = col * (float3(1.95, 1.89, 1.76) * lit + float3(0.20, 0.20, 0.205) * (0.7 + 0.3 * n.y) + float3(0.20, 0.17, 0.14) * back);
     c += float3(0.30, 0.29, 0.265) * rim + float3(0.5, 0.48, 0.44) * pow(max(dot(reflect(-view, n), l), 0.0), 30.0);
-    if (var == 2) {                                                                                     // in the shaft the lamp is ours, and the far end is light
-        float head = max(dot(n, view), 0.0) * 1.9 * exp(-dist * 0.026); float ring = smoothstep(0.90, 1.0, fract((in.w.z + F.spin * 17.0) / 48.0)); c = col * (head + 0.05 + 1.6 * ring) + float3(0.30, 0.29, 0.265) * rim * exp(-dist * 0.02);
+    if (var == 2 || var >= 5) {                                                                         // in the shaft the lamp is ours, and the far end is light
+        float head = max(dot(n, view), 0.0) * 1.9 * exp(-dist * 0.026); float ring = smoothstep(0.90, 1.0, fract((in.w.z + F.travel) / 48.0)); c = col * (min(head * (1.0 + 0.45 * F.dk), 1.15) + 0.05 + 1.6 * ring * (0.3 + F.dl)) + float3(0.30, 0.29, 0.265) * rim * exp(-dist * 0.02);
     }
     c += RED * in.hot * 1.6;
     float2 p = float2(dot(in.w - F.ro, F.r), dot(in.w - F.ro, F.up)) * F.zoom / max(dot(in.w - F.ro, F.f), 1.0);
-    float fog = var == 2 ? exp(-pow(dist * 0.0085, 2.0)) : exp(-pow(max(dist - 45.0, 0.0) * 0.0085, 1.6));
-    return epOut(mix(mfBack(var, p, u.beat, u.kick, -view), c, fog));
+    float fog = var == 2 || var >= 5 ? exp(-pow(dist * 0.0085, 2.0)) : exp(-pow(max(dist - 45.0, 0.0) * 0.0085, 1.6));
+    return epOut(mix(mfBack(var, p, u.beat, F.dk, -view), c, fog));
 }

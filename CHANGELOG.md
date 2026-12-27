@@ -1,5 +1,12 @@
 # Changelog
 
+## 12.3.0
+- Deep Shaft cloned five times, 139-143: Hammer Shaft, Rifled Bore, Iris Gate, Shrapnel, Grinder
+- Five harder ten-channel XM modules, 160-178 BPM: driven kick and snare, clipped bass, power chords (`tools/make-shaft-modules.py`)
+- The pictures are driven by the notes as they play: the last kick, snare, hat, bass and lead are read from the module every frame. The shaft lurches a step on each beat, the camera takes the kick, the snare sends a red ring down the bore
+- Deep Shaft and the other Lifts scenes, 134-138, react to the same hits
+- Keys Option+Control+Shift+Z X C V B. MP3s and scores for the new scenes
+
 ## 12.2.0
 - Lifts, cloned five times, 134-138: Shaft Bloom, Paternoster, Deep Shaft, Counterweight, Melt. Every voice is still a lift and every note a floor; the block at that floor turns red and steps out of line
 - Real geometry with depth and four samples a pixel: 4096 bevelled blocks, and in Melt a skin of 98 000 triangles. Every eight beats they morph to the next of four shapes, each block on its own way, through a turbulent middle. Three cuts per scene
