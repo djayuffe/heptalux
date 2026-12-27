@@ -1,5 +1,9 @@
 # Changelog
 
+## 12.4.0
+- HEPTALUX 40K (`intro40k/`, `./build40k.sh run`): the ten lift and shaft scenes as one packed executable of at most 40960 bytes. Its own synth and patterns, no files or samples; the shader is cut from the show's by `tools/make-40k.py`
+- Airdrop: trees, limbs and canopies drawn with about half the vertices, coarser still for their shadows
+
 ## 12.3.0
 - Deep Shaft cloned five times, 139-143: Hammer Shaft, Rifled Bore, Iris Gate, Shrapnel, Grinder
 - Five harder ten-channel XM modules, 160-178 BPM: driven kick and snare, clipped bass, power chords (`tools/make-shaft-modules.py`)

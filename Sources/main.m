@@ -1125,8 +1125,8 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     // silk, men, lines, aeroplanes, trees, farms: vertices each, instances, instances that throw a shadow
     const int notes = 230 + 44;                          // AD_BACK + AD_AHEAD
     const struct { int verts, inst, shade, sverts; } m[6] = {
-        {64 * 8 * 6, notes, notes, 32 * 4 * 6}, {8 * 6 * 6, notes * 15, notes * 15, 8 * 6 * 6}, {18 * 6, notes, 0, 0},
-        {24 * 24 * 6, 5 * 22, 5 * 6, 24 * 24 * 6}, {10 * 8 * 6, 81 * 12 * 3, 81 * 12 * 3, 10 * 8 * 6}, {48, 13 * 4, 13 * 4, 48}};
+        {48 * 7 * 6, notes, notes, 24 * 3 * 6}, {6 * 5 * 6, notes * 15, notes * 15, 5 * 3 * 6}, {18 * 6, notes, 0, 0},
+        {24 * 24 * 6, 5 * 22, 5 * 6, 24 * 24 * 6}, {8 * 6 * 6, 81 * 12 * 3, 81 * 12 * 3, 6 * 4 * 6}, {48, 13 * 4, 13 * 4, 48}};
     for (int pass = 1; pass >= 0; pass--) {              // shadows first, then the things themselves
         float shadow = (float)pass;
         [r setVertexBytes:&shadow length:sizeof shadow atIndex:8];

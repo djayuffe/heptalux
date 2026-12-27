@@ -136,7 +136,7 @@ static float3 adHang(thread const AdJ& j, float3 p) {                       // s
 }
 vertex AdV vs_ad_silk(uint vid [[vertex_id]], uint iid [[instance_id]], constant U& u [[buffer(0)]], constant AdJ* js [[buffer(9)]], constant AdCam* cam [[buffer(10)]], TRACK_ARGS, constant float& shadow [[buffer(8)]]) {
     AdJ j = js[iid]; if (!j.on || j.a < 0.0) return adNone();
-    AdCam c = cam[0]; float2 g = adGrid(vid, shadow > 0.5 ? 32 : 64, shadow > 0.5 ? 4 : 8);
+    AdCam c = cam[0]; float2 g = adGrid(vid, shadow > 0.5 ? 24 : 48, shadow > 0.5 ? 3 : 7);
     float3 p = adSilk(j, g.x, g.y, u.st), pa = adSilk(j, g.x + 0.004, g.y, u.st), pv = adSilk(j, g.x, g.y + 0.01, u.st);
     float3 nn = cross(pv - p, pa - p); nn = dot(nn, nn) > 1e-12 ? normalize(nn) : float3(0.0, 1.0, 0.0); if (dot(nn, float3(p.x, p.y + 1.0, p.z)) < 0.0) nn = -nn;
     float3 lift = float3(0.0, 4.2 * j.sc, 0.0), root = j.man + float3(0.0, 1.7 * j.sc, 0.0), w = root + adHang(j, p + lift) * (1.0 - 0.999 * j.gone);
@@ -168,7 +168,7 @@ vertex AdV vs_ad_man(uint vid [[vertex_id]], uint iid [[instance_id]], constant 
     else if (part < 11) { A = foot; B = foot + float3(0.0, -0.03, -0.17); ra = 0.095; rb = 0.075; col = INK * 1.5; }
     else if (part < 13) { A = sho; B = elb; ra = 0.11; rb = 0.08; }
     else { A = elb; B = hand; ra = 0.078; rb = 0.055; }
-    float3 n; float3 p = adLimb(adGrid(vid, 8, 6), A, B, ra, rb, n);
+    float3 n; float3 p = adLimb(adGrid(vid, shadow > 0.5 ? 5 : 6, shadow > 0.5 ? 3 : 5), A, B, ra, rb, n);
     // body frame: leaning forward and tumbling a little until the silk takes him
     float lean = -1.15 * (1.0 - open); float2x2 lm = rot2(lean), ym = rot2(j.yaw);
     float2 q = lm * float2(p.z, p.y - 1.1); p = float3(p.x, q.y + 1.1, q.x); q = lm * float2(n.z, n.y); n = float3(n.x, q.y, q.x);
@@ -234,7 +234,7 @@ vertex AdV vs_ad_tree(uint vid [[vertex_id]], uint iid [[instance_id]], constant
     if (part == 0) { A = base; B = base + float3(0.0, 1.7 * s, 0.0); ra = 0.22 * s; rb = 0.14 * s; col = INK * 2.0; }
     else if (part == 1) { A = base + float3(0.0, 2.1 * s, 0.0); B = A + float3(0.0, 0.9 * s, 0.0); ra = 1.25 * s; rb = 0.85 * s; }
     else { A = base + float3((h - 0.5) * 1.8 * s, 2.0 * s, (h2 - 0.5) * 1.6 * s); B = A + float3(0.0, 0.35 * s, 0.0); ra = 0.85 * s; rb = 0.70 * s; }
-    float2 g = adGrid(vid, 10, 8); float3 n; float3 p = adLimb(g, A, B, ra, rb, n);
+    float2 g = adGrid(vid, shadow > 0.5 ? 6 : 8, shadow > 0.5 ? 4 : 6); float3 n; float3 p = adLimb(g, A, B, ra, rb, n);
     if (part > 0) p += n * s * 0.75 * (vnoise(n * 2.6 + h * 30.0 + float(part) * 7.0) - 0.42);
     return adOut(c, u, p, n, col, float2(0.0), part > 0 ? 8.0 : 2.0, shadow);
 }

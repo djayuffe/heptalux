@@ -165,6 +165,14 @@ every sample are calculated there. They follow the published file layouts; so fa
 second, what every voice was playing. The shaders draw from that and from the list of notes. Not supported: OctaMED, Future Composer and other
 formats with a replayer of their own, MIDI macros in IT, and stereo samples.
 
+## 40k intro
+The ten lift and shaft scenes (134-143) as a single packed executable of at most 40960 bytes, with a synth of its own. It reads no files.
+
+    ./build40k.sh run              # build build/heptalux40k and start it full screen
+    ./build40k.sh run --window     # in a window; also --mute, --part 1-10
+
+Esc quits. The build prints the size and fails above 40960 bytes. It unpacks itself into a temporary folder with the `compression_tool` that macOS has.
+
 ## Keys
 A key whose scene has moved out does nothing.
 
