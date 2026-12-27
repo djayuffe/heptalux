@@ -1,5 +1,11 @@
 # Changelog
 
+## 13.2.0
+- Ten new scenes, 164-173: Kupferbalken, Laufschrift, Platine, Spielwalze, Fallblatt, Hoehenzug, Fadenspiel, Dominotag, Tintenfass, Drehbild (`Shaders/PG_Sid.metal`)
+- Their music is ten three-voice SID cracktro tunes, real PSID files with their own 6502 player (`tools/sidplayer.asm`, `tools/make-sid-songs.py`)
+- `Sources/Sid.h`: a 6510 and a 6581 (ADSR rate counter, combined waveforms, sync, ring, filter), compared by ear-free measurement against libsidplayfp
+- Keys Option+Control+Shift+Z X C V B N M , . /
+
 ## 13.1.0
 - Ten new scenes, 154-163: Wellenberg, Wellenrohr, Gitterwerk, Lochstreifen, Segmente, Woelbung, Pendelwerk, Kreisel, Rasterpunkt, Spiegelsaal (`Shaders/PF_Thx.metal`)
 - Their music is ten native AHX (THX1) modules, four chip voices and no samples, played by the HivelyTracker replayer (`tools/make-thx-modules.py`)

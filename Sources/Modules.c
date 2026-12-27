@@ -58,6 +58,16 @@ static const char *const kFiles[MOD_TRACKS] = {
     [43] = "161-kreisel.ahx",
     [44] = "162-rasterpunkt.ahx",
     [45] = "163-spiegelsaal.ahx",
+    [46] = "164-kupferbalken.sid",
+    [47] = "165-laufschrift.sid",
+    [48] = "166-platine.sid",
+    [49] = "167-spielwalze.sid",
+    [50] = "168-fallblatt.sid",
+    [51] = "169-hoehenzug.sid",
+    [52] = "170-fadenspiel.sid",
+    [53] = "171-dominotag.sid",
+    [54] = "172-tintenfass.sid",
+    [55] = "173-drehbild.sid",
 };
 static Track TK[MOD_TRACKS];
 static char dir[1024] = "Modules", ext[1024];
@@ -68,7 +78,7 @@ void mod_external(const char *path, int slot) { snprintf(ext, sizeof ext, "%s", 
 const char *mod_file(int i) { return kFiles[i]; }
 int mod_is_external(int i) { return i == extSlot && i >= 0; }
 const Track *mod_track(int i) { return i >= 0 && i < MOD_TRACKS && TK[i].pcm ? &TK[i] : 0; }
-static int hively(int i) { return i < 2 || i > 9 || i == extSlot; }                    /* that replayer is not made for threads */
+static int hively(int i) { return (i < 2 || i > 9 || i == extSlot) && !(kFiles[i] && strstr(kFiles[i], ".sid")); }                    /* that replayer is not made for threads */
 static void one(int i) {
     if (hx_slot(HX_TRACKS + i) < 0 || (!kFiles[i] && i != extSlot)) return;
     char p[2100]; snprintf(p, sizeof p, "%s/%s", dir, kFiles[i]);

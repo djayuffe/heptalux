@@ -1,6 +1,7 @@
 /* One replayer for the sample based tracker formats, written from the format descriptions. Pitch is kept as a period in
    quarter Paula units (Amiga mode) or in 1/64 semitones (linear mode); a slide of n is 4n in either. */
 #include "Tracker.h"
+#include "Sid.h"
 #include "../third_party/hivelytracker/hvl_replay.h"
 #include <math.h>
 #include <stdio.h>
@@ -523,11 +524,57 @@ static int run_hvl(Buf b, int roles, Track *t) {
     }
     free(tmp); free(mix); hvl_FreeTune(h); return ok;
 }
+/* PSID: the tune's own 6510 code runs once a frame, the SID runs every cycle. What the player leaves in zero page says which
+   instrument it struck: $e0.. note, $f3 wrapped, $f4/$f5 rows, $f6.. strikes, $f9.. instrument (tools/sidplayer.asm). */
+static int run_sid(Buf b, Track *t) {
+    if (b.n < 0x7E) return 0;
+    unsigned off = (unsigned)(b.d[6] << 8 | b.d[7]), load = (unsigned)(b.d[8] << 8 | b.d[9]), init = (unsigned)(b.d[10] << 8 | b.d[11]), play = (unsigned)(b.d[12] << 8 | b.d[13]);
+    if (off + 2 >= b.n) return 0; if (!load) { load = (unsigned)(b.d[off] | b.d[off + 1] << 8); off += 2; } if (load + (b.n - off) > 0xD000 || !play) return 0;
+    C64 *c = calloc(1, sizeof *c); int64_t cap = (int64_t)TR_MAXSEC * TR_RATE; float *mix = calloc((size_t)cap * 2 + 16, sizeof(float)); int ok = 0; Rec r = {.t = t};
+    if (!c || !mix || !alloc_track(t, 3)) goto out;
+    memcpy(c->m + load, b.d + off, b.n - off); if (!c64call(c, (uint16_t)init)) goto out;
+    strcpy(t->format, "PSID, 6581"); snprintf(t->title, sizeof t->title, "%.31s", (const char *)b.d + 0x16);
+    for (int i = 0; i < 256; i++) r.role[i] = i <= TR_BASS ? i : i < 9 ? TR_CHORD : TR_LEAD;
+    Sid sid; sidReset(&sid); const uint8_t *reg = c->m + 0xD400; uint8_t struck[3] = {0};
+    int64_t at = 0; int frame = 0, group = 0; float dsum = 0, fsum = 0, acc = 0; int an = 0; uint32_t phase = 0;
+    while (!c->m[0xF3] && at < cap - 2 * TR_RATE / 50 && frame < TR_MAXSEC * TR_FRAMES - 4) {
+        if (!c64call(c, (uint16_t)play)) goto out;
+        if (c->m[0xF3]) break;
+        r.now = at / (double)TR_RATE;
+        for (int v = 0; v < 3; v++) if (c->m[0xF6 + v] != struck[v]) { struck[v] = c->m[0xF6 + v]; hit(&r, v, lim(c->m[0xE0 + v] + 11, 1, 119), c->m[0xF9 + v]); }
+        for (int k = 0; k < 19656; k++) {                                                       /* one PAL frame */
+            float d, f; sidCycle(&sid, reg, &d, &f); dsum += d; fsum += f;
+            if (++group == 4) {                                                                 /* filter at 246 kHz, then down to 48 */
+                float y = (dsum * 0.25f + sidFilter(&sid, reg, fsum * 0.25f, 4)) * (reg[0x18] & 15) / 15.0f; dsum = fsum = 0; group = 0; acc += y; an++;
+                phase += 4 * TR_RATE; if (phase >= 985248) { phase -= 985248; if (at < cap) { mix[2 * at] = mix[2 * at + 1] = acc / an; at++; } acc = 0; an = 0; }
+            }
+        }
+        int rows = c->m[0xF4] | c->m[0xF5] << 8;
+        while ((int64_t)frame * TR_RATE / TR_FRAMES < at) {
+            t->row[frame] = (float)rows;
+            for (int v = 0; v < 3; v++) {
+                const uint8_t *q = reg + 7 * v; float *f = frameat(t, frame, v); int8_t *w = t->wave + ((size_t)frame * 3 + v) * TR_WAVE;
+                f[0] = (float)((q[0] | q[1] << 8) * 985248.0 / 16777216.0); f[1] = sid.v[v].env / 255.0f;
+                uint32_t l = sid.v[v].lfsr;
+                for (int j = 0; j < TR_WAVE; j++) { if (q[4] & 0x80) l = ((l << 1) | (((l >> 22) ^ (l >> 17)) & 1)) & 0x7FFFFF; w[j] = (int8_t)(((int)sidWave(q, (uint32_t)j << 18, sid.v[(v + 2) % 3].acc, l) - 0x800) / 17); }
+            }
+            frame++;
+        }
+    }
+    t->frames = (int)(at * TR_FRAMES / TR_RATE); t->rows = c->m[0xF4] | c->m[0xF5] << 8; t->row[t->frames] = (float)t->rows;
+    if (t->frames > 1 && t->rows > 0) {                                              /* rows with their fraction, and the tempo they make */
+        for (int f = 0, first = 0; f <= t->frames; f++) if (f == t->frames || t->row[f] != t->row[first]) { float a = t->row[first], z = t->row[f]; for (int i = first; i < f; i++) t->row[i] = a + (z - a) * (float)(i - first) / (float)(f - first); first = f; }
+        for (int f = 0; f < t->frames; f++) frameat(t, f, -1)[3] = (float)(t->rows / (at / (double)TR_RATE) * 15.0);
+    }
+    ok = finish(t, mix, at, &r);
+out: free(c); free(mix); return ok;
+}
 void tr_free(Track *t) { free(t->pcm); free(t->wave); free(t->info); free(t->ev); free(t->row); memset(t, 0, sizeof *t); }
 int tr_render(const uint8_t *data, size_t size, int roles, Track *t) {
     Buf b = {data, size}; memset(t, 0, sizeof *t); int ok = 0;
     if (size < 64) return 0;
-    if ((is(b, 0, "THX") && data[3] < 3) || (is(b, 0, "HVL") && data[3] < 2)) ok = run_hvl(b, roles, t);
+    if (is(b, 0, "PSID")) ok = run_sid(b, t);
+    else if ((is(b, 0, "THX") && data[3] < 3) || (is(b, 0, "HVL") && data[3] < 2)) ok = run_hvl(b, roles, t);
     else {
         Mdl *m = calloc(1, sizeof *m); if (!m) return 0; for (int i = 0; i < CHANS; i++) { m->cvol[i] = 64; m->cpan[i] = 128; }
         if (is(b, 0, "Extended Module: ")) { ok = load_xm(m, b); strcpy(t->format, "FastTracker 2 XM"); name(t->title, b, 17, 20); }
