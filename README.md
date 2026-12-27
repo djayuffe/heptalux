@@ -1,6 +1,6 @@
 # HEPTALUX
 
-125 beat-synced Metal effects, 68 synth scores and fifty-seven tunes in nine original tracker formats and as PSID. The 90-minute show loops. All music and graphics are generated live.
+126 beat-synced Metal effects, 68 synth scores and fifty-eight tunes in nine original tracker formats and as PSID. The 92-minute show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
@@ -159,6 +159,7 @@ The show contains flashing imagery and rapidly changing scenes.
 | 171 | [Dominotag](Soundtrack/171-dominotag.mp3) | Ranks of dominoes falling outward on every beat | SID, three voices, 167 BPM |
 | 172 | [Tintenfass](Soundtrack/172-tintenfass.mp3) | Ink dropped in water on every drum | SID, three voices, 125 BPM |
 | 173 | [Drehbild](Soundtrack/173-drehbild.mp3) | A rotozoomer falling into itself | SID, three voices, 167 BPM |
+| 174 | [Maximum](Soundtrack/174-maximum.mp3) | The cracktro: seven acts, 262 144 particles, glenz vectors, logo and scroller | SID, three voices, 150 BPM, 2½ minutes |
 | 127 | [Typewriter](Soundtrack/127-typewriter.mp3) | Every note types one letter, the tune in red | Scream Tracker 2 STM, 150 BPM |
 | 128 | [Long Play](Soundtrack/128-long-play.mp3) | The whole module cut into one record; the needle is now, and the groove wall is the wave | AHX, 125 BPM, shuffled, A minor |
 | 129 | [Organ](Soundtrack/129-organ.mp3) | Forty-eight pipes; the one that speaks opens a red mouth and lets go of its breath | AHX, 107 BPM, D minor, a toccata |
@@ -178,7 +179,7 @@ data, are handed to the shaders, so those pictures are drawn from what the chip 
 original modules. `tools/export-scores.sh` writes them from the tables the show plays from.
 
 ## Tracker formats
-Scenes 118-122, 124, 125, 127-132 and 134-173 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` `tools/make-lift-modules.py` `tools/make-shaft-modules.py` , `tools/make-berlin-modules.py`, `tools/make-thx-modules.py` and `tools/make-sid-songs.py` write them: the songs and
+Scenes 118-122, 124, 125, 127-132 and 134-174 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` `tools/make-lift-modules.py` `tools/make-shaft-modules.py` , `tools/make-berlin-modules.py`, `tools/make-thx-modules.py` and `tools/make-sid-songs.py` write them: the songs and
 every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.
 
 | Format | Files |
@@ -192,6 +193,8 @@ every sample are calculated there. They follow the published file layouts; so fa
     ./build.sh run --module ~/Music/song.it --scene 125    # your file, that picture, looped
 
 The tunes of scenes 164-173 are PSID files that also play on a C64 or in any SID player: `tools/sidplayer.asm` is their 6502 player, and `Sources/Sid.h` runs it on an emulated 6510 and 6581.
+
+Scene 174, the cracktro, runs by itself with `./build.sh run --cracktro`.
 
 `Sources/Tracker.c` is the replayer for everything from MOD to IT. It is written from the format descriptions and keeps, for each fiftieth of a
 second, what every voice was playing. The shaders draw from that and from the list of notes. Not supported: OctaMED, Future Composer and other
@@ -216,7 +219,7 @@ F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload s
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
     ./tools/export.sh                    # regenerate the MP3s in Soundtrack/
-    ./tools/export.sh build/album 1 173  # all scenes, one file each
+    ./tools/export.sh build/album 1 174  # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.

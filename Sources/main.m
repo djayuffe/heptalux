@@ -82,6 +82,7 @@ static void die(NSString *s) {
     int _echoCycle, _echoStep, _echoDir, _echoNow;
     unsigned _tick;
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3];
+    id<MTLRenderPipelineState> _mxBack, _mxDust, _mxFront;
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom - 1], _trail[2];
     // Airdrop is real geometry: its own pass with depth and four samples a pixel
     id<MTLRenderPipelineState> _adSky, _adMesh[6];
@@ -234,6 +235,27 @@ static void die(NSString *s) {
         c.blendingEnabled = YES;
         c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorBlendAlpha;  // 1 / samples
         c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOne;
+    }
+    NSError *e = nil;
+    id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithDescriptor:d error:&e];
+    if (!p) *err = [NSString stringWithFormat:@"%@: %@", f, e.localizedDescription];
+    return p;
+}
+
+// For the cracktro's layers: opaque (0), added (1) or premultiplied over (2).
+- (id<MTLRenderPipelineState>)layer:(id<MTLLibrary>)lib vs:(NSString *)v fs:(NSString *)f blend:(int)blend error:(NSString **)err {
+    if (*err) return nil;
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.label = f;
+    d.vertexFunction = [lib newFunctionWithName:v];
+    d.fragmentFunction = [lib newFunctionWithName:f];
+    if (!d.vertexFunction || !d.fragmentFunction) { *err = [NSString stringWithFormat:@"missing %@ or %@", v, f]; return nil; }
+    MTLRenderPipelineColorAttachmentDescriptor *c = d.colorAttachments[0];
+    c.pixelFormat = MTLPixelFormatRGBA16Float;
+    if (blend) {
+        c.blendingEnabled = YES;
+        c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorOne;
+        c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = blend == 1 ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
     }
     NSError *e = nil;
     id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithDescriptor:d error:&e];
@@ -413,6 +435,7 @@ static void die(NSString *s) {
         [170] = @"fs_sf_domino",
         [171] = @"fs_sf_ink",
         [172] = @"fs_sf_roto",
+        [173] = @"fs_mx_back",
     };
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = fs[i] ? [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err] : nil;
@@ -497,6 +520,7 @@ static void die(NSString *s) {
         @[@"vs_tails", @"fs_streak"],
         @[@"vs_dust", @"fs_dust"],
     ]) { id<MTLRenderPipelineState> p = [self pipe:lib vs:n[0] fs:n[1] format:MTLPixelFormatRGBA16Float add:YES error:&err]; if (p) d[n[0]] = p; }
+    id<MTLRenderPipelineState> mxBack = [self layer:lib vs:@"vs_full" fs:@"fs_mx_back" blend:0 error:&err], mxDust = [self layer:lib vs:@"vs_mx_dust" fs:@"fs_mx_dust" blend:1 error:&err], mxFront = [self layer:lib vs:@"vs_full" fs:@"fs_mx_front" blend:2 error:&err];
     id<MTLRenderPipelineState> po = [self pipe:lib vs:@"vs_full" fs:@"fs_post" format:MTLPixelFormatBGRA8Unorm add:NO error:&err], pe = [self pipe:lib vs:@"vs_full" fs:@"fs_post" format:MTLPixelFormatRGBA16Float add:NO error:&err];
     if (err) return err;
 
@@ -539,6 +563,7 @@ static void die(NSString *s) {
     _adZ = [_device newDepthStencilStateWithDescriptor:ds];
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     _post = po; _postEDR = pe;
+    _mxBack = mxBack; _mxDust = mxDust; _mxFront = mxFront;
     _agents = k[@"myco_agents"];
     _diffuse = k[@"myco_diffuse"];
     _down = k[@"bloom_down"];
@@ -1132,6 +1157,28 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [r endEncoding];
 }
 
+// 174: ground, a quarter of a million particles added on top, then what stands in front of them.
+- (void)maximum:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+    rp.colorAttachments[0].texture = _hdr;
+    rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+    rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+    id<MTLRenderCommandEncoder> r = [cb renderCommandEncoderWithDescriptor:rp];
+    [r setVertexBytes:&u length:sizeof u atIndex:0];
+    [r setFragmentBytes:&u length:sizeof u atIndex:0];
+    for (int i = 0; i < 3; i++) {
+        [r setVertexBuffer:_track[HX_MAXI - HX_TRACKS][i] offset:0 atIndex:5 + i];
+        [r setFragmentBuffer:_track[HX_MAXI - HX_TRACKS][i] offset:0 atIndex:5 + i];
+    }
+    [r setRenderPipelineState:_mxBack];
+    [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [r setRenderPipelineState:_mxDust];
+    [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6 instanceCount:262144];
+    [r setRenderPipelineState:_mxFront];
+    [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [r endEncoding];
+}
+
 - (void)airdrop:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
     id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
     [e setBytes:&u length:sizeof u atIndex:0];
@@ -1249,6 +1296,8 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
 
     if (scene == HX_AIRDROP) {
         [self airdrop:cb uniforms:u];
+    } else if (scene == HX_MAXI) {
+        [self maximum:cb uniforms:u];
     } else if (scene >= HX_MORPH && scene < HX_BERLIN) {
         [self lifts:cb uniforms:u scene:scene];
     } else {
@@ -1833,6 +1882,7 @@ int main(int argc, const char **argv) {
             NSString *a = @(argv[i]), *v = i + 1 < argc ? @(argv[i + 1]) : nil;
             if ([a isEqualToString:@"--test-hdr"]) hdrTest = YES;
             else if ([a isEqualToString:@"--loop"]) loop = YES;
+            else if ([a isEqualToString:@"--cracktro"]) { scene = hx_find(HX_MAXI + 1); selected = loop = YES; }
             else if ([a isEqualToString:@"--window"]) windowed = YES;
             else if ([a isEqualToString:@"--mute"]) mute = YES;
             else if ([a isEqualToString:@"--scene"] && hx_find(v.intValue) >= 0) { scene = hx_find(v.intValue); selected = YES; i++; }
@@ -1844,9 +1894,9 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-173] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--cracktro] [--scene 1-174] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
-                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-173 picks the picture\n"
+                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-174 picks the picture\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"

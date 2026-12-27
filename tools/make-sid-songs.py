@@ -20,7 +20,7 @@ def instruments(s):
         ("lead",  0x09, 0xA9, 5, 34, 0, 0, s["vib"], 0, [(0x41, 0)], -1),
         ("solo",  0x0A, 0xCA, 3, 90, 0, 0, s["vib"], s["glide"], [(s["solo"], 0)], -1),
         ("blip",  0x06, 0x00, 8, 0, 0, 0, 0, 0, [(0x11, 12), (0x11, 12), (0x11, 0)], -1),
-    ]
+    ] + ([("sync", 0x0A, 0xCA, 4, 70, 0, 0, s["vib"], s["glide"], [(0x43, 0)], -1)] if "form" in s else [])
 QUAL = {"m": (MIN, (0, 3, 7, 12)), "M": (MAJ, (0, 4, 7, 12)), "s": (SUS, (0, 5, 7, 12))}
 
 def compose(s):
@@ -34,22 +34,24 @@ def compose(s):
             out.append((i, t)); t = max(0, min(6, t + r_.choice([-2, -1, -1, 1, 1, 2, 3, -3])))
         return out
     themes = {"A": [motif(), motif()], "C": [motif(), motif()]}; themes["B"] = [themes["A"][0], motif()]
+    form = s.get("form", "iiAAAABBBBkkCCCC"); themes["D"] = [motif(), motif()] if "form" in s else themes["B"]; themes["E"] = themes["C"]
     patterns, pos = [], []
     def add(rows):
         data = bytes(b for row in rows for b in row)
         if data not in patterns: patterns.append(data)
         return patterns.index(data)
-    for p, sec in enumerate("iiAAAABBBBkkCCCC"):
+    for p, sec in enumerate(form):
+        ends = p + 1 == len(form) or form[p + 1] != sec; up = 2 if sec == "E" else 0
         v = [[(0, 0)] * 32 for _ in range(3)]
         for half in range(2):
             bar = (p * 2 + half) % 4; off, q = prog[bar]; ins, tones = QUAL[q]; o = half * 16
-            root = key + off
+            root = key + off + up
             while root >= key + 6: root -= 12
             while root < key - 6: root += 12
-            last = half == 1 and p in (1, 5, 9, 11, 15)                            # the bar before a change
+            last = half == 1 and ends                                              # the bar before a change
             for st in range(16):
                 beat, sub = divmod(st, 4); n = None
-                if sec == "k": n = (root, BASS) if st in (0, 6, 10) and p == 11 else None
+                if sec == "k": n = (root, BASS) if st in (0, 6, 10) and ends else None
                 elif sub == 0: n = (25, SNARE) if beat in (1, 3) and not (sec == "i" and p == 0) else (25, KICK)
                 elif last and st >= 12: n = (25, SNARE)
                 elif not (sec == "i" and p == 0): n = (root + (12 if s["bass"][st] == "o" else 7 if s["bass"][st] == "5" else 0), BASS) if s["bass"][st] != "." else None
@@ -63,7 +65,7 @@ def compose(s):
                 elif h == "-": v[1][o + st] = (0xFE, 0)
             scale = tones[:3] + tuple(t + 12 for t in tones[:3]) + (24,)
             if sec == "i":
-                if p == 1: 
+                if p >= 1: 
                     for st in range(0, 16, 2): v[2][o + st] = (root + 24 + scale[(st // 2 + half * 2) % 7], BLIP)
             elif sec == "k":
                 for st in range(16):
@@ -72,11 +74,11 @@ def compose(s):
                 if last:
                     for st in range(8, 16): v[2][o + st] = (root + 24 + scale[(st - 8) % 7], BLIP)
             else:
-                m = themes[sec][half]; lead = SOLO if sec == "C" else LEAD
+                m = themes[sec][half]; lead = SOLO if sec in "CE" else BLIP + 1 if sec == "D" else LEAD
                 for st, t in m: v[2][o + st] = (root + 24 + scale[t] + (0 if sec != "B" or st < 8 else 12), lead)
                 for st, t in m:                                                    # echoes three rows behind, where there is room
                     e = st + 3
-                    if sec == "B" and e < 16 and v[2][o + e] == (0, 0): v[2][o + e] = (root + 36 + scale[t], BLIP)
+                    if sec in "BD" and e < 16 and v[2][o + e] == (0, 0): v[2][o + e] = (root + 36 + scale[t], BLIP)
         pos.append([add(v[0]), add(v[1]), add(v[2])])
     return patterns, pos
 
@@ -124,6 +126,8 @@ S = [                                                                           
     T(172, "TINTENFASS", (6, 6), 19, [(0, m), (1, M), (0, m), (-2, M)], wave=0x21, fcut=0xC0, fsp=-7, res=13, glide=6),
     T(173, "DREHBILD", (4, 5), 26, [(0, m), (-4, M), (3, M), (-5, M)], stab="xhxhxhoh" "xhxhxhox", bass="..o..o.o..5..o5o"),
 ]
+# 174: the cracktro. Seven acts of 32 and 16 bars: 96 bars in all, the last one a tone higher.
+S.append(T(174, "MAXIMUM", (5, 5), 22, [(0, m), (-4, M), (3, M), (-2, M)], form="iiii" "AAAAAAAA" "BBBBBBBB" "kkkk" "CCCCCCCC" "DDDDDDDD" "EEEEEEEE", res=11, glide=14, vib=18))
 def bpm(s): return 1502.0 / sum(s["speed"])                                        # PAL frames are 50.12 a second, four rows a beat
 
 if __name__ == "__main__":

@@ -91,7 +91,7 @@ fragment float4 fs_sf_board(VOut in [[stage_in]], constant U& u [[buffer(0)]], T
     float2 t = float2((q.x + 0.2) / 0.024, (0.07 - q.y) / 0.024); int c = int(floor(t.x / 6.0));
     if (c >= 0 && c < 3) col = mix(col, PAPER * (0.8 + 1.6 * b.k), sfGlyph(NAME[c], int(floor(gmod(t.x, 6.0))), int(floor(t.y))) * 0.95);
     col = mix(col, RED * (0.4 + 3.0 * b.s), sfAA(length(q - float2(0.27, -0.2)) - 0.035, px));
-    if (p.x > 1.31) { float level = k.head(u.st).z; float y = k.wave(0, u.st, p.x) * 0.1 + k.wave(2, u.st, p.x * 1.3) * 0.1; col = mix(col, PAPER * 1.8, sfAA(abs(p.y - y * (0.5 + 3.0 * level)) - 0.012, px)); }
+    if (p.x > 1.31) { float loud = k.head(u.st).z; float y = k.wave(0, u.st, p.x) * 0.1 + k.wave(2, u.st, p.x * 1.3) * 0.1; col = mix(col, PAPER * 1.8, sfAA(abs(p.y - y * (0.5 + 3.0 * loud)) - 0.012, px)); }
     return epOut(col);
 }
 

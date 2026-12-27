@@ -41,7 +41,7 @@ cat > "$stage/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>heptalux</string>
 <key>CFBundleIdentifier</key><string>no.djayuffe.heptalux</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>13.2</string>
+<key>CFBundleShortVersionString</key><string>14.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>

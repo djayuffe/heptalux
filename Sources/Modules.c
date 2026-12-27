@@ -68,6 +68,7 @@ static const char *const kFiles[MOD_TRACKS] = {
     [53] = "171-dominotag.sid",
     [54] = "172-tintenfass.sid",
     [55] = "173-drehbild.sid",
+    [56] = "174-maximum.sid",
 };
 static Track TK[MOD_TRACKS];
 static char dir[1024] = "Modules", ext[1024];

@@ -1,5 +1,10 @@
 # Changelog
 
+## 14.0.0
+- Scene 174, Maximum: a cracktro in seven acts (`Shaders/PH_Maximum.metal`); run it alone with `--cracktro`
+- Three layers a frame: ground, 262 144 particles computed on the GPU that re-form between acts, and glenz vectors, scopes, logo and scroller in front
+- Its own 2½-minute three-voice SID tune with a sync lead and a key change for the last act (`Modules/174-maximum.sid`)
+
 ## 13.2.0
 - Ten new scenes, 164-173: Kupferbalken, Laufschrift, Platine, Spielwalze, Fallblatt, Hoehenzug, Fadenspiel, Dominotag, Tintenfass, Drehbild (`Shaders/PG_Sid.metal`)
 - Their music is ten three-voice SID cracktro tunes, real PSID files with their own 6502 player (`tools/sidplayer.asm`, `tools/make-sid-songs.py`)

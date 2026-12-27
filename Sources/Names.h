@@ -125,4 +125,5 @@ static const char *const kNames[HX_SCENES] = {
     [170] = "DOMINOTAG",
     [171] = "TINTENFASS",
     [172] = "DREHBILD",
+    [173] = "MAXIMUM",
 };
