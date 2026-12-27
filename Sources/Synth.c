@@ -557,6 +557,11 @@ static HX_TUNE_CONST Tune T[HX_SCENES] = {
  L_PULSE,64,{16,H,19,H,24,H,19,H, 23,H,H,19,H,H,14,H, 21,H,19,H,16,H,12,H, 17,H,H,16,H,H,14,H,
              16,H,19,H,24,H,26,H, 28,H,H,26,H,H,23,H, 24,H,21,H,16,H,21,H, 21,H,17,H,24,H,23,21}, .15f,
  .10f,.08f,.75f,.45f,.8f,.3f, {0,2,1,2,8,0,0,4}},
+[133] = {128,4,32,0,1},
+[134] = {112,4,32,0,1},
+[135] = {150,4,32,0,1},
+[136] = {100,4,32,0,1},
+[137] = {136,4,32,0,1},
 };
 /* loudness trims, measured */
 /* the AHX scenes have no row in the per-scene timbre tables */
@@ -647,6 +652,11 @@ static const float kTrim[HX_SCENES] = {
     [130] = 0.90f,
     [131] = 0.95f,
     [132] = 0.84f,
+    [133] = 0.92f,
+    [134] = 0.95f,
+    [135] = 0.90f,
+    [136] = 0.95f,
+    [137] = 0.90f,
 };
 
 static double SR = 48000.0;
@@ -654,7 +664,7 @@ static _Atomic int64_t g_pos = 0, g_seek = -1;
 static _Atomic int g_paused = 0;
 static _Atomic float g_gain = 0.85f;
 
-const unsigned char hx_show[HX_SHOW] = {1, 3, 4, 6, 8, 10, 11, 13, 14, 17, 18, 21, 23, 24, 27, 28, 29, 30, 31, 33, 39, 40, 42, 44, 45, 46, 48, 50, 51, 52, 53, 54, 55, 56, 57, 61, 62, 63, 65, 68, 69, 70, 72, 73, 75, 77, 79, 80, 82, 85, 86, 87, 89, 91, 92, 93, 94, 95, 96, 100, 101, 104, 105, 106, 107, 108, 109, 111, 112, 114, 116, 117, 118, 119, 120, 121, 123, 124, 126, 127, 128, 129, 130, 131, 132};
+const unsigned char hx_show[HX_SHOW] = {1, 3, 4, 6, 8, 10, 11, 13, 14, 17, 18, 21, 23, 24, 27, 28, 29, 30, 31, 33, 39, 40, 42, 44, 45, 46, 48, 50, 51, 52, 53, 54, 55, 56, 57, 61, 62, 63, 65, 68, 69, 70, 72, 73, 75, 77, 79, 80, 82, 85, 86, 87, 89, 91, 92, 93, 94, 95, 96, 100, 101, 104, 105, 106, 107, 108, 109, 111, 112, 114, 116, 117, 118, 119, 120, 121, 123, 124, 133, 134, 135, 136, 137, 126, 127, 128, 129, 130, 131, 132};
 int hx_slot(int id) { for (int i = 0; i < HX_SHOW; i++) if (hx_show[i] == id) return i; return -1; }
 int hx_number(int slot) { return hx_show[slot] + 1; }
 int hx_find(int number) { for (int i = 0; i < HX_SHOW; i++) if (hx_number(i) == number) return i; return -1; }
@@ -683,7 +693,7 @@ static int in_break(const Tune *s, double beat) { return beat >= s->bars * s->be
 /* The same pattern changes drive audio, history and picture. Evaluate the
    bar of each candidate hit, including when its decay crosses a bar line. */
 static uint32_t phrase_mask(const Tune *s, uint32_t mask, int part, int bar) {
-    if (s < T + HX_STUDIES || s == T + HX_SCENES - 1) return mask;
+    if (s < T + HX_STUDIES || s == T + HX_LAST) return mask;
     if (part == KICK && s == T + HX_STUDIES) {
         const uint32_t gaps[] = {S2(0,12), S2(4,16), S2(0,8)|S1(16), S2(4,12)};
         return gaps[(bar / 4) & 3];
@@ -745,7 +755,7 @@ static void sync_at(int k, double in, HXSync *o) {
         o->lead = (float)exp(-mod_since(m, in, MI_LEAD, MI_LEAD2, &note) * 3.0);
         o->note = (float)fmin(fmax((note - 24) / 24.0, 0.0), 1.0);
     }
-    const Track *tr = k >= HX_TRACKS && k < HX_TRACKS + MOD_TRACKS ? mod_track(k - HX_TRACKS) : 0;
+    const Track *tr = HX_IS_TRACK(k) ? mod_track(k - HX_TRACKS) : 0;
     if (tr) {                                                 /* any tracker file: beats are rows / 4, whatever its tempo does */
         int note = 0;
         b = tr_rows(tr, in) / 4.0; o->beat = (float)b;
@@ -869,7 +879,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
         int k = hx_show[slot];
         double in = now - start;
         const Tune *s = &T[k];
-        if ((k >= HX_CHIP && k < HX_COLOSSAL) || (k >= HX_TRACKS && k < HX_TRACKS + MOD_TRACKS)) {   /* four voices of AHX and nothing else: no reverb, no echo */
+        if ((k >= HX_CHIP && k < HX_COLOSSAL) || HX_IS_TRACK(k)) {   /* four voices of AHX and nothing else: no reverb, no echo */
             if (S.chip != k) {
                 S.chip = k;
                 memset(S.eL, 0, sizeof S.eL); memset(S.eR, 0, sizeof S.eR); memset(S.cb, 0, sizeof S.cb); memset(S.ap, 0, sizeof S.ap);
@@ -919,7 +929,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
                                                                   370, 440, 294, 784, 659, 494, 880, 523, 165, 587,
         293, 207, 932, 622, 196, 740, 554, 330, 494, 698,
         1108, 932, 220, 698, 330, 98, 147, 880, 1245, 1480};
-            double f = k >= HX_STUDIES && k < HX_SCENES-1 ? strike[STUDY(k)] :
+            double f = k >= HX_STUDIES && k < HX_LAST ? strike[STUDY(k)] :
                        k == 1 || k == 14 ? 411.0 : k == 7 ? 830.0 : 620.0;
             float v = (float)(sin(TAU * f * q) * sin(TAU * f * 1.483 * q + 1.0) * exp(-q * (k == 1 || k == 14 ? 16.0 : 38.0))) * 0.42f * s->drumLv[PERC];
             drums += v; verb += v * 0.6f;
@@ -1000,7 +1010,7 @@ void hx_render(int frames, float *Lo, float *Ro) {
                         for (int i = 0; i < 5; i++) { double g = f * (1.0 + 0.0045 * (i - 2)); v += saw(adv(&S.lead[i], g), g); }
                         v *= 0.42 * exp(-sec * 1.6);
                 }
-                if (k >= HX_STUDIES && k < HX_SCENES - 1) {
+                if (k >= HX_STUDIES && k < HX_LAST) {
                     // Each study has a distinct overtone and stereo answer.
                     // In the middle phrase it steps out from behind the melody.
                     static const float ratios[HX_CHIP-HX_STUDIES+HX_TRACKS-HX_COLOSSAL] = {2.76f, 2, 1.5f, 3, 4, 2.01f, 1.498f, 3.01f, 2.41f, 2.5f,

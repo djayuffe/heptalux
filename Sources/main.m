@@ -23,7 +23,7 @@ _Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 
 enum { kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6, kSilk = 1 << 20, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288,
        kJacobi = 16, SC_MYCO = 3, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21, kFlakes = 9000,
-       kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_LAST = HX_SCENES-1, HX_AIRDROP = 131, SC_REEF = 6, SC_KNOT = 23, SC_QUANTUM = 24,
+       kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_LAST = HX_LAST, HX_AIRDROP = 131, SC_REEF = 6, SC_KNOT = 23, SC_QUANTUM = 24,
        kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, SC_FERRO = 1, SC_TUNNEL = 11, SC_NORD = 10, SC_SOLAR = 14, kOrb = 512,
        kLandW = 1024, kLandH = 768, kLandSteps = 1500, kSmokeW = 96, kSmokeH = 40, kSmokeD = 88, SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29,
        SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 96, kDyeW = 1920, kDyeH = 1080, SC_STORM2 = 33, kSun = 96, kSunCells = 1024,
@@ -89,6 +89,10 @@ static void die(NSString *s) {
     id<MTLTexture> _adColor, _adDepth;
     id<MTLComputePipelineState> _adPrepare;
     id<MTLBuffer> _adMen, _adCam;
+    // the Lifts family, 134-138
+    id<MTLRenderPipelineState> _mfSky[5], _mfBlock, _mfSkin;
+    id<MTLComputePipelineState> _mfPrepare;
+    id<MTLBuffer> _mfFrame;
     id<MTLTexture> _prev;   // the last frame of the scene before: the next one is rolled on over it
     int _prevScene;
     double _lastT;
@@ -117,7 +121,7 @@ static void die(NSString *s) {
         if (!_chip[i][0] || !_chip[i][1] || !_chip[i][2]) die(@"cannot allocate module buffers");
     }
     for (int i = 0; i < MOD_TRACKS; i++) {
-        if (hx_slot(HX_TRACKS + i) < 0) continue;
+        if (hx_slot(HX_TRACKS + i) < 0 || HX_TRACKS + i == HX_LAST) continue;
         const Track *t = mod_track(i);
         if (!t) die(mod_is_external(i) ? @"that module could not be played: not a tracker file, or damaged" : @"a tracker module could not be loaded from the Modules folder");
         if (mod_is_external(i)) fprintf(stderr, "%s \"%s\": %d voices, %d notes, %.0f s\n", t->format, t->title, t->voices, t->events, t->seconds);
@@ -369,6 +373,11 @@ static void die(NSString *s) {
         [130] = @"fs_array",
         [131] = @"fs_airdrop",
         [132] = @"fs_last",
+        [133] = @"fs_mf_bloom",
+        [134] = @"fs_mf_pater",
+        [135] = @"fs_mf_deep",
+        [136] = @"fs_mf_weight",
+        [137] = @"fs_mf_melt",
     };
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = fs[i] ? [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err] : nil;
@@ -438,6 +447,7 @@ static void die(NSString *s) {
         @"ink_project",
         @"ink_dye",
         @"ad_prepare",
+        @"mf_prepare",
     ]) { id<MTLComputePipelineState> p = [self kernel:lib name:n error:&err]; if (p) k[n] = p; }
     NSMutableDictionary<NSString *, id<MTLRenderPipelineState>> *d = [NSMutableDictionary dictionary];      // points, lines and ribbons: vertex and fragment function
     for (NSArray<NSString *> *n in @[
@@ -476,6 +486,14 @@ static void die(NSString *s) {
     NSString *const adv[6] = {@"vs_ad_silk", @"vs_ad_man", @"vs_ad_lines", @"vs_ad_plane", @"vs_ad_tree", @"vs_ad_house"};
     for (int i = 0; i < 6; i++) adMesh[i] = [self solid:lib vs:adv[i] fs:@"fs_ad_mesh" error:&err];
     if (err) return err;
+    NSString *const mfs[5] = {@"fs_mf_bloom", @"fs_mf_pater", @"fs_mf_deep", @"fs_mf_weight", @"fs_mf_melt"};
+    id<MTLRenderPipelineState> mfSky[5];
+    for (int i = 0; i < 5; i++) mfSky[i] = [self solid:lib vs:@"vs_full" fs:mfs[i] error:&err];
+    id<MTLRenderPipelineState> mfBlock = [self solid:lib vs:@"vs_mf_block" fs:@"fs_mf_mesh" error:&err], mfSkin = [self solid:lib vs:@"vs_mf_skin" fs:@"fs_mf_mesh" error:&err];
+    if (err) return err;
+    for (int i = 0; i < 5; i++) _mfSky[i] = mfSky[i];
+    _mfBlock = mfBlock; _mfSkin = mfSkin;
+    _mfFrame = [_device newBufferWithLength:512 options:MTLResourceStorageModePrivate];
     _adSky = adSky;
     _adMen = [_device newBufferWithLength:(230 + 44) * 128 options:MTLResourceStorageModePrivate];
     _adCam = [_device newBufferWithLength:128 options:MTLResourceStorageModePrivate];
@@ -550,6 +568,7 @@ static void die(NSString *s) {
     _ink[3] = k[@"ink_project"];
     _ink[4] = k[@"ink_dye"];
     _adPrepare = k[@"ad_prepare"];
+    _mfPrepare = k[@"mf_prepare"];
     _storm = d[@"vs_storm"];
     _snow = d[@"vs_snow"];
     _ribbon = d[@"vs_beam"];
@@ -1030,7 +1049,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
 }
 
 // Multisampled colour and depth live only in tile memory: nothing but the resolved picture is written out.
-- (void)airdrop:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
+- (MTLRenderPassDescriptor *)meshTargets {
     if (!_adColor || _adColor.width != _hdr.width || _adColor.height != _hdr.height) {
         MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float width:_hdr.width height:_hdr.height mipmapped:NO];
         d.textureType = MTLTextureType2DMultisample; d.sampleCount = 4; d.usage = MTLTextureUsageRenderTarget;
@@ -1039,13 +1058,6 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         d.pixelFormat = MTLPixelFormatDepth32Float;
         _adDepth = [_device newTextureWithDescriptor:d];
     }
-    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
-    [e setBytes:&u length:sizeof u atIndex:0];
-    for (int i = 0; i < 3; i++) [e setBuffer:_track[HX_AIRDROP - HX_TRACKS][i] offset:0 atIndex:5 + i];
-    [e setBuffer:_adMen offset:0 atIndex:1];
-    [e setBuffer:_adCam offset:0 atIndex:2];
-    dispatchGrid(e, _adPrepare, 230 + 44 + 1, 1);
-    [e endEncoding];
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = _adColor;
     rp.colorAttachments[0].resolveTexture = _hdr;
@@ -1055,6 +1067,45 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     rp.depthAttachment.loadAction = MTLLoadActionClear;
     rp.depthAttachment.clearDepth = 1.0;
     rp.depthAttachment.storeAction = MTLStoreActionDontCare;
+    return rp;
+}
+
+// 134-138: one compute pass for camera and lifts, then four thousand morphing blocks and, for Melt, one great skin.
+- (void)lifts:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u scene:(int)scene {
+    int var = scene - HX_MORPH;
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBytes:&u length:sizeof u atIndex:0];
+    for (int i = 0; i < 3; i++) [e setBuffer:_track[scene - HX_TRACKS][i] offset:0 atIndex:5 + i];
+    [e setBuffer:_mfFrame offset:0 atIndex:1];
+    dispatchGrid(e, _mfPrepare, 1, 1);
+    [e endEncoding];
+    id<MTLRenderCommandEncoder> r = [cb renderCommandEncoderWithDescriptor:[self meshTargets]];
+    [r setVertexBytes:&u length:sizeof u atIndex:0];
+    [r setFragmentBytes:&u length:sizeof u atIndex:0];
+    [r setVertexBuffer:_mfFrame offset:0 atIndex:10];
+    [r setFragmentBuffer:_mfFrame offset:0 atIndex:10];
+    [r setRenderPipelineState:_mfSky[var]];
+    [r setDepthStencilState:_adBack];
+    [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [r setDepthStencilState:_adZ];
+    [r setRenderPipelineState:_mfBlock];
+    [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6 * 9 * 6 instanceCount:var == 4 ? 1024 : 4096];
+    if (var == 4) {
+        [r setRenderPipelineState:_mfSkin];
+        [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:256 * 192 * 6];
+    }
+    [r endEncoding];
+}
+
+- (void)airdrop:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBytes:&u length:sizeof u atIndex:0];
+    for (int i = 0; i < 3; i++) [e setBuffer:_track[HX_AIRDROP - HX_TRACKS][i] offset:0 atIndex:5 + i];
+    [e setBuffer:_adMen offset:0 atIndex:1];
+    [e setBuffer:_adCam offset:0 atIndex:2];
+    dispatchGrid(e, _adPrepare, 230 + 44 + 1, 1);
+    [e endEncoding];
+    MTLRenderPassDescriptor *rp = [self meshTargets];
     id<MTLRenderCommandEncoder> r = [cb renderCommandEncoderWithDescriptor:rp];
     [r setVertexBytes:&u length:sizeof u atIndex:0];
     [r setFragmentBytes:&u length:sizeof u atIndex:0];
@@ -1163,6 +1214,8 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
 
     if (scene == HX_AIRDROP) {
         [self airdrop:cb uniforms:u];
+    } else if (scene >= HX_MORPH) {
+        [self lifts:cb uniforms:u scene:scene];
     } else {
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = _hdr;
@@ -1192,7 +1245,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [r setFragmentTexture:tex atIndex:0];
     [r setFragmentTexture:more atIndex:1];
     if (scene >= HX_CHIP && scene < HX_COLOSSAL) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_chip[scene - HX_CHIP][i] offset:0 atIndex:5 + i];
-    if (scene >= HX_TRACKS && scene < HX_TRACKS + MOD_TRACKS) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_track[scene - HX_TRACKS][i] offset:0 atIndex:5 + i];
+    if (HX_IS_TRACK(scene)) for (int i = 0; i < 3; i++) [r setFragmentBuffer:_track[scene - HX_TRACKS][i] offset:0 atIndex:5 + i];
     if (scene == SC_WAY) [r setFragmentBuffer:_sunA[_sunA0] offset:0 atIndex:5];
     if (scene == SC_TAILS) [r setVertexBuffer:_agentBuf offset:0 atIndex:6];
     if (scene == SC_CONCRETE) {
@@ -1689,6 +1742,8 @@ static void selftest(Renderer *r, NSString *dir, int only) {
         for (int i = 0; i < 10; i++) if (e.keyCode == studies[i]) go = (e.modifierFlags & both) == both ? (i < HX_COLOSSAL - HX_CHIP ? HX_CHIP + i : go) : (e.modifierFlags & NSEventModifierFlagControl ? HX_EPIC : e.modifierFlags & NSEventModifierFlagShift ? HX_HOUSE : HX_STUDIES) + i;
     } else if (e.modifierFlags & NSEventModifierFlagShift)
         for (int i = 0; i < 9; i++) if (e.keyCode == row[i]) go = 15 + i;
+    const NSEventModifierFlags all3 = NSEventModifierFlagOption | NSEventModifierFlagControl | NSEventModifierFlagShift;
+    for (int i = 5; i < 10; i++) if (e.keyCode == fkeys[i] && (e.modifierFlags & all3) == all3) go = HX_MORPH + i - 5;
     if (go >= 0) { if (hx_slot(go) >= 0) [self seek:hx_scene_start(hx_slot(go))]; }
     else if (c == ' ') { _halt = !_halt; hx_set_paused(_halt); }
     else if (c == 'f') [self.window toggleFullScreen:nil];
@@ -1746,9 +1801,9 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-133] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-138] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
-                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 picks the picture\n"
+                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 or 134-138 picks the picture\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"

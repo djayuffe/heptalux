@@ -28,6 +28,11 @@ static const char *const kFiles[MOD_TRACKS] = {
     [12] = "130-signal-flags.ahx",
     [13] = "131-array.ahx",
     [14] = "132-airdrop.ahx",
+    [16] = "134-shaft-bloom.xm",           /* 15 is Last Raster, which has no module */
+    [17] = "135-paternoster.xm",
+    [18] = "136-deep-shaft.xm",
+    [19] = "137-counterweight.xm",
+    [20] = "138-melt.xm",
 };
 static Track TK[MOD_TRACKS];
 static char dir[1024] = "Modules", ext[1024];
@@ -40,7 +45,7 @@ int mod_is_external(int i) { return i == extSlot && i >= 0; }
 const Track *mod_track(int i) { return i >= 0 && i < MOD_TRACKS && TK[i].pcm ? &TK[i] : 0; }
 static int hively(int i) { return i < 2 || i > 9 || i == extSlot; }                    /* that replayer is not made for threads */
 static void one(int i) {
-    if (hx_slot(HX_TRACKS + i) < 0) return;
+    if (hx_slot(HX_TRACKS + i) < 0 || (!kFiles[i] && i != extSlot)) return;
     char p[2100]; snprintf(p, sizeof p, "%s/%s", dir, kFiles[i]);
     if (i == extSlot) tr_file(ext, 0, &TK[i]); else tr_file(p, 1, &TK[i]);
 }

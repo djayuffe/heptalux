@@ -1,5 +1,12 @@
 # Changelog
 
+## 12.2.0
+- Lifts, cloned five times, 134-138: Shaft Bloom, Paternoster, Deep Shaft, Counterweight, Melt. Every voice is still a lift and every note a floor; the block at that floor turns red and steps out of line
+- Real geometry with depth and four samples a pixel: 4096 bevelled blocks, and in Melt a skin of 98 000 triangles. Every eight beats they morph to the next of four shapes, each block on its own way, through a turbulent middle. Three cuts per scene
+- Five new ten-channel XM modules, 100-150 BPM, written by `tools/make-lift-modules.py`
+- They follow Lifts in the show. Keys Option+Control+Shift+F6 to F10
+- MP3s and scores for the new scenes
+
 ## 12.1.0
 - Airdrop rebuilt as real geometry with a depth buffer and four samples a pixel: canopies of sixteen billowing gores with lines and risers, men of fifteen pieces, four-engined transports with turning screws, hedgerow trees, farms, and shadows cast from those same meshes. Each man leaves a plane's door, falls, fills his canopy on his note, lands and lets the silk fold beside him. One compute pass a frame places the men and the camera. Four cuts, one of them close beside a jumper
 - Scene cuts are sewn: the new scene is rolled on over the last frame of the old one behind a ragged edge with a black ink line, 0.75 s, the other way every second cut. The CRT collapse, blue flash and colour fringe are gone

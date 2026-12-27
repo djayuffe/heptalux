@@ -176,7 +176,7 @@ int main(int argc, char **argv) {
     int a = argc > 3 ? atoi(argv[2]) : 1, b = argc > 3 ? atoi(argv[3]) : HX_SCENES; SR = 48000;
     for (int slot = 0; slot < HX_SHOW; slot++) {
         int i = hx_show[slot], number = hx_number(slot); if (number < a || number > b) continue;
-        int c = 0; for (const char *s = kNames[i]; *s; s++) slug[c++] = *s == ' ' ? '-' : (char)tolower((unsigned char)*s); slug[c] = 0; snprintf(title, sizeof title, "%s", kNames[i]); int own = (i >= HX_CHIP && i < HX_COLOSSAL) || (i >= HX_TRACKS && i < HX_TRACKS + MOD_TRACKS);
+        int c = 0; for (const char *s = kNames[i]; *s; s++) slug[c++] = *s == ' ' ? '-' : (char)tolower((unsigned char)*s); slug[c] = 0; snprintf(title, sizeof title, "%s", kNames[i]); int own = (i >= HX_CHIP && i < HX_COLOSSAL) || HX_IS_TRACK(i);
         snprintf(p, sizeof p, "%s/MIDI/%02d-%s.mid", argv[1], number, slug);
         if (own) { if (i < HX_COLOSSAL) snprintf(src, sizeof src, "Modules/%02d-%s.ahx", number, slug); else snprintf(src, sizeof src, "Modules/%s", mod_file(i - HX_TRACKS)); if (!midi_file(src, i, p, title)) { fprintf(stderr, "failed: %s\n", p); return 1; } continue; }
         if (!midi_synth(i, p, title)) { fprintf(stderr, "failed: %s\n", p); return 1; }

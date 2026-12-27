@@ -1,6 +1,6 @@
 # HEPTALUX
 
-85 beat-synced Metal effects, 68 synth scores and seventeen modules in nine original tracker formats. The 52-minute, 30-second show loops. All music and graphics are generated live.
+90 beat-synced Metal effects, 68 synth scores and twenty-two modules in nine original tracker formats. The 57-minute, 43-second show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
@@ -119,6 +119,11 @@ The show contains flashing imagery and rapidly changing scenes.
 | 122 | [Container Port](Soundtrack/122-container-port.mp3) | Every note played is a container, one crane to a voice | StarTrekker FLT8, 116 BPM |
 | 124 | [Strip Chart](Soundtrack/124-strip-chart.mp3) | Eight pens draw the real waveforms on paper that runs to the horizon | Scream Tracker 3 S3M, 136 BPM |
 | 125 | [Lifts](Soundtrack/125-lifts.mp3) | A building cut open; a voice is a lift and a note is a floor | FastTracker 2 XM, ten voices, 122 BPM |
+| 134 | [Shaft Bloom](Soundtrack/134-shaft-bloom.mp3) | Lifts gone 3D: four thousand floors that go tower, shell, ring, double helix | FastTracker 2 XM, ten voices, 128 BPM |
+| 135 | [Paternoster](Soundtrack/135-paternoster.mp3) | Cabins that never stop: loops, trefoils, knotted ribbons, a gyroscope | FastTracker 2 XM, ten voices, 112 BPM |
+| 136 | [Deep Shaft](Soundtrack/136-deep-shaft.mp3) | Down the shaft: square, round, star and three-cornered, twisting | FastTracker 2 XM, ten voices, 150 BPM |
+| 137 | [Counterweight](Soundtrack/137-counterweight.mp3) | Four thousand weights: a sea, a lattice, a whirl, a sphere with waves | FastTracker 2 XM, ten voices, 100 BPM |
+| 138 | [Melt](Soundtrack/138-melt.mp3) | One great skin, tower, knot, drop and shell, with its blocks in orbit | FastTracker 2 XM, ten voices, 136 BPM |
 | 127 | [Typewriter](Soundtrack/127-typewriter.mp3) | Every note types one letter, the tune in red | Scream Tracker 2 STM, 150 BPM |
 | 128 | [Long Play](Soundtrack/128-long-play.mp3) | The whole module cut into one record; the needle is now, and the groove wall is the wave | AHX, 125 BPM, shuffled, A minor |
 | 129 | [Organ](Soundtrack/129-organ.mp3) | Forty-eight pipes; the one that speaks opens a red mouth and lets go of its breath | AHX, 107 BPM, D minor, a toccata |
@@ -134,11 +139,11 @@ contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's w
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Scores
-[Scores/](Scores/) has the music as files: MIDI for all 85 scenes, XM modules with sampled instruments for the 68 the synth plays, and the 17
+[Scores/](Scores/) has the music as files: MIDI for all 90 scenes, XM modules with sampled instruments for the 68 the synth plays, and the 22
 original modules. `tools/export-scores.sh` writes them from the tables the show plays from.
 
 ## Tracker formats
-Scenes 118-122, 124, 125 and 127-132 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py` and `tools/make-chipsongs.py` write them: the songs and
+Scenes 118-122, 124, 125, 127-132 and 134-138 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py`, `tools/make-chipsongs.py` and `tools/make-lift-modules.py` write them: the songs and
 every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.
 
 | Format | Files |
@@ -158,7 +163,7 @@ formats with a replayer of their own, MIDI macros in IT, and stereo samples.
 ## Keys
 A key whose scene has moved out does nothing.
 
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132, and Option+Control+Shift+F6 through F10 select 134–138. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
@@ -166,7 +171,7 @@ F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload s
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
     ./tools/export.sh                    # regenerate the MP3s in Soundtrack/
-    ./tools/export.sh build/album 1 133  # all scenes, one file each
+    ./tools/export.sh build/album 1 138  # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.

@@ -85,4 +85,9 @@ static const char *const kNames[HX_SCENES] = {
     [130] = "ARRAY",
     [131] = "AIRDROP",
     [132] = "LAST RASTER",
+    [133] = "SHAFT BLOOM",
+    [134] = "PATERNOSTER",
+    [135] = "DEEP SHAFT",
+    [136] = "COUNTERWEIGHT",
+    [137] = "MELT",
 };

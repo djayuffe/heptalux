@@ -87,7 +87,7 @@ static float3 wideGamut(float3 c) {
 }
 // Ink separation. 0: the colour is physics and stays; 1 red, 2 ochre, 3 blue: warm (for blue: cool) light prints as that
 // one ink and all else as neutral; 4: neutral only; 5: the scene mixes its own inks. Brightness is never changed.
-constant uchar INKS[133] = { 2, 1, 3, 1, 0, 1, 1, 2, 1, 3, 0, 1, 3, 1, 0, 3, 1, 4, 1, 2, 2, 0, 2, 3, 1, 0, 1, 4, 1, 1, 2, 2, 2, 0, 1, 2, 1, 0, 2, 2, 0, 2, 2, 1, 4, 1, 3, 1, 1, 3, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1};
+constant uchar INKS[138] = { 2, 1, 3, 1, 0, 1, 1, 2, 1, 3, 0, 1, 3, 1, 0, 3, 1, 4, 1, 2, 2, 0, 2, 3, 1, 0, 1, 4, 1, 1, 2, 2, 2, 0, 1, 2, 1, 0, 2, 2, 0, 2, 2, 1, 4, 1, 3, 1, 1, 3, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 1, 5, 5, 5, 5, 5};
 static float3 inkPrint(float3 c, int k) {
     float g = dot(c, float3(0.2627, 0.6780, 0.0593)), m = max(max(c.x, max(c.y, c.z)), 1e-5);
     if (k == 0) return mix(float3(g), c, 0.88);
@@ -103,7 +103,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
                         texture2d<float> before [[texture(2)]]) {
     constexpr sampler smp(filter::linear, address::clamp_to_edge);
     float2 uv = in.uv;
-    float dry = u.scene > 50.5 && u.scene < 131.5 ? 1.0 : 0.0;           // scenes 52-132 are printed, not projected: no glow, no lens, no punch
+    float dry = (u.scene > 50.5 && u.scene < 131.5) || u.scene > 132.5 ? 1.0 : 0.0;           // scenes 52-132 are printed, not projected: no glow, no lens, no punch
     uv = 0.5 + (uv - 0.5) * (1.0 - 0.008 * u.kick * (1.0 - dry));
     float2 c = uv - 0.5;
     float r2 = dot(c, c);
@@ -129,7 +129,7 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
     float3 bl = bloom.sample(smp, uv).xyz;
     col += bl * mix(0.085 + 0.02 * u.kick, 0.018, dry);
     col *= 1.0 - mix(0.55, 0.30, dry) * r2;
-    col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(u.scene + 0.5), 0, 132)]));
+    col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(u.scene + 0.5), 0, 137)]));
     float grey = dot(col, float3(0.2627, 0.6780, 0.0593));
     col *= pow(max(grey, 1e-4) / 0.20, mix(0.12, 0.22, dry));                // a harder paper: real blacks, real whites
     // Scene cuts: the new sheet is rolled on over the last frame of the old one. A ragged edge with one black line of ink
@@ -140,10 +140,10 @@ fragment float4 fs_post(VOut in [[stage_in]], constant U& u [[buffer(0)]], const
         float along = (cut.y > 0.5 ? 1.0 - in.uv.x : in.uv.x) * 0.86 + in.uv.y * 0.14;
         float at = along + 0.11 * (vnoise2(in.uv * float2(7.0, 19.0)) - 0.5) + 0.035 * (vnoise2(in.uv * float2(90.0, 160.0)) - 0.5);
         if (at > run) {                                                     // not rolled yet: the old print
-            float pdry = cut.x > 50.5 && cut.x < 131.5 ? 1.0 : 0.0;
+            float pdry = (cut.x > 50.5 && cut.x < 131.5) || cut.x > 132.5 ? 1.0 : 0.0;
             float2 q = in.uv - 0.5;
             col = before.sample(smp, in.uv).xyz * (1.0 - mix(0.55, 0.30, pdry) * dot(q, q));
-            col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(cut.x + 0.5), 0, 132)]));
+            col = inkPrint(max(col, float3(0.0)), int(INKS[clamp(int(cut.x + 0.5), 0, 137)]));
             col *= pow(max(dot(col, float3(0.2627, 0.6780, 0.0593)), 1e-4) / 0.20, mix(0.12, 0.22, pdry));
             col *= 1.0 - 0.30 * smoothstep(0.09, 0.0, at - run);            // the roller's shadow runs ahead of it
         }
