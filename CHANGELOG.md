@@ -1,7 +1,7 @@
 # Changelog
 
 ## 12.1.0
-- Airdrop: each pixel now throws out the jumpers that cannot reach it before doing any of their sums. About twice as fast in the CPU stand-in, same picture
+- Airdrop rebuilt as real geometry with a depth buffer and four samples a pixel: canopies of sixteen billowing gores with lines and risers, men of fifteen pieces, four-engined transports with turning screws, hedgerow trees, farms, and shadows cast from those same meshes. Each man leaves a plane's door, falls, fills his canopy on his note, lands and lets the silk fold beside him. One compute pass a frame places the men and the camera. Four cuts, one of them close beside a jumper
 - Scene cuts are sewn: the new scene is rolled on over the last frame of the old one behind a ragged edge with a black ink line, 0.75 s, the other way every second cut. The CRT collapse, blue flash and colour fringe are gone
 - Module and tracker tunes fade out over the last third of a second, so a cut does not chop a note
 

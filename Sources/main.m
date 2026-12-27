@@ -23,7 +23,7 @@ _Static_assert(sizeof(Uniforms) == 104, "Uniforms must match the shader");
 
 enum { kAgents = 1 << 20, kTrailW = 1280, kTrailH = 720, kBloom = 6, kSilk = 1 << 20, kSkinW = 1024, kSkinH = 384, kReact = 6, kInkW = 512, kInkH = 288,
        kJacobi = 16, SC_MYCO = 3, SC_INK = 8, SC_STORM = 13, SC_PRISM = 4, SC_SNOW = 10, SC_SKIN = 17, SC_LASER = 18, SC_SOAP = 21, kFlakes = 9000,
-       kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_LAST = HX_SCENES-1, SC_REEF = 6, SC_KNOT = 23, SC_QUANTUM = 24,
+       kPhotons = 1 << 20, kPhotonMap = 512, kBeams = 42, kHazeW = 640, kHazeH = 360, SC_LAST = HX_SCENES-1, HX_AIRDROP = 131, SC_REEF = 6, SC_KNOT = 23, SC_QUANTUM = 24,
        kLines = 160, kLineLen = 4096, kQW = 768, kQH = 432, kQSteps = 12, SC_FERRO = 1, SC_TUNNEL = 11, SC_NORD = 10, SC_SOLAR = 14, kOrb = 512,
        kLandW = 1024, kLandH = 768, kLandSteps = 1500, kSmokeW = 96, kSmokeH = 40, kSmokeD = 88, SC_ECHO = 27, SC_TRUTH = 28, SC_CHIMERA = 29,
        SC_MELT = 30, kEchoW = 768, kEchoH = 432, kEchoSteps = 640, kMelt = 96, kDyeW = 1920, kDyeH = 1080, SC_STORM2 = 33, kSun = 96, kSunCells = 1024,
@@ -83,6 +83,12 @@ static void die(NSString *s) {
     unsigned _tick;
     id<MTLBuffer> _text[2], _agentBuf, _depositBuf, _photonBuf, _beamBuf, _lineBuf, _psi[3];
     id<MTLTexture> _hdr, _bd[kBloom], _bu[kBloom - 1], _trail[2];
+    // Airdrop is real geometry: its own pass with depth and four samples a pixel
+    id<MTLRenderPipelineState> _adSky, _adMesh[6];
+    id<MTLDepthStencilState> _adBack, _adZ;
+    id<MTLTexture> _adColor, _adDepth;
+    id<MTLComputePipelineState> _adPrepare;
+    id<MTLBuffer> _adMen, _adCam;
     id<MTLTexture> _prev;   // the last frame of the scene before: the next one is rolled on over it
     int _prevScene;
     double _lastT;
@@ -228,6 +234,23 @@ static void die(NSString *s) {
     NSError *e = nil;
     id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithDescriptor:d error:&e];
     if (!p) *err = [NSString stringWithFormat:@"%@: %@", f, e.localizedDescription];
+    return p;
+}
+
+// Opaque, four samples, with depth: for scenes built of meshes.
+- (id<MTLRenderPipelineState>)solid:(id<MTLLibrary>)lib vs:(NSString *)v fs:(NSString *)f error:(NSString **)err {
+    if (*err) return nil;
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.label = v;
+    d.vertexFunction = [lib newFunctionWithName:v];
+    d.fragmentFunction = [lib newFunctionWithName:f];
+    if (!d.vertexFunction || !d.fragmentFunction) { *err = [NSString stringWithFormat:@"missing %@ or %@", v, f]; return nil; }
+    d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA16Float;
+    d.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+    d.rasterSampleCount = 4;
+    NSError *e = nil;
+    id<MTLRenderPipelineState> p = [_device newRenderPipelineStateWithDescriptor:d error:&e];
+    if (!p) *err = [NSString stringWithFormat:@"%@: %@", v, e.localizedDescription];
     return p;
 }
 
@@ -414,6 +437,7 @@ static void die(NSString *s) {
         @"ink_jacobi",
         @"ink_project",
         @"ink_dye",
+        @"ad_prepare",
     ]) { id<MTLComputePipelineState> p = [self kernel:lib name:n error:&err]; if (p) k[n] = p; }
     NSMutableDictionary<NSString *, id<MTLRenderPipelineState>> *d = [NSMutableDictionary dictionary];      // points, lines and ribbons: vertex and fragment function
     for (NSArray<NSString *> *n in @[
@@ -448,6 +472,18 @@ static void die(NSString *s) {
         tx[k] = [_device newBufferWithBytes:text.bytes length:text.length options:MTLResourceStorageModeShared];
     }
 
+    id<MTLRenderPipelineState> adSky = [self solid:lib vs:@"vs_full" fs:@"fs_airdrop" error:&err], adMesh[6];
+    NSString *const adv[6] = {@"vs_ad_silk", @"vs_ad_man", @"vs_ad_lines", @"vs_ad_plane", @"vs_ad_tree", @"vs_ad_house"};
+    for (int i = 0; i < 6; i++) adMesh[i] = [self solid:lib vs:adv[i] fs:@"fs_ad_mesh" error:&err];
+    if (err) return err;
+    _adSky = adSky;
+    _adMen = [_device newBufferWithLength:(230 + 44) * 128 options:MTLResourceStorageModePrivate];
+    _adCam = [_device newBufferWithLength:128 options:MTLResourceStorageModePrivate];
+    for (int i = 0; i < 6; i++) _adMesh[i] = adMesh[i];
+    MTLDepthStencilDescriptor *ds = [MTLDepthStencilDescriptor new];
+    _adBack = [_device newDepthStencilStateWithDescriptor:ds];              // the sky and the ground: always, and leave no depth
+    ds.depthCompareFunction = MTLCompareFunctionLessEqual; ds.depthWriteEnabled = YES;
+    _adZ = [_device newDepthStencilStateWithDescriptor:ds];
     for (int i = 0; i < HX_SCENES; i++) _scene[i] = sc[i];
     _post = po; _postEDR = pe;
     _agents = k[@"myco_agents"];
@@ -513,6 +549,7 @@ static void die(NSString *s) {
     _ink[2] = k[@"ink_jacobi"];
     _ink[3] = k[@"ink_project"];
     _ink[4] = k[@"ink_dye"];
+    _adPrepare = k[@"ad_prepare"];
     _storm = d[@"vs_storm"];
     _snow = d[@"vs_snow"];
     _ribbon = d[@"vs_beam"];
@@ -992,6 +1029,63 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     [e endEncoding];
 }
 
+// Multisampled colour and depth live only in tile memory: nothing but the resolved picture is written out.
+- (void)airdrop:(id<MTLCommandBuffer>)cb uniforms:(Uniforms)u {
+    if (!_adColor || _adColor.width != _hdr.width || _adColor.height != _hdr.height) {
+        MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float width:_hdr.width height:_hdr.height mipmapped:NO];
+        d.textureType = MTLTextureType2DMultisample; d.sampleCount = 4; d.usage = MTLTextureUsageRenderTarget;
+        d.storageMode = [_device supportsFamily:MTLGPUFamilyApple1] ? MTLStorageModeMemoryless : MTLStorageModePrivate;
+        _adColor = [_device newTextureWithDescriptor:d];
+        d.pixelFormat = MTLPixelFormatDepth32Float;
+        _adDepth = [_device newTextureWithDescriptor:d];
+    }
+    id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+    [e setBytes:&u length:sizeof u atIndex:0];
+    for (int i = 0; i < 3; i++) [e setBuffer:_track[HX_AIRDROP - HX_TRACKS][i] offset:0 atIndex:5 + i];
+    [e setBuffer:_adMen offset:0 atIndex:1];
+    [e setBuffer:_adCam offset:0 atIndex:2];
+    dispatchGrid(e, _adPrepare, 230 + 44 + 1, 1);
+    [e endEncoding];
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+    rp.colorAttachments[0].texture = _adColor;
+    rp.colorAttachments[0].resolveTexture = _hdr;
+    rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+    rp.colorAttachments[0].storeAction = MTLStoreActionMultisampleResolve;
+    rp.depthAttachment.texture = _adDepth;
+    rp.depthAttachment.loadAction = MTLLoadActionClear;
+    rp.depthAttachment.clearDepth = 1.0;
+    rp.depthAttachment.storeAction = MTLStoreActionDontCare;
+    id<MTLRenderCommandEncoder> r = [cb renderCommandEncoderWithDescriptor:rp];
+    [r setVertexBytes:&u length:sizeof u atIndex:0];
+    [r setFragmentBytes:&u length:sizeof u atIndex:0];
+    [r setVertexBuffer:_adMen offset:0 atIndex:9];
+    [r setVertexBuffer:_adCam offset:0 atIndex:10];
+    [r setFragmentBuffer:_adCam offset:0 atIndex:10];
+    for (int i = 0; i < 3; i++) [r setVertexBuffer:_track[HX_AIRDROP - HX_TRACKS][i] offset:0 atIndex:5 + i];
+    [r setRenderPipelineState:_adSky];
+    [r setDepthStencilState:_adBack];
+    [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [r setDepthStencilState:_adZ];
+    // silk, men, lines, aeroplanes, trees, farms: vertices each, instances, instances that throw a shadow
+    const int notes = 230 + 44;                          // AD_BACK + AD_AHEAD
+    const struct { int verts, inst, shade, sverts; } m[6] = {
+        {64 * 8 * 6, notes, notes, 32 * 4 * 6}, {8 * 6 * 6, notes * 15, notes * 15, 8 * 6 * 6}, {18 * 6, notes, 0, 0},
+        {24 * 24 * 6, 5 * 22, 5 * 6, 24 * 24 * 6}, {10 * 8 * 6, 81 * 12 * 3, 81 * 12 * 3, 10 * 8 * 6}, {48, 13 * 4, 13 * 4, 48}};
+    for (int pass = 1; pass >= 0; pass--) {              // shadows first, then the things themselves
+        float shadow = (float)pass;
+        [r setVertexBytes:&shadow length:sizeof shadow atIndex:8];
+        for (int i = 0; i < 6; i++) {
+            int inst = pass ? m[i].shade : m[i].inst;
+            if (!inst) continue;
+            [r setRenderPipelineState:_adMesh[i]];
+            // planes: only hull, wings, tail planes and fin cast, and each plane keeps its own 22 instance numbers
+            if (i == 3 && pass) for (int p = 0; p < 5; p++) [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:m[i].sverts instanceCount:6 baseInstance:p * 22];
+            else [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:pass ? m[i].sverts : m[i].verts instanceCount:inst];
+        }
+    }
+    [r endEncoding];
+}
+
 - (id<MTLCommandBuffer>)encode:(id<MTLCommandBuffer>)cb pass:(MTLRenderPassDescriptor *)pass outW:(int)outW outH:(int)outH
           time:(double)t mouseX:(float)mx mouseY:(float)my simSteps:(int)steps {
     // A cut in the running show keeps the outgoing frame; a seek or a test shot has none to keep.
@@ -1067,6 +1161,9 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
     _lastScene = scene;
     cb = [self lap:cb slot:0];
 
+    if (scene == HX_AIRDROP) {
+        [self airdrop:cb uniforms:u];
+    } else {
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = _hdr;
     rp.colorAttachments[0].loadAction = MTLLoadActionClear;
@@ -1158,6 +1255,7 @@ static void dispatchVolume(id<MTLComputeCommandEncoder> e, id<MTLComputePipeline
         }
     }
     [r endEncoding];
+    }
     cb = [self lap:cb slot:1];
 
     id<MTLComputeCommandEncoder> c = [cb computeCommandEncoder];
