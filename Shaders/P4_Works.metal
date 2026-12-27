@@ -105,12 +105,13 @@ fragment float4 fs_engine(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
     else { ro = float3(16.0 - 0.8 * b, 7.5, -21.0); ta = float3(0.0, 6.0, 0.0); }
     ro += float3(6.0 * u.mouse.x, 3.0 * max(u.mouse.y, -0.2), 0.0); ro.y += 0.035 * sin(u.beat * TAU * 2.0);
     float3 rd = camRay(uv, ro, ta, 0.0, 1.3), l = normalize(float3(-0.45, 0.62, -0.62)), sky = clSky(rd.y, 1.0), col = sky;
-    float t = hzMarch(s, ro, rd, 0.1, 90.0, 80, 0.98);
+    float t0 = 0.1; if (ro.z < -5.2 && rd.z > 0.0) t0 = max((-5.0 - ro.z) / rd.z, 0.1);     // nothing stands on this side of the running boards
+    float t = hzMarch(s, ro, rd, rd.y < 0.0 ? min(t0, max(-ro.y / rd.y - 0.5, 0.1)) : t0, 90.0, 60, 0.98);
     if (t < 0.0 && rd.y < -0.001) t = min(-ro.y / rd.y, 400.0);
     if (t > 0.0) {
         float3 x = ro + rd * t; bool fl = x.y < 0.012 + 0.001 * t; float3 n = fl ? float3(0.0, 1.0, 0.0) : hzNormal(s, x, 0.008);
         float k = clamp(floor(x.x / 6.9 + 0.5), -1.0, 2.0), r = length(float2(x.x - 6.9 * k, x.y - 3.25)), side = abs(x.z);
-        float sh = hzShadow(s, x + n * 0.03, l, 0.06, 12.0, 14, 14.0), ao = hzOcc(s, x, n, 0.5);
+        float sh = hzShadow(s, x + n * 0.03, l, 0.06, 12.0, 9, 14.0), ao = hzOcc(s, x, n, 0.5);
         bool rod = side > 2.99 && side < 3.75 && x.y < 5.2 && x.y > 1.0 && x.x > -14.9, wheel = !rod && r < 3.3 && side > 1.95 && side < 3.0 && x.y < 6.4;
         float metal = rod || (wheel && r > 2.77) ? 1.0 : 0.0;
         float3 base = fl ? float3(0.20, 0.194, 0.18) * (0.8 + 0.5 * hash21(floor(float2(x.x + s.run, x.z) * 7.0))) : rod ? float3(0.46, 0.45, 0.42) : wheel ? (r > 2.77 ? float3(0.34, 0.33, 0.31) : RED) : x.y < 0.4 ? float3(0.12, 0.115, 0.108) : INK * 2.6;

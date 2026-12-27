@@ -124,9 +124,10 @@ fragment float4 fs_viaduct(VOut in [[stage_in]], constant U& u [[buffer(0)]]) {
 // is not, there is nothing to see. When it crosses the eye, that is the downbeat.
 struct SeaScene {
     float t;
-    float h(float2 p) const {
+    float h(float2 p) const { return hn(p, 4); }
+    float hn(float2 p, int oct) const {
         float s = 0.0, a = 1.5, f = 0.13; float2 q = p;
-        for (int i = 0; i < 4; i++) {                                                     // crests are broken along their length, and lean on the swell below them
+        for (int i = 0; i < oct; i++) {                                                   // crests are broken along their length, and lean on the swell below them
             float an = 0.75 * sin(float(i) * 2.3 + 0.6) + 0.45, c = cos(an), n = sin(an), g = vnoise2(q * f * 0.9 + float2(0.21 * t, 7.0 * float(i))), h = vnoise2(q * f * 0.45 - float2(3.0 * float(i), 0.16 * t));
             float w = (q.x * c + q.y * n) * f * 1.9 + 3.4 * g + t * (0.8 + 0.35 * float(i)), v = 1.0 - abs(sin(w));
             s += a * v * (0.35 + 0.65 * v) * (0.25 + 1.2 * h); q = float2(0.92 * q.x + 0.39 * q.y, -0.39 * q.x + 0.92 * q.y) + 0.35 * s; a *= 0.42; f *= 2.15;
@@ -157,9 +158,9 @@ fragment float4 fs_lighthouse(VOut in [[stage_in]], constant U& u [[buffer(0)]])
     float ts = rd.y < 0.02 ? max((ro.y - 1.9) / max(-rd.y, 1e-3), 0.1) : 1e4, te = rd.y < -0.002 ? min((ro.y + 1.0) / -rd.y, 125.0) : 125.0; if (ro.y < 1.9) ts = 0.3;
     if (t > 0.0) te = min(te, t);
     if (ts < te) {                                                                         // the sea alone: steps that lengthen, then a secant
-        float a = ts, da = max(0.0, ro.y + rd.y * a - s.h((ro + rd * a).xz)), gr = pow(te / ts, 1.0 / 16.0);
-        for (int i = 0; i < 16; i++) {
-            float b2 = min(te, a * gr + 0.02), db = ro.y + rd.y * b2 - s.h((ro + rd * b2).xz);
+        float a = ts, da = max(0.0, ro.y + rd.y * a - s.hn((ro + rd * a).xz, 3)), gr = pow(te / ts, 1.0 / 14.0);
+        for (int i = 0; i < 14; i++) {
+            float b2 = min(te, a * gr + 0.02), db = ro.y + rd.y * b2 - s.hn((ro + rd * b2).xz, 3);
             if (db < 0.0) { for (int k = 0; k < 3; k++) { float m = a + (b2 - a) * da / max(da - db, 1e-4), dm = ro.y + rd.y * m - s.h((ro + rd * m).xz); if (dm > 0.0) { a = m; da = dm; } else { b2 = m; db = dm; } } float hit = a + (b2 - a) * da / max(da - db, 1e-4); if (t < 0.0 || hit < t) t = hit; break; }
             a = b2; da = db; if (a >= te) break;
         }
@@ -167,8 +168,8 @@ fragment float4 fs_lighthouse(VOut in [[stage_in]], constant U& u [[buffer(0)]])
     float far = t > 0.0 ? t : 120.0;
     if (t > 0.0) {
         float3 x = ro + rd * t; bool sea = s.tower(x) > 0.03 + 0.002 * t;
-        float e = 0.02 + 0.004 * t; float3 n;
-        if (sea) { float h0 = s.h(x.xz); n = normalize(float3(h0 - s.h(x.xz + float2(e, 0.0)), e, h0 - s.h(x.xz + float2(0.0, e)))); float2 r = x.xz * 1.9; n = normalize(n + 0.10 * exp(-t * 0.03) * float3(vnoise2(r + u.time * 0.6) - 0.5, 0.0, vnoise2(r + 9.0 - u.time * 0.5) - 0.5)); }
+        float e = 0.02 + 0.004 * t, sh0 = 0.0; float3 n;
+        if (sea) { int oc = t > 40.0 ? 3 : 4; float h0 = s.hn(x.xz, oc); sh0 = h0; n = normalize(float3(h0 - s.hn(x.xz + float2(e, 0.0), oc), e, h0 - s.hn(x.xz + float2(0.0, e), oc))); float2 r = x.xz * 1.9; n = normalize(n + 0.10 * exp(-t * 0.03) * float3(vnoise2(r + u.time * 0.6) - 0.5, 0.0, vnoise2(r + 9.0 - u.time * 0.5) - 0.5)); }
         else n = hzNormal(s, x, 0.01);
         float3 L = lamp - x; float d = length(L); L /= d;
         float c = dot(-L, dir), beam = smoothstep(0.978, 0.996, c), spill = 0.030 * smoothstep(-0.2, 1.0, c);
@@ -177,21 +178,21 @@ fragment float4 fs_lighthouse(VOut in [[stage_in]], constant U& u [[buffer(0)]])
         col = base * (light * dif + 0.16 * (0.6 + 0.4 * n.y));
         if (!sea && x.y > 13.0) col += base * 0.5 * exp(-abs(x.y - 15.3));
         if (sea) {
-            float foam = smoothstep(0.60, 1.05, s.h(x.xz) * 0.55 + 0.75 * vnoise2(x.xz * 2.2 + u.time * 0.2)) + smoothstep(1.4, 0.2, s.tower(x)) * vnoise2(x.xz * 4.0 - u.time);
+            float foam = smoothstep(0.60, 1.05, sh0 * 0.55 + 0.75 * vnoise2(x.xz * 2.2 + u.time * 0.2)) + smoothstep(1.4, 0.2, s.tower(x)) * vnoise2(x.xz * 4.0 - u.time);
             float3 r = reflect(rd, n); float sp = pow(max(dot(r, L), 0.0), 40.0);
             col += (float3(0.75, 0.73, 0.68) * clamp(foam, 0.0, 1.0) * (0.25 + 0.75 * dif) + float3(1.6) * sp) * light * 0.55 + float3(0.045) * pow(1.0 - max(dot(n, -rd), 0.0), 4.0) + float3(0.050) * clamp(foam, 0.0, 1.0);
         }
     }
     // the beam in the spray, both ways: stepped where the ray is nearest to its axis
     float3 w = ro - lamp; float a = dot(rd, dir), q = 1.0 - a * a, tn = clamp((a * dot(w, dir) - dot(w, rd)) / max(q, 0.01), 0.0, far), sum = 0.0, sp = 5.5 / max(sqrt(q), 0.18), j = hash21(in.uv * u.res + fract(u.time) * 71.0) - 0.5;
-    for (int i = 0; i < 16; i++) {
-        float f = (float(i) + 0.5 + j) / 8.0 - 1.0, tt = tn + sp * f * abs(f) * 4.0;
+    for (int i = 0; i < 12; i++) {
+        float f = (float(i) + 0.5 + j) / 6.0 - 1.0, tt = tn + sp * f * abs(f) * 4.0;
         if (tt < 0.0 || tt > far) continue;
         float3 x = ro + rd * tt - lamp; float d = length(x), c = dot(x, dir) / max(d, 0.01), r = d * sqrt(max(1.0 - c * c, 0.0)), wd = 0.28 + 0.085 * d;
         float g = exp(-r * r / (wd * wd) * 1.6) / (0.30 + 0.05 * d) * (c > 0.0 ? 1.0 : 0.45) * step(0.6, d);
         sum += g * (0.45 + 0.9 * vnoise(x * 0.35 + float3(0.8 * u.time, 0.0, 0.0))) * abs(f) * sp;
     }
-    col += float3(1.0, 0.975, 0.90) * sum * 0.030;
+    col += float3(1.0, 0.975, 0.90) * sum * 0.040;
     float face = max(dot(normalize(ro - lamp), dir), 0.0), seen = t > 0.0 && t < length(w) - 1.2 ? 0.0 : 1.0, near1 = length(cross(rd, normalize(lamp - ro)));
     if (dot(rd, lamp - ro) > 0.0) col += float3(1.0, 0.97, 0.88) * seen * (0.0010 / (0.00035 + near1 * near1) * (0.25 + 3.0 * pow(face, 60.0)) * 0.5 + 0.9 * pow(face, 400.0) * exp(-near1 * 2.6));
     float3 ship = float3(21.0 - 0.18 * u.beat, 1.1 + 0.5 * sin(u.beat * PI / 8.0 + 2.0), 26.0), so = ship - ro; float sb = dot(so, rd);  // someone out there

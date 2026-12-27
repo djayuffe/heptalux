@@ -50,7 +50,8 @@ static NSString *const kNames[HX_SCENES] = {@"RASTER HORIZON", @"FERRO HEART", @
     @"ARCHIVE", @"ENGINE", @"LAUNCH", @"STAIRWELL", @"MILLS", @"PRESS", @"UMBRELLAS", @"CARD STUNT", @"THUNDER", @"SENTENCE",
     @"ORRERY", @"FAULT LINES", @"PAPER NAUTILUS", @"BLIND PRINT", @"UNDERTOW", @"RELAY", @"CROWN GLASS", @"NIGHT TRAIN", @"SUTURE", @"VANISHING POINT",
     @"QUARRY", @"STARLINGS", @"FIVE FINGERS", @"MIRROR ROOM", @"SPILLWAY", @"COOLING TOWERS", @"SPINE", @"CHAIROPLANE", @"CANTILEVER", @"HOURGLASS",
-    @"MUSIC BOX", @"STONE CHOIR", @"BALLISTICS", @"GRAND ACTION", @"CONTAINER PORT", @"FIREWORKS", @"STRIP CHART", @"LIFTS", @"STILL WATER", @"TYPEWRITER", @"LAST RASTER"};
+    @"MUSIC BOX", @"STONE CHOIR", @"BALLISTICS", @"GRAND ACTION", @"CONTAINER PORT", @"FIREWORKS", @"STRIP CHART", @"LIFTS", @"STILL WATER", @"TYPEWRITER",
+    @"LONG PLAY", @"ORGAN", @"SIGNAL FLAGS", @"ARRAY", @"AIRDROP", @"LAST RASTER"};
 
 // Render quality ladder: first resolution, then samples per pixel. Each sample is a full render at
 // its own sub-pixel offset and its own instant inside the shutter: antialiasing and motion blur in one.
@@ -306,7 +307,8 @@ static void die(NSString *s) {
     @"fs_archive", @"fs_engine", @"fs_launch", @"fs_well", @"fs_mills", @"fs_press", @"fs_umbrellas", @"fs_cards", @"fs_thunder", @"fs_sentence",
     @"fs_orrery", @"fs_fault_lines", @"fs_paper_nautilus", @"fs_blind_print", @"fs_undertow", @"fs_relay", @"fs_crown_glass", @"fs_night_train", @"fs_suture", @"fs_vanishing_point",
     @"fs_quarry", @"fs_starlings", @"fs_fingers", @"fs_mirrors", @"fs_spillway", @"fs_towers", @"fs_spine", @"fs_swings", @"fs_bridge", @"fs_hourglass",
-    @"fs_musicbox", @"fs_choir", @"fs_ballistics", @"fs_piano", @"fs_port", @"fs_fireworks", @"fs_chart", @"fs_lifts", @"fs_cistern", @"fs_typewriter", @"fs_last"};
+    @"fs_musicbox", @"fs_choir", @"fs_ballistics", @"fs_piano", @"fs_port", @"fs_fireworks", @"fs_chart", @"fs_lifts", @"fs_cistern", @"fs_typewriter",
+    @"fs_longplay", @"fs_organ", @"fs_flags", @"fs_array", @"fs_airdrop", @"fs_last"};
     id<MTLRenderPipelineState> sc[HX_SCENES];
     for (int i = 0; i < HX_SCENES; i++) sc[i] = [self pipe:lib vs:@"vs_full" fs:fs[i] format:MTLPixelFormatRGBA16Float add:YES error:&err];
     id<MTLRenderPipelineState> pt = [self pipe:lib vs:@"vs_loom" fs:@"fs_loom" format:MTLPixelFormatRGBA16Float add:YES error:&err];
@@ -1609,7 +1611,7 @@ static void selftest(Renderer *r, NSString *dir, int only) {
     if (c == 'e') go = 40;
     if (c == '[') go = SC_LAST;
     static const unsigned short fkeys[10] = {122,120,99,118,96,97,98,100,101,109};  // F1-F10
-    for (int i = 0; i < 10; i++) if (e.keyCode == fkeys[i]) go = e.modifierFlags & NSEventModifierFlagOption ? (e.modifierFlags & NSEventModifierFlagControl ? HX_TRACKS : e.modifierFlags & NSEventModifierFlagShift ? HX_FORCES : HX_PRINTS) + i : e.modifierFlags & NSEventModifierFlagShift ? HX_WORKS + i : i < 8 ? HX_COLOSSAL + i : go;
+    for (int i = 0; i < 10; i++) if (e.keyCode == fkeys[i]) go = e.modifierFlags & NSEventModifierFlagOption ? (e.modifierFlags & NSEventModifierFlagControl ? (e.modifierFlags & NSEventModifierFlagShift && i < 5 ? HX_TRACKS + 10 : HX_TRACKS) : e.modifierFlags & NSEventModifierFlagShift ? HX_FORCES : HX_PRINTS) + i : e.modifierFlags & NSEventModifierFlagShift ? HX_WORKS + i : i < 8 ? HX_COLOSSAL + i : go;
     if (e.modifierFlags & NSEventModifierFlagOption) {
         static const unsigned short studies[10] = {18,19,20,21,23,22,26,28,25,29};
         NSEventModifierFlags both = NSEventModifierFlagControl | NSEventModifierFlagShift;
@@ -1673,13 +1675,13 @@ int main(int argc, const char **argv) {
             else if ([a isEqualToString:@"--display"]) { displays(); return 0; }
             else if ([a isEqualToString:@"--selftest"] && v) { test = v; i++; }
             else {
-                printf("heptalux [--scene 1-128] [--loop] [--window] [--mute] [--fps 24-240]\n"
+                printf("heptalux [--scene 1-133] [--loop] [--window] [--mute] [--fps 24-240]\n"
                        "         [--resources DIR]    use DIR/Shaders and DIR/scroller.txt\n"
-                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-127 picks the picture\n"
+                       "         [--module FILE]      play THX, AHX, HVL, MOD, STM, S3M, XM or IT; --scene 118-132 picks the picture\n"
                        "         [--device NAME]      play on this output instead of the system default\n"
                        "         [--list-devices]     print output devices, then exit\n"
                        "         [--display]          print refresh rate and HDR headroom of each display, then exit\n"
-                       "         [--test-hdr]  check scenes 42-127 at 1x, 2x, 4x and 8x headroom\n"
+                       "         [--test-hdr]  check scenes 42-132 at 1x, 2x, 4x and 8x headroom\n"
                        "         [--selftest OUTDIR]  render scenes to PNG with GPU timings, then exit\n");
                 return [a isEqualToString:@"--help"] ? 0 : 1;
             }
@@ -1694,7 +1696,7 @@ int main(int argc, const char **argv) {
         Renderer *r = [[Renderer alloc] initWithDevice:gpu resources:res];
         if (hdrTest) {
             if (selected && (scene < HX_STUDIES || scene == SC_LAST))
-                die(@"--test-hdr accepts study scenes 42 through 127");
+                die(@"--test-hdr accepts study scenes 42 through 132");
             for (int i = 0; i < HX_SCENES; ++i) {
                 if (selected ? i != scene : i < HX_STUDIES || i == SC_LAST) continue;
                 for (int peak = 1; peak <= 8; peak *= 2) @autoreleasepool {

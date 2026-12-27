@@ -52,14 +52,14 @@ fragment float4 fs_quarry(VOut in [[stage_in]], constant U& u [[buffer(0)]], con
     float3 ta = cut < 0.5 ? float3(0.0, 2.0, 0.0) : cut < 1.5 ? float3(-14.0 * cos(a), 12.0 + 6.0 * u.mouse.y, -14.0 * sin(a)) : float3(-2.0 * cos(a), 0.0, -2.0 * sin(a));
     if (cut > 0.5 && cut < 1.5) ro.y = max(ro.y, s.height(floor(ro.xz)) + 1.6);
     float3 rd = camRay(uv, ro, ta, 0.0, cut < 0.5 ? 1.25 : 0.95), l = normalize(float3(-0.50, 0.66, 0.40)), sky = clSky(rd.y, 1.05), col = sky, n, m; float2 id, id2; float open, op2;
-    float t = s.trace(ro, rd, 92, n, id, open);
+    float t = s.trace(ro, rd, 74, n, id, open);
     float3 lift = float3(3.5 * sin(u.beat * PI / 16.0), 4.0 + 1.25 * gmod(u.beat, 16.0), 2.5 * cos(u.beat * PI / 16.0)), hs = float3(1.0, 1.0, 1.6), bn;   // the one on the hook
     if (t > 0.0) {
         float3 x = ro + rd * t; bool pool = n.y > 0.5 && x.y < 0.02;
-        float3 e = x + n * 0.01, q; float sh = s.trace(e, l, 26, q, id2, op2) > 0.0 ? 0.0 : 1.0; if (sh > 0.0 && wkBox(e, l, lift - hs, lift + hs, q) < 1e4) sh = 0.0;
+        float3 e = x + n * 0.01, q; float sh = s.trace(e, l, 18, q, id2, op2) > 0.0 ? 0.0 : 1.0; if (sh > 0.0 && wkBox(e, l, lift - hs, lift + hs, q) < 1e4) sh = 0.0;
         if (pool) {                                                                                      // rain water at the bottom
             float2 w = float2(vnoise2(x.xz * 3.0 + u.beat * 0.4), vnoise2(x.zx * 3.0 - u.beat * 0.4)) - 0.5; m = normalize(float3(w.x * 0.05, 1.0, w.y * 0.05));
-            float3 r = reflect(rd, m); r.y = abs(r.y); float tr = s.trace(e, r, 32, q, id2, op2), fr = 0.04 + 0.96 * pow(1.0 - max(dot(m, -rd), 0.0), 5.0);
+            float3 r = reflect(rd, m); r.y = abs(r.y); float tr = s.trace(e, r, 20, q, id2, op2), fr = 0.04 + 0.96 * pow(1.0 - max(dot(m, -rd), 0.0), 5.0);
             float3 y = e + r * max(tr, 0.0); col = float3(0.012) + (tr > 0.0 ? qrStone(s, y, q, id2, op2, 0.6, l) : clSky(r.y, 1.0)) * (0.16 + 0.84 * fr);
         } else col = qrStone(s, x, n, id, open, sh, l);
         if (n.y > 0.5 && !pool) {                                                                        // a few at work, one step per beat
@@ -115,6 +115,13 @@ fragment float4 fs_starlings(VOut in [[stage_in]], constant U& u [[buffer(0)]], 
     return epOut(col);
 }
 
+static float mrCap(float3 ro, float3 rd, float3 a, float3 b, float r) {                                // capsule, first hit or 1e5
+    float3 ba = b - a, oa = ro - a; float bb = dot(ba, ba), bd = dot(ba, rd), bo = dot(ba, oa), A = bb - bd * bd, B = bb * dot(rd, oa) - bo * bd, C = bb * dot(oa, oa) - bo * bo - r * r * bb, h = B * B - A * C;
+    if (h < 0.0) return 1e5;
+    float t = (-B - sqrt(h)) / max(A, 1e-6), y = bo + t * bd; if (y > 0.0 && y < bb) return t > 0.0 ? t : 1e5;
+    float3 oc = y <= 0.0 ? oa : ro - b; B = dot(rd, oc); C = dot(oc, oc) - r * r; h = B * B - C; if (h < 0.0) return 1e5; t = -B - sqrt(h); return t > 0.0 ? t : 1e5;
+}
+
 // 110. FIVE FINGERS - somebody is bored. The hand is as big as a church and drums on the square: little finger, ring,
 // middle, index, four sixteenths, then the thumb on the snare. The people go up when it comes down.
 static float ffCone(float3 p, float3 a, float3 b, float ra, float rb) { float3 d = b - a; p -= a; float h = clamp(dot(p, d) / dot(d, d), 0.0, 1.0); return length(p - d * h) - mix(ra, rb, h); }
@@ -137,14 +144,22 @@ struct HandScene {
         }
         return d;
     }
-    float folk(float3 p) const {
-        if (p.y > 3.2) return p.y - 2.0;
-        float2 c = float2(2.1), id = floor(p.xz / c), q = p.xz - (id + 0.5) * c; float h = hash21(id * 1.9 + 3.0); if (h < 0.42 || length((id + 0.5) * c - eye) < 5.5) return max(0.55, p.y - 1.4) * 0.9;
-        q -= (float2(hash11(h * 71.0), hash11(h * 31.0)) - 0.5) * 0.9; float2 w = (id + 0.5) * c;
-        float a = 0.028 * length(w - float2(0.0, 4.0)), up = dot(ago(hist, a).xy, float2(1.0, 0.8)), v = 1.5 * up * (1.0 - up) * 2.2;
-        return min(clMan(float3(q.x, p.y - v, q.y), 1.0), 0.6);
+    float map(float3 p) const { return hand(p); }
+    float3 one(float2 id) const {                                                  // who stands in this cell: x, z and how high off the ground; z < -9 = nobody
+        float2 c = float2(2.1), w = (id + 0.5) * c; float h = hash21(id * 1.9 + 3.0); if (h < 0.42 || length(w - eye) < 5.5) return float3(0.0, 0.0, -10.0);
+        float up = dot(ago(hist, 0.028 * length(w - float2(0.0, 4.0))).xy, float2(1.0, 0.8)); return float3(w + (float2(hash11(h * 71.0), hash11(h * 31.0)) - 0.5) * 0.9, max(3.3 * up * (1.0 - up), 0.0));
     }
-    float map(float3 p) const { float a = hand(p); return min(p.y, min(a, folk(p))); }
+    float crowd(float3 ro, float3 rd, float t0, float t1, int steps, thread float3& n, thread float2& cell) const {      // cell by cell, each one a body and a head
+        float a = (2.6 - ro.y) / rd.y, b = -ro.y / rd.y; if (abs(rd.y) > 1e-4) { t0 = max(t0, min(a, b)); t1 = min(t1, max(a, b)); } else if (ro.y > 2.6) return 1e5;
+        if (t0 >= t1) return 1e5;
+        float2 o = (ro.xz + rd.xz * t0) / 2.1, d = rd.xz / 2.1, id = floor(o), sg = float2(d.x < 0.0 ? -1.0 : 1.0, d.y < 0.0 ? -1.0 : 1.0), inv = 1.0 / max(abs(d), float2(1e-5)), nx = float2(d.x < 0.0 ? o.x - id.x : id.x + 1.0 - o.x, d.y < 0.0 ? o.y - id.y : id.y + 1.0 - o.y) * inv;
+        for (int i = 0; i < steps; i++) {
+            float3 m = one(id); if (m.z > -9.0) { float3 A = float3(m.x, 0.15 + m.z, m.y), B = A + float3(0.0, 0.50, 0.0), H = A + float3(0.0, 0.77, 0.0); float t = mrCap(ro, rd, A, B, 0.128), q = mrCap(ro, rd, H, H + float3(0.0, 0.02, 0.0), 0.088); float h = min(t, q); if (h < t1) { float3 x = ro + rd * h; n = q < t ? normalize(x - H) : normalize(x - A - float3(0.0, clamp(x.y - A.y, 0.0, 0.5), 0.0)); cell = id; return h; } }
+            if (min(nx.x, nx.y) + t0 > t1) return 1e5;
+            if (nx.x < nx.y) { nx.x += inv.x; id.x += sg.x; } else { nx.y += inv.y; id.y += sg.y; }
+        }
+        return 1e5;
+    }
 };
 fragment float4 fs_fingers(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
@@ -158,14 +173,17 @@ fragment float4 fs_fingers(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
     float cut = gmod(floor(u.beat / 16.0), 3.0), b = gmod(u.beat, 16.0); float3 ro = cut < 0.5 ? float3(-11.0 + 0.5 * b, 2.4, 19.5) : cut < 1.5 ? float3(17.0, 1.7, 13.0 - 0.3 * b) : float3(-9.0 + 0.4 * b, 22.0, 20.0), ta = cut < 0.5 ? float3(-0.2, 4.9, 0.0) : cut < 1.5 ? float3(-1.0, 3.4, 3.4) : float3(0.0, 2.0, 1.5);
     ro.xz += 6.0 * u.mouse; ro.y += 0.10 * u.kick; s.eye = ro.xz;
     float3 rd = camRay(uv, ro, ta, 0.0, 1.35), l = normalize(float3(0.60, 0.62, 0.42)), sky = clSky(rd.y, 1.15), col = sky;
-    float t = hzMarch(s, ro, rd, 0.3, 95.0, 82, 0.94); if (t < 0.0 && rd.y < -0.002) t = min(-ro.y / rd.y, 500.0);
+    float3 iv = 1.0 / (rd + float3(1e-6)), b0 = (float3(-8.1, 0.0, -26.1) - ro) * iv, b1 = (float3(10.9, 16.1, 12.1) - ro) * iv, lo = min(b0, b1), hi = max(b0, b1); float ta0 = max(max(lo.x, max(lo.y, lo.z)), 0.1), ta1 = min(hi.x, min(hi.y, hi.z)), t = ta0 < ta1 ? hzMarch(s, ro, rd, ta0, ta1, 58, 0.94) : -1.0;
+    float2 who = float2(0.0), w2; float3 mn = float3(0.0, 1.0, 0.0), m2; if (t < 0.0) t = 1e5; bool hnd = t < 1e4; float tc = s.crowd(ro, rd, 0.3, min(t, 95.0), 56, mn, who); bool man = tc < t; if (man) { t = tc; hnd = false; }
+    if (!man && !hnd) t = rd.y < -0.002 ? min(-ro.y / rd.y, 500.0) : -1.0;
     if (t > 0.0) {
-        float3 x = ro + rd * t; float hd = s.hand(x), fk = s.folk(x); bool fl = x.y < 0.012 + 0.001 * t, man = !fl && fk < hd; float3 n = fl ? float3(0.0, 1.0, 0.0) : hzNormal(s, x, 0.012);
-        float sh = hzShadow(s, x + n * 0.05, l, 0.12, 24.0, 18, 11.0), ao = hzOcc(s, x, n, 0.8); float3 base = PAPER * 0.62;
+        float3 x = ro + rd * t; bool fl = !hnd && !man; float3 n = fl ? float3(0.0, 1.0, 0.0) : man ? mn : hzNormal(s, x, 0.012), e = x + n * 0.05;
+        float3 li = 1.0 / l, c0 = (float3(-8.1, 0.0, -26.1) - e) * li, c1 = (float3(10.9, 16.1, 12.1) - e) * li, cl = min(c0, c1), ch = max(c0, c1); float s0 = max(max(cl.x, max(cl.y, cl.z)), 0.12), s1 = min(ch.x, min(ch.y, ch.z)), sh = s0 < s1 ? hzShadow(s, e, l, s0, min(s1, 24.0), 15, 11.0) : 1.0; if (!hnd && t < 70.0 && s.crowd(e, l, 0.05, 4.0, 3, m2, w2) < 1e4) sh = 0.0;
+        float ao = hnd ? hzOcc(s, x, n, 0.8) : clamp(0.45 + 0.55 * smoothstep(0.0, 1.6, s.hand(x)), 0.0, 1.0); float3 base = PAPER * 0.62;
         if (fl) {
             float2 g = abs(fract(x.xz / 2.1 + float2(0.5 * gmod(floor(x.z / 2.1), 2.0), 0.0)) - 0.5); base *= (0.90 + 0.14 * hash21(floor(x.xz / 2.1))) * (1.0 - 0.35 * smoothstep(0.475, 0.49, max(g.x, g.y)) * exp(-t * 0.02));
             for (int i = 0; i < 5; i++) { float2 q = x.xz - s.e[i].xz; float r = length(q), a = r > 1e-3 ? atan2(q.y, q.x) : 0.0, cr = abs(sin(a * 3.5 + 2.2 * vnoise2(q * 0.8 + float(i) * 9.0))) * r; base *= 1.0 - 0.75 * smoothstep(0.10, 0.02, cr) * smoothstep(4.2, 0.8, r); }   // the paving has had enough
-        } else if (man) base = hash21(floor(x.xz / 2.1) + 5.0) > 0.94 ? RED * 1.2 : INK * 1.6;
+        } else if (man) base = hash21(who + 5.0) > 0.94 ? RED * 1.2 : INK * 1.6;
         else {
             base = float3(0.30, 0.292, 0.272); base *= 0.86 + 0.20 * vnoise(x * float3(1.3, 1.3, 1.3)) ;
             for (int i = 0; i < 5; i++) { float3 q = x - s.j[i]; float r = length(q); base *= 1.0 - 0.30 * smoothstep(1.35, 0.9, r) * smoothstep(0.35, 0.0, n.z) * smoothstep(0.2, 0.7, abs(sin(q.z * 9.0 + 0.6 * sin(q.x * 3.0))));      // knuckle creases
@@ -179,12 +197,6 @@ fragment float4 fs_fingers(VOut in [[stage_in]], constant U& u [[buffer(0)]], co
 
 // 111. MIRROR ROOM - one person, one lamp, and three to six walls of glass. The ray is really reflected, twenty times over;
 // every other person in the picture is him.
-static float mrCap(float3 ro, float3 rd, float3 a, float3 b, float r) {                                // capsule, first hit or 1e5
-    float3 ba = b - a, oa = ro - a; float bb = dot(ba, ba), bd = dot(ba, rd), bo = dot(ba, oa), A = bb - bd * bd, B = bb * dot(rd, oa) - bo * bd, C = bb * dot(oa, oa) - bo * bo - r * r * bb, h = B * B - A * C;
-    if (h < 0.0) return 1e5;
-    float t = (-B - sqrt(h)) / max(A, 1e-6), y = bo + t * bd; if (y > 0.0 && y < bb) return t > 0.0 ? t : 1e5;
-    float3 oc = y <= 0.0 ? oa : ro - b; B = dot(rd, oc); C = dot(oc, oc) - r * r; h = B * B - C; if (h < 0.0) return 1e5; t = -B - sqrt(h); return t > 0.0 ? t : 1e5;
-}
 fragment float4 fs_mirrors(VOut in [[stage_in]], constant U& u [[buffer(0)]], constant float4* hist [[buffer(2)]]) {
     float2 uv = centred(in.uv, u.res);
     float cut = gmod(floor(u.beat / 16.0), 4.0), N = cut < 0.5 ? 4.0 : cut < 1.5 ? 3.0 : cut < 2.5 ? 6.0 : 5.0, R = 3.4, H = 4.2, b = gmod(u.beat, 16.0);

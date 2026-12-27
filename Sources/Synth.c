@@ -848,7 +848,7 @@ static HX_TUNE_CONST Tune T[HX_SCENES] = {
  A_BELL,36,S4(0,3,6,8)|S2(11,14),.12f,
  L_BELL,64,{24,H,H,H,23,H,H,H, 19,H,H,H,18,H,H,H, 19,H,H,H,16,H,H,H, 14,H,H,H,H,H,H,H, 16,H,H,H,19,H,H,H, 23,H,H,H,21,H,H,H, 18,H,H,H,16,H,H,H, 18,H,H,H,22,H,H,H},.20f,
  .24f,.05f,1.0f,.60f,1.4f,1.0f,{2,4,1,0,0,2,0,1}},
-/* 118-127 come from the files in Modules/: only their tempo and length stand here */
+/* 118-132 come from the files in Modules/: only their tempo and length stand here */
 {750.0/7,4,20,0,1},
 {750.0/8,4,16,0,1},
 {140,4,32,0,1},
@@ -859,7 +859,12 @@ static HX_TUNE_CONST Tune T[HX_SCENES] = {
 {122,4,32,0,1},
 {84,4,28,0,1},
 {150,4,32,0,1},
-/* 128 LAST RASTER: 150, C major, the happy ending every demo deserves */
+{125,4,24,0,1},
+{750.0/7,4,24,0,1},
+{1500.0/13,4,24,0,1},
+{2250.0/26,4,20,0,1},
+{1500.0/9,4,32,0,1},
+/* 133 LAST RASTER: 150, C major, the happy ending every demo deserves */
 {150,4,20,3,1, {{0,MAJ},{-5,MAJ},{-3,MIN},{5,MAJ}},
  {S4(0,4,8,12),S2(4,12),EIGHTHS,S4(2,6,10,14),S2(11,15)}, {1,.8f,.45f,.6f,.25f}, 50,10.0f,
  B_PULSE,{0,R,12,0, R,0,12,R, 0,R,12,0, R,7,12,0}, 260,2200,.34f,.44f,
@@ -881,7 +886,8 @@ static const float kTrim[HX_SCENES] = {0.94f, 0.93f, 0.65f, 0.94f, 0.93f, 0.97f,
     0.69f, 0.80f, 0.62f, 0.62f, 0.62f, 0.85f, 0.68f, 0.74f, 0.62f, 0.67f,
     .78f,.81f,.68f,.79f,.69f,.83f,.73f,.79f,.76f,.78f,
     0.69f, 0.60f, 1.10f, 0.64f, 0.70f, 0.64f, 0.55f, 0.90f, 0.78f, 0.56f,
-    0.97f, 1.00f, 1.00f, 1.03f, 0.97f, 1.01f, 1.04f, 0.96f, 1.05f, 1.03f, 0.84f};
+    0.97f, 1.00f, 1.00f, 1.03f, 0.97f, 1.01f, 1.04f, 0.96f, 1.05f, 1.03f,
+    0.95f, 1.00f, 0.97f, 0.90f, 0.95f, 0.84f};
 
 static double SR = 48000.0;
 static _Atomic int64_t g_pos = 0, g_seek = -1;

@@ -1,10 +1,10 @@
 # HEPTALUX
 
-128 beat-synced Metal effects, 110 synth scores, eight AHX modules and ten modules in ten original tracker formats. The 77-minute, 30-second show loops. All music and graphics are generated live.
+133 beat-synced Metal effects, 110 synth scores, thirteen AHX modules and ten modules in ten original tracker formats. The 81-minute, 42-second show loops. All music and graphics are generated live.
 
 [Soundtrack](Soundtrack/) · [Architecture](docs/ARCHITECTURE.md) · [Scene math](docs/STUDIES.md) · [Changelog](CHANGELOG.md)
 
-![Scenes 1-128](docs/preview.jpg)
+![Scenes 1-133](docs/preview.jpg)
 
 ## Getting started
 
@@ -166,7 +166,12 @@ The show contains flashing imagery and rapidly changing scenes.
 | 125 | [Lifts](Soundtrack/125-lifts.mp3) | A building cut open; a voice is a lift and a note is a floor | FastTracker 2 XM, ten voices, 122 BPM |
 | 126 | [Still Water](Soundtrack/126-still-water.mp3) | Drops in a flooded cistern; the rings cross long after the notes | Impulse Tracker IT, 84 BPM |
 | 127 | [Typewriter](Soundtrack/127-typewriter.mp3) | Every note types one letter, the tune in red | Scream Tracker 2 STM, 150 BPM |
-| 128 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
+| 128 | [Long Play](Soundtrack/128-long-play.mp3) | The whole module cut into one record; the needle is now, and the groove wall is the wave | AHX, 125 BPM, shuffled, A minor |
+| 129 | [Organ](Soundtrack/129-organ.mp3) | Forty-eight pipes; the one that speaks opens a red mouth and lets go of its breath | AHX, 107 BPM, D minor, a toccata |
+| 130 | [Signal Flags](Soundtrack/130-signal-flags.mp3) | A flag to a voice; its wave starts at the pole and runs out along the cloth | AHX, 115 BPM, G minor, a march |
+| 131 | [Array](Soundtrack/131-array.mp3) | Radio dishes turn in time to look at each note as it sounds in the sky | AHX, 87 BPM, E minor, slow filters |
+| 132 | [Airdrop](Soundtrack/132-airdrop.mp3) | A parachute opens on every note, high notes high | AHX, 167 BPM, F sharp minor, breakbeat |
+| 133 | Last Raster | 3D cube scroller, raster bars, mirror floor | 150, C major, chip |
 
 ## AHX modules
 Scenes 72-79 play real AHX (THX) modules, `Modules/*.ahx`: four channels, no samples, no effects added. They open in AHX or
@@ -175,11 +180,11 @@ contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's w
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
 ## Scores
-[Scores/](Scores/) has the music as files: MIDI for all 128 scenes, XM modules with sampled instruments for the 110 the synth plays, and the 18
+[Scores/](Scores/) has the music as files: MIDI for all 133 scenes, XM modules with sampled instruments for the 110 the synth plays, and the 23
 original modules. `tools/export-scores.sh` writes them from the tables the show plays from.
 
 ## Tracker formats
-Scenes 118-127 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py` writes them: the songs and
+Scenes 118-132 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py` and `tools/make-chipsongs.py` write them: the songs and
 every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.
 
 | Format | Files |
@@ -197,15 +202,15 @@ second, what every voice was playing. The shaders draw from that and from the li
 formats with a replayer of their own, MIDI macros in IT, and stereo samples.
 
 ## Keys
-1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127. The [ key jumps to Last Raster (128). Left/right step, L loop scene, Space pause,
+1-9 and 0 pick scenes 1-10, the two keys right of 0 pick 11 and 12, Z X C pick 13-15, Shift+1-9 pick 16-24, A S D G V B N J K T Y U O P Q W E pick 25-41. Option+1 through Option+9 and Option+0 pick 42-51, and the same with Option+Shift pick 52-61, with Option+Control 62-71, Option+Control+Shift+1 to 8 72-79, F1 to F8 80-87, and Shift+F1 to F10 88-97. Option+F1 through Option+F10 select 98–107, Option+Shift+F1 through F10 select 108–117, and Option+Control+F1 through F10 select 118–127, and Option+Control+Shift+F1 through F5 select 128–132. The [ key jumps to Last Raster (133). Left/right step, L loop scene, Space pause,
 F full screen, H HDR on/off, I live frame rate and HDR level, M mute, R reload shaders, Esc quit. Drag to orbit, double-click to recentre.
 
 ## Soundtrack
 
 The [soundtrack exports](Soundtrack/) are separate full-length 48 kHz stereo MP3s at 320 kbps. The app never loads the MP3s. For offline exports, install FFmpeg with libmp3lame and run one of these commands. Existing tracks in the chosen directory with the same filenames will be replaced.
 
-    ./tools/export.sh                    # regenerate 42-127 in Soundtrack/
-    ./tools/export.sh build/album 1 128   # all scenes, one file each
+    ./tools/export.sh                    # regenerate 42-132 in Soundtrack/
+    ./tools/export.sh build/album 1 133   # all scenes, one file each
     ./tools/export.sh build/album 49 49  # Near Miss only
 
 Each render starts with empty delay lines and fades over the last 160 ms to avoid a click. In the continuous show, the preceding arrangement can leave a reverb tail across the cut.
@@ -275,7 +280,7 @@ If it still looks early or late (Bluetooth), nudge it with `,` (earlier) and `.`
 - `Sources/AudioOut.c`: CoreAudio output, device following, latency-correct clock.
 - `Sources/main.m`: window, frame graph, input.
 - `Shaders/`: shared helpers, individual shaders and the M1/M2 study groups. `ago(hist, seconds)` returns (kick, snare, lead, hat) from up to 3.15 s back.
-- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 128.
+- `Resources/scroller.txt` and `greetings.txt`: text for scenes 1, 25 and 133.
 
 ## Copyright and permissions
 

@@ -14,7 +14,8 @@ void hvl_mixchunk(struct hvl_tune *ht, uint32 samples, int8 *buf1, int8 *buf2, i
 static Module M[HX_MODULES];
 static int loaded;
 static const char *const kFiles[MOD_TRACKS] = {"118-music-box.thx", "119-stone-choir.hvl", "120-ballistics.mod", "121-grand-action.mod", "122-container-port.mod",
-    "123-fireworks.mod", "124-strip-chart.s3m", "125-lifts.xm", "126-still-water.it", "127-typewriter.stm"};
+    "123-fireworks.mod", "124-strip-chart.s3m", "125-lifts.xm", "126-still-water.it", "127-typewriter.stm",
+    "128-long-play.ahx", "129-organ.ahx", "130-signal-flags.ahx", "131-array.ahx", "132-airdrop.ahx"};
 static Track TK[MOD_TRACKS];
 static char dir[1024] = "Modules", ext[1024];
 static int extSlot = -1;
@@ -24,7 +25,7 @@ void mod_external(const char *path, int slot) { snprintf(ext, sizeof ext, "%s", 
 const char *mod_file(int i) { return kFiles[i]; }
 int mod_is_external(int i) { return i == extSlot && i >= 0; }
 const Track *mod_track(int i) { return i >= 0 && i < MOD_TRACKS && TK[i].pcm ? &TK[i] : 0; }
-static int hively(int i) { return i < 2 || i == extSlot; }                    /* that replayer is not made for threads */
+static int hively(int i) { return i < 2 || i > 9 || i == extSlot; }                    /* that replayer is not made for threads */
 static void one(int i) {
     char p[2100]; snprintf(p, sizeof p, "%s/%s", dir, kFiles[i]);
     if (i == extSlot) tr_file(ext, 0, &TK[i]); else tr_file(p, 1, &TK[i]);

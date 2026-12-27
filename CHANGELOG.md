@@ -1,5 +1,10 @@
 # Changelog
 
+## 11.2.0
+- Five scenes, 128-132, each with a new four-voice AHX module: Long Play, Organ, Signal Flags, Array, Airdrop. The modules use filter and pulse sweeps, an echo voice in the gaps of the drums, slides, a shuffled speed and a last verse transposed by the position list. Keys Option+Control+Shift+F1 to F5. Last Raster is now 133
+- Lighter: the eight scenes over 8.3 ms in the 11.1 test (Lighthouse, Engine, Quarry, Five Fingers, Spillway, Music Box, Grand Action, Still Water). The crowd in Five Fingers and the comb of Music Box are found cell by cell and in their own slab instead of in the whole distance field
+- Scores and MP3s for the new scenes
+
 ## 11.1.0
 - `Scores/`: the music behind every MP3 as MIDI (128), as XM modules with instruments recorded from the synth (110), and the 18 original AHX, THX, HVL, MOD, STM, S3M, XM and IT files. `tools/export-scores.sh` writes them again
 
