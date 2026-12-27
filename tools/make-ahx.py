@@ -56,6 +56,8 @@ SONGS = [
  ("SLOW SOUND", 1, 8, 50, "0M -3m 5M -5s", "0.....0.....7...", "x.....x.....x...", "k.....h.s.....h.", "k.....k.s...s.ss",
   "16 . . . 14 . 12 .  9 . . . 12 . 16 .  17 . . . 21 . 19 .  19 . . . 14 . . .", "24 . . . 28 . 26 .  24 . . . 21 . 16 .  21 . . . 24 . 29 .  26 . . . 23 . 19 .", LEAD2, 0, 16, 3)]
 
+NUMBER = [72, 73, 74, 75, 76, 77, 78, 79]        # the scenes they belong to
+
 def build(song):
     name, m, speed, key, prog, bass, arp, drums, fill, A, B, lead, grit, bright, phrases = song
     prog = [(int(x[:-1]), QUAL[x[-1]]) for x in prog.split()]
@@ -104,11 +106,12 @@ def build(song):
 if __name__ == "__main__":
     out = ["/* Written by tools/make-ahx.py. The same bytes as Modules/ *.ahx. */"]
     for i, s in enumerate(SONGS):
+        if not s: continue                       # moved to another demo; the places of the rest stay
         d = build(s)
-        fn = "%02d-%s.ahx" % (72 + i, s[0].lower().replace(" ", "-"))
+        fn = "%02d-%s.ahx" % (NUMBER[i], s[0].lower().replace(" ", "-"))
         open(ROOT + "/Modules/" + fn, "wb").write(d)
         out.append("static const unsigned char kAHX%d[%d] = {%s};" % (i, len(d), ",".join(map(str, d))))
         print(fn, len(d), "bytes, %.2f BPM, %d bars" % (750.0 * s[1] / s[2], s[14] * 4))
     out.append("#define HX_MODULES %d" % len(SONGS))
-    out.append("static const struct { const unsigned char *d; int n, mult, speed, rows; } kModules[HX_MODULES] = {%s};" % ", ".join("{kAHX%d, %d, %d, %d, %d}" % (i, len(build(s)), s[1], s[2], s[14] * 64) for i, s in enumerate(SONGS)))
+    out.append("static const struct { const unsigned char *d; int n, mult, speed, rows; } kModules[HX_MODULES] = {%s};" % ", ".join("[%d] = {kAHX%d, %d, %d, %d, %d}" % (i, i, len(build(s)), s[1], s[2], s[14] * 64) for i, s in enumerate(SONGS) if s))
     open(ROOT + "/Sources/ModuleData.h", "w").write("\n".join(out) + "\n")
