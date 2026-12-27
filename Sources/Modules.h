@@ -22,4 +22,5 @@ void mod_dir(const char *path);                   /* where those files are; befo
 void mod_external(const char *path, int slot);    /* play this file in that slot instead */
 const Track *mod_track(int i);
 int mod_is_external(int i);
+const char *mod_file(int i);                      /* its file name in that folder */
 #endif

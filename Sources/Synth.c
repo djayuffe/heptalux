@@ -36,7 +36,10 @@ typedef struct {
     int enter[8];   /* first bar for: kick snare hat open perc bass arp lead */
 } Tune;
 
-static const Tune T[HX_SCENES] = {
+#ifndef HX_TUNE_CONST
+#define HX_TUNE_CONST const      /* the exporter solos parts by changing its own copy */
+#endif
+static HX_TUNE_CONST Tune T[HX_SCENES] = {
 /* 1 RASTER HORIZON: 110, C minor, half-time space synth */
 {110,4,16,3,1, {{0,MIN},{-4,MAJ},{3,MAJ},{-2,MAJ}},
  {S2(0,10),S1(8),EIGHTHS,S1(14),0}, {.95f,.9f,.6f,.5f,0}, 44,7.0f,

@@ -1,5 +1,8 @@
 # Changelog
 
+## 11.1.0
+- `Scores/`: the music behind every MP3 as MIDI (128), as XM modules with instruments recorded from the synth (110), and the 18 original AHX, THX, HVL, MOD, STM, S3M, XM and IT files. `tools/export-scores.sh` writes them again
+
 ## 11.0.0
 - A replayer for the original tracker formats: Soundtracker, ProTracker, StarTrekker, FastTracker MOD, STM, S3M, XM and IT, next to THX, AHX and HVL
 - `--module FILE` plays your own module, looped, with any of the pictures 118-127

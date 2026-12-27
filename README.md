@@ -174,6 +174,10 @@ HivelyTracker. `tools/make-ahx.py` writes them and `Sources/ModuleData.h`. The r
 contributors (BSD 3-Clause, `third_party/hivelytracker/`). Every replay tick's waveforms, pitches and volumes, and the pattern
 data, are handed to the shaders, so those pictures are drawn from what the chip voices really play.
 
+## Scores
+[Scores/](Scores/) has the music as files: MIDI for all 128 scenes, XM modules with sampled instruments for the 110 the synth plays, and the 18
+original modules. `tools/export-scores.sh` writes them from the tables the show plays from.
+
 ## Tracker formats
 Scenes 118-127 read their music from the files in `Modules/` when the show starts. `tools/make-modules.py` writes them: the songs and
 every sample are calculated there. They follow the published file layouts; so far they have only been played with the replayers here.

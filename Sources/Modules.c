@@ -21,6 +21,7 @@ static int extSlot = -1;
 static atomic_int nextTrack;
 void mod_dir(const char *path) { snprintf(dir, sizeof dir, "%s", path); }
 void mod_external(const char *path, int slot) { snprintf(ext, sizeof ext, "%s", path); extSlot = slot; }
+const char *mod_file(int i) { return kFiles[i]; }
 int mod_is_external(int i) { return i == extSlot && i >= 0; }
 const Track *mod_track(int i) { return i >= 0 && i < MOD_TRACKS && TK[i].pcm ? &TK[i] : 0; }
 static int hively(int i) { return i < 2 || i == extSlot; }                    /* that replayer is not made for threads */
